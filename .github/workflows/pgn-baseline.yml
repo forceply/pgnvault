@@ -1,0 +1,42 @@
+name: PGN structural baseline (research only)
+on:
+  push:
+    branches: [research/pgn-baseline-ci]
+    paths: ['scripts/qualification/**', '.github/workflows/pgn-baseline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-baseline
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Run independent boundary probe and baseline
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          set -e
+          mkdir -p evidence
+          test -x /usr/bin/time
+          python3 scripts/qualification/structural_probe.py --cbvault cbvault-baseline --output evidence/structural-probe.json
+          python3 scripts/qualification/benchmark_baseline.py --cbvault cbvault-baseline --output evidence/baseline.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: baseline-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error
