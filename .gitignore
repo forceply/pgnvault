@@ -1,0 +1,10 @@
+/target/
+/research-local/
+/corpora/
+/benchmark-output/
+*.pgn
+*.pgn.zst
+*.pgn.gz
+*.pgn.bz2
+.env
+.DS_Store

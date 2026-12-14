@@ -1,0 +1,10 @@
+[package]
+name = "pgnvault"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+repository = "https://github.com/forceply/pgnvault"
+description = "Exploratory PGN processing and ChessDB integration research"
+
+[dependencies]

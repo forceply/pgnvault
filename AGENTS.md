@@ -1,0 +1,7 @@
+# PgnVault engineering rules
+
+English, Rust stable, MIT. Read README, docs, ADRs and active OpenSpec. Exploratory; no obligation to ship. GigaChess Board96 and canonical moves2 are the sole chess computation/encoding; ChessDB and ChessDB Exec own logical query semantics. No alternate chess engine, storage format or game model. Use exact qualified shared revisions; no integration of unapproved research branches.
+
+Search broadly across languages, registries, obscure repos, old forks, applications and recent independent implementations; do not stop at famous projects. Record discovery queries, exact revisions, license/provenance, rejected candidates and evidence. Permissive source can be ported only after file-level and transitive review with notices. GPL/AGPL/unlicensed/ambiguous source is black-box oracle only for implementation agents; isolate any restricted-source research, use reviewed standalone behavior specifications and numeric targets. Never copy restricted source, tests, fixtures or distinctive implementation details.
+
+Work in isolated branches/worktrees on aiserver as debian; substantial CI/benchmarks on hosted runners. No private code, private data, credentials or restricted corpora in public repo/CI. Use OpenSpec proposal/design/spec/tasks, commits prefixed [change-id], check tasks only with evidence. Require correctness, reproducible paired measurements, bounded memory, lossless semantics, explicit errors and cancellation. No unqualified performance claims, production migrations, package publication, or archiving without owner approval.

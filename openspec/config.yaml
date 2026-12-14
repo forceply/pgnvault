@@ -1,0 +1,15 @@
+schema: spec-driven
+context: |
+  PgnVault is an exploratory MIT Rust PGN processing and ChessDB driver project.
+  GigaChess owns Board96, SAN, canonical moves2 and chess execution.
+  ChessDB owns shared logical game/query/annotation contracts.
+  Research first; no production foundation or release is preselected.
+rules:
+  proposal:
+    - State scope, consumers, evidence, non-goals, and decision gates.
+  design:
+    - Compare reuse candidates, provenance, bounded execution, semantics and integration.
+  specs:
+    - Use Given/When/Then and measurable independent qualification.
+  tasks:
+    - Require reproducible artifacts and mark complete only with evidence.
