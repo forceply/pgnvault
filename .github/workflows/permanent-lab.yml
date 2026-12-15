@@ -1,0 +1,22 @@
+name: Permanent lab gate tests
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['lab/permanent/**', '.github/workflows/permanent-lab.yml']
+  pull_request:
+    paths: ['lab/permanent/**', '.github/workflows/permanent-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-14, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s lab/permanent -v
