@@ -2069,13 +2069,521 @@
         "A": 374695590.5,
         "A2": 375995706.5
       }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01173997732218445,
+      "noise_factor": 1.0118091613304296,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1207443434.5,
+        "A2": 1209428013.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01282510804994091,
+      "noise_factor": 1.0129077024645898,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1827609509.0,
+        "A2": 1830421276.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02751617324143551,
+      "noise_factor": 1.027898239419215,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 512681239.5,
+        "A2": 515864200.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.013163540371297501,
+      "noise_factor": 1.0132505611836184,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 525866504.5,
+        "A2": 521986309.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.007507896509021976,
+      "noise_factor": 1.0075361514314314,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1143691576.0,
+        "A2": 1141332931.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-cbvault-rich/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.06327512870419712,
+      "noise_factor": 1.0653198989982466,
+      "threshold_factor": 1.0653198989982466,
+      "median_wall_ns": {
+        "A": 180698008.5,
+        "A2": 181023634.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-lichess-1m/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.011571183916500749,
+      "noise_factor": 1.0116383890292113,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 2286780299.0,
+        "A2": 2292076813.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-lichess-1m/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.011827678021161034,
+      "noise_factor": 1.011897901592344,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 5246581210.5,
+        "A2": 5230772181.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-arm-lichess-1m/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.016747207084585613,
+      "noise_factor": 1.0168882276910303,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1112748897.0,
+        "A2": 1110491489.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-extreme/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01842013709906123,
+      "noise_factor": 1.0185908343022632,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 738337325.5,
+        "A2": 739475691.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-extreme/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.00855045934780104,
+      "noise_factor": 1.0085871189362783,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1294551917.5,
+        "A2": 1296454345.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-extreme/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.015669144702798586,
+      "noise_factor": 1.0157925494571358,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 581247814.5,
+        "A2": 584597453.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-rich/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.030036128887735724,
+      "noise_factor": 1.0304917638022233,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 669285053.5,
+        "A2": 673078692.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-rich/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.021498184030922178,
+      "noise_factor": 1.0217309349039136,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1567204137.5,
+        "A2": 1560941381.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-cbvault-rich/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01811552924668346,
+      "noise_factor": 1.0182806107864328,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 290791552.0,
+        "A2": 289321248.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-lichess-1m/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.007005284259943254,
+      "noise_factor": 1.0070298786604381,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 2058312724.5,
+        "A2": 2053046341.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-lichess-1m/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.012102328671978175,
+      "noise_factor": 1.012175858178308,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4545120766.0,
+        "A2": 4544323299.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551410658/scale-ubuntu-24.04-lichess-1m/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.011197238462517325,
+      "noise_factor": 1.0112601621750725,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 1377134828.5,
+        "A2": 1388991108.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-arm-rich/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.007704254557755072,
+      "noise_factor": 1.0077340086889512,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3192883593.0,
+        "A2": 3188574827.5,
+        "B": 913422156.5
+      },
+      "candidate_over_faster_baseline": [
+        0.28642976288585964,
+        0.28794770585288554,
+        0.29143732129910604,
+        0.2869094810793004,
+        0.2859242766886414,
+        0.28653015111401975
+      ],
+      "candidate_over_slower_baseline": [
+        0.2842315138877778,
+        0.2872245025756183,
+        0.29000621853264386,
+        0.2853202490340177,
+        0.28579533638391236,
+        0.2850992638851643
+      ],
+      "candidate_median_over_a": 0.2863524087316064
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-arm-rich/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.00760518374516715,
+      "noise_factor": 1.0076341766071424,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3300282863.5,
+        "A2": 3302750678.0,
+        "B": 939194340.5
+      },
+      "candidate_over_faster_baseline": [
+        0.28301405832198684,
+        0.2892499239647795,
+        0.28265266283673524,
+        0.2821677965460292,
+        0.286174572061333,
+        0.2861774453038527
+      ],
+      "candidate_over_slower_baseline": [
+        0.28212474419918554,
+        0.28892556223428845,
+        0.28207590676000954,
+        0.2814031196818505,
+        0.2840064169170267,
+        0.28572278840857
+      ],
+      "candidate_median_over_a": 0.2841496581302593
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-arm-smoke/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02060496288416352,
+      "noise_factor": 1.0208187106961875,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 198373667.5,
+        "A2": 198501404.5,
+        "B": 74739110.5
+      },
+      "candidate_over_faster_baseline": [
+        0.3773787842721006,
+        0.38296926381579816,
+        0.3775076086281117,
+        0.37849941308124563,
+        0.3801984053931534,
+        0.37720659398454603
+      ],
+      "candidate_over_slower_baseline": [
+        0.37569237464718547,
+        0.38225332172262727,
+        0.37298593088563986,
+        0.3707802463995914,
+        0.3769389493313066,
+        0.37323635562757823
+      ],
+      "candidate_median_over_a": 0.37744319645010616
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-arm-smoke/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.06905434132219,
+      "noise_factor": 1.0714944339905867,
+      "threshold_factor": 1.0714944339905867,
+      "median_wall_ns": {
+        "A": 205388857.0,
+        "A2": 204670585.0,
+        "B": 76111381.0
+      },
+      "candidate_over_faster_baseline": [
+        0.3711234984249771,
+        0.371755336842933,
+        0.37187642702965534,
+        0.3758219220091226,
+        0.3749773242455163,
+        0.3712926545012541
+      ],
+      "candidate_over_slower_baseline": [
+        0.34636064047742643,
+        0.3685981065747346,
+        0.3686047583790164,
+        0.3746775400424339,
+        0.37485295532677115,
+        0.37027884186235566
+      ],
+      "candidate_median_over_a": 0.3699487064401352
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-rich/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.007762620766751717,
+      "noise_factor": 1.0077928280192294,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 2874529020.5,
+        "A2": 2874358803.5,
+        "B": 1116149029.5
+      },
+      "candidate_over_faster_baseline": [
+        0.38811066715359543,
+        0.38759446396069164,
+        0.38817094547415515,
+        0.38768455083050524,
+        0.3901665733852233,
+        0.3918663162519216
+      ],
+      "candidate_over_slower_baseline": [
+        0.3880633879171296,
+        0.3854954781977358,
+        0.3872650150332446,
+        0.3855102171721613,
+        0.3896057403975443,
+        0.388836182752081
+      ],
+      "candidate_median_over_a": 0.3878289259389106
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-rich/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.0070431414825931045,
+      "noise_factor": 1.007068002736401,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3022741639.0,
+        "A2": 3020967927.5,
+        "B": 1193001689.0
+      },
+      "candidate_over_faster_baseline": [
+        0.3965285091138092,
+        0.3958987185989214,
+        0.39544554598612003,
+        0.39607387834949653,
+        0.39753890265447844,
+        0.39744514464382724
+      ],
+      "candidate_over_slower_baseline": [
+        0.3952183547734987,
+        0.39312014434297093,
+        0.3949384159982788,
+        0.39348657471960036,
+        0.3967876268208492,
+        0.3972805993447563
+      ],
+      "candidate_median_over_a": 0.39621361385636533
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-smoke/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04403076087573374,
+      "noise_factor": 1.0450144999552091,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 154890918.5,
+        "A2": 156649044.5,
+        "B": 77776127.5
+      },
+      "candidate_over_faster_baseline": [
+        0.48652511963225237,
+        0.5025797218518642,
+        0.5095729653905312,
+        0.5190048322806261,
+        0.4970399420311293,
+        0.6956761372702585
+      ],
+      "candidate_over_slower_baseline": [
+        0.48090131644097234,
+        0.49663347489298326,
+        0.5023709156740087,
+        0.5128113555621024,
+        0.47562970853747305,
+        0.6664858554679667
+      ],
+      "candidate_median_over_a": 0.5024753187629365
+    },
+    {
+      "receipt": "docs/qualification/evidence/49551416210/writer-ubuntu-24.04-smoke/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.047390027710449624,
+      "noise_factor": 1.0485308854385007,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 164763696.0,
+        "A2": 161975347.0,
+        "B": 83606162.0
+      },
+      "candidate_over_faster_baseline": [
+        0.501678440164432,
+        0.5350620935636904,
+        0.5049514344264598,
+        0.5328080926298279,
+        0.5302134676221092,
+        0.5301980478888922
+      ],
+      "candidate_over_slower_baseline": [
+        0.49831554736638,
+        0.5141429842656916,
+        0.5023319467191325,
+        0.5282237049786543,
+        0.5118337536451776,
+        0.5056580166135601
+      ],
+      "candidate_median_over_a": 0.5099005004396259
     }
   ],
   "counts": {
     "legacy-correctness-only": 66,
     "noisy-repeat-required": 22,
-    "calibration-only": 79,
-    "directional-improvement-repeat-required": 3
+    "calibration-only": 97,
+    "directional-improvement-repeat-required": 11
   },
-  "executions": 2160
+  "executions": 2520
 }

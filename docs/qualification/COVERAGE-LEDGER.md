@@ -8,14 +8,14 @@ and explicit uncovered obligations. No restricted rebuild is authorized here.
 | Family | Qualified subprofile | Outstanding |
 |---|---|---|
 | P0 | Canonical range identity, 25K/100K/rich/extreme/1M | Arbitrary grammar, malformed recovery, current internal pin |
-| P1 | Four selected raw headers, skip request | General escaped/duplicate tag policy, selective predicate matrix, corrected timing |
-| P2 | Seven exact counters on canonical corpus | Restricted panel, malformed/edge policies, corrected scale timings |
-| P3 | Ordered lexical payloads, canonical corpus and fixtures | All diagnostic/chunk boundaries, restricted panel, corrected scale timings |
-| P4 | Pretokenized standard moves2, five FEN/Chess960 fixtures | Fused PGN-to-legal moves2, full-position parity, current internal pin, corrected timing |
-| P5 | Pretokenized variation words and branch-restoration fixtures | Annotation attachment, arbitrary roots, tagged framing at scale, corrected timing |
-| P6 | Native CBH/2CBH exact export | Native PGN round-trip and canonical writer, corrected timing |
-| P7 | File and compressed-pipe ordered SAN projection | Arbitrary chunking, diagnostic equivalence, bounded memory proof, corrected timing |
-| P8 | Native parallel export | Native parallel parse scheduling, preparation/merge/aggregate RSS, corrected timing |
+| P1 | Four selected raw headers, skip request | General escaped/duplicate tag policy, selective predicate matrix |
+| P2 | Seven exact counters on canonical corpus | Restricted panel, malformed/edge policies |
+| P3 | Ordered lexical payloads, canonical corpus and fixtures | All diagnostic/chunk boundaries, restricted panel |
+| P4 | Pretokenized standard moves2, five FEN/Chess960 fixtures | Fused PGN-to-legal moves2, full-position parity, current internal pin |
+| P5 | Pretokenized variation words and branch-restoration fixtures | Annotation attachment, arbitrary roots, tagged framing at scale |
+| P6 | Native CBH/2CBH exact export | Native PGN round-trip and canonical writer |
+| P7 | File and compressed-pipe ordered SAN projection | Arbitrary chunking, diagnostic equivalence, bounded memory proof |
+| P8 | Native parallel export | Native parallel parse scheduling, preparation/merge/aggregate RSS |
 | Q0 | Classic CBH result/year selection, first page and retrieval | 2CBH identities, warm session, additional metadata semantics |
 | Q1 | Square occupancy and persistence | Exact position and transpositions, variant roots |
 | Q2 | Queen count, pawn structure and compound predicates | Alternatives, mirrors, temporal/variation/annotation coverage |
@@ -38,3 +38,22 @@ is inconclusive because of A/A2 noise. No speedup is promoted.
 Corrected-epoch P4 and P5 runs (49539206598 and 49539211048) passed all
 12 hosted jobs and all 144 measured executions. Exact-position membership
 and transposition profiles remain open.
+
+## Corrected scale and writer checkpoint
+
+Runs 49551410658 (18 groups / 216 executions) and 49551416210 (8 groups /
+144 executions) passed exact parity. Both use blocking-wait-v2. All 18
+scale groups satisfy the proposed noise criterion; all eight writer groups
+show directional improvement requiring independent repeat. No performance
+promotion. All 196 retained paired groups / 2,520 executions validate.
+
+The fixed core matrix in core_matrix.py independently enumerates 62 required
+partial-baseline groups on Linux x64 and ARM64, including P0–P5, P7 and the
+P6/P8 native-export subprofile. All 62 are present and valid. Missing receipts,
+wrong epochs, wrong comparator pins or wrong role/architecture fail this
+checkpoint gate. It verifies retained evidence, not new benchmark execution.
+It does not imply full OpenSpec coverage, restricted-panel admission, exact-head
+qualification, or approval to defer any remaining workload.
+
+Scaffold run 49551411911 failed overall: Linux and Windows passed, macOS
+cancelled. No macOS performance claim or cross-platform gate closure.

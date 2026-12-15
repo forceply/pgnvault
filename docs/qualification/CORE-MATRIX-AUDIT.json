@@ -1,0 +1,823 @@
+{
+  "schema": 1,
+  "scope": "fixed partial baseline matrix; no panel admission or release authorization",
+  "passed": true,
+  "groups": [
+    {
+      "path": "49535951028/range-ubuntu-24.04-lichess-25k/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-lichess-25k/P2/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-lichess-25k/P3/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951028/range-ubuntu-24.04-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-lichess-100k/P2/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-lichess-100k/P3/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-rich/range/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "x86_64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-rich/lexical/P2/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "x86_64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-rich/lexical/P3/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "x86_64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-extreme/range/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "x86_64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-extreme/lexical/P2/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "x86_64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-cbvault-extreme/lexical/P3/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "x86_64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-lichess-1m/range/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "x86_64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-lichess-1m/lexical/P2/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "x86_64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-lichess-1m/lexical/P3/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "x86_64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P1-selected-raw-headers-skip",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-25k/P7-file-mainline-san/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P7-file-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P1-selected-raw-headers-skip",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-100k/P7-file-mainline-san/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P7-file-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-lichess-25k/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "x86_64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-cbvault-rich/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "x86_64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "x86_64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-cbvault-rich/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "x86_64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-cbvault-extreme/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "x86_64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-smoke/cbh/receipt.json",
+      "tier": "smoke",
+      "arch": "x86_64",
+      "profile": "P6-P8-native-export-cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-smoke/2cbh/receipt.json",
+      "tier": "smoke",
+      "arch": "x86_64",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-rich/cbh/receipt.json",
+      "tier": "rich",
+      "arch": "x86_64",
+      "profile": "P6-P8-native-export-cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-rich/2cbh/receipt.json",
+      "tier": "rich",
+      "arch": "x86_64",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951028/range-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-arm-lichess-25k/P2/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-arm-lichess-25k/P3/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951028/range-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-arm-lichess-100k/P2/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49535951201/lexical-ubuntu-24.04-arm-lichess-100k/P3/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-rich/range/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "aarch64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P2/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "aarch64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P3/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "aarch64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/range/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "aarch64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P2/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "aarch64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P3/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "aarch64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-lichess-1m/range/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "aarch64",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-lichess-1m/lexical/P2/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "aarch64",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551410658/scale-ubuntu-24.04-arm-lichess-1m/lexical/P3/receipt.json",
+      "tier": "lichess-1m",
+      "arch": "aarch64",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P1-selected-raw-headers-skip",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P7-file-mainline-san/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P7-file-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P1-selected-raw-headers-skip",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P7-file-mainline-san/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P7-file-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "tier": "lichess-25k",
+      "arch": "aarch64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539206598/semantic-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "aarch64",
+      "profile": "P4-pretokenized-standard-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "tier": "lichess-100k",
+      "arch": "aarch64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+      "tier": "cbvault-rich",
+      "arch": "aarch64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49539211048/tree-ubuntu-24.04-arm-cbvault-extreme/receipt.json",
+      "tier": "cbvault-extreme",
+      "arch": "aarch64",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "roles": [
+        "A",
+        "A2"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-arm-smoke/cbh/receipt.json",
+      "tier": "smoke",
+      "arch": "aarch64",
+      "profile": "P6-P8-native-export-cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-arm-smoke/2cbh/receipt.json",
+      "tier": "smoke",
+      "arch": "aarch64",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-arm-rich/cbh/receipt.json",
+      "tier": "rich",
+      "arch": "aarch64",
+      "profile": "P6-P8-native-export-cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    },
+    {
+      "path": "49551416210/writer-ubuntu-24.04-arm-rich/2cbh/receipt.json",
+      "tier": "rich",
+      "arch": "aarch64",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "roles": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "errors": []
+    }
+  ],
+  "required_groups": 62,
+  "passed_groups": 62
+}

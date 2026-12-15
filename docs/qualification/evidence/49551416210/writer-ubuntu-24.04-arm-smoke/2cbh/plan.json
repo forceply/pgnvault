@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "workers": 1,
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "workers": 1,
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "rounds": 6
+    },
+    {
+      "id": "B",
+      "role": "B",
+      "profile": "P6-P8-native-export-2cbh",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "workers": 4,
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "rounds": 6
+    }
+  ]
+}

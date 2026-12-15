@@ -1,0 +1,15 @@
+{
+  "counters": {
+    "games": 1000000,
+    "tags": 15002890,
+    "sans": 67507026,
+    "nags": 1899598,
+    "comments": 8135879,
+    "variations": 0,
+    "outcomes": 1000000
+  },
+  "digests": {
+    "P2": "dccc546ddb52bfc6d702339c6c800ce4b290304475c52d543462291561e83b74",
+    "P3": "be196a3fea78df1f8f42c08abbd08950b82ac248207b4e1a79614eeb0eaa58d2"
+  }
+}
