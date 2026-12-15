@@ -1,0 +1,22 @@
+{
+  "pgn-reader": {
+    "status": "built"
+  },
+  "disservin": {
+    "status": "built"
+  },
+  "freeeve": {
+    "status": "built"
+  },
+  "python-chess": {
+    "status": "built"
+  },
+  "pgn-extract": {
+    "status": "failed",
+    "error": "[Errno 2] No such file or directory: '/home/runner/work/_temp/adapters/extract-src/pgn-extract-26-08/pgn-extract'",
+    "diagnostic": ""
+  },
+  "cbvault": {
+    "status": "built"
+  }
+}

@@ -12,7 +12,13 @@
 - [ ] 2.4 Measure strongest permissive candidates and best-in-class restricted executables, including current pgn-reader and pgn-extract where applicable; no source crossover.
 - [ ] 2.5 Review independent semantic parity and establish target matrix and adoption criteria before optimizing.
 
-## 3. Isolated experiments
+## Mandatory pre-implementation gate (owner correction)
+- [ ] G.1 Complete the competitive lab across all credible discovery leads, including permissive and restricted projects, current and historically important versions. Every lead must have an adapter/result or a justified exclusion. Do not substitute repository stars or author claims for measured evidence.
+- [ ] G.2 Run actual CC0 Lichess and qualified CBVault PGN corpora at 25K/100K/1M, rich/extreme annotations and scale where supported. Separate count/skip, lexical, semantic, full variations, tree, write, streaming and parallel workloads; preserve errors, RSS, exact output parity and raw paired results.
+- [ ] G.3 Identify measured winners per workload; independently audit exact permissive paths and dependency closure, or isolate restricted research and require screened clean-room handoffs. Owner approves foundation decision before any further implementation experiment.
+- Prior S0-S2 are historical exploratory evidence only. Stop further S-series tuning; do not interpret their baseline-only gains as competitive qualification.
+
+## 3. Isolated experiments (blocked until G.1–G.3)
 - [ ] 3.1 Extract admissible internal baseline and test scanner/tokenizer candidates and licensed ports against it.
 - [ ] 3.2 Investigate structural scanning, parallel scheduling, streaming, compression and metadata extraction; retain failed experiments.
 - [ ] 3.3 Investigate GigaChess SAN/moves2/fused replay and full annotation/variation semantics using qualified revisions only.

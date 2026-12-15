@@ -1,0 +1,16 @@
+{
+  "name": "cbvault-rich",
+  "source": {
+    "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/rich-100000-native-v1.tar.zst",
+    "archive_sha256": "35bc45ad9f22dd7a0324895578f86ca2f3fd2453e96c0a1c0860384bd4c311ed",
+    "publisher_games": 100000,
+    "manifest_mainline": 6717385,
+    "manifest_all": 17353987
+  },
+  "sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+  "bytes": 167245397,
+  "games": 100000,
+  "plies": 6717385,
+  "all_plies": 17353987,
+  "fingerprint": 14859471912084667124
+}

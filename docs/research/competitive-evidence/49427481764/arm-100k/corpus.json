@@ -1,0 +1,14 @@
+{
+  "name": "lichess-100k",
+  "source": {
+    "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+    "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+    "publisher_games": 121332
+  },
+  "sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+  "bytes": 76427242,
+  "games": 100000,
+  "plies": 6717385,
+  "all_plies": 6717385,
+  "fingerprint": 14859471912084667124
+}
