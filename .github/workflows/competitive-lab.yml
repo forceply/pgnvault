@@ -32,6 +32,9 @@ jobs:
           mkdir -p evidence
           rustup toolchain install 1.99.0 --profile minimal
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y libspdlog-dev libfmt-dev
+          dpkg-query -W libspdlog-dev libfmt-dev >> evidence/environment.txt
           LAB_ONLY=cbvault,pgn-reader,pgn-reader-dev,esca,hyvok,libpgn python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
           cp "$RUNNER_TEMP/adapters/build.json" evidence/
           for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do

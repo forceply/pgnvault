@@ -87,7 +87,7 @@ def hyvok():
  p=d/'hyvok-src'
  run(['git','clone','--quiet','https://github.com/Hyvok/chessparser.git',str(p)])
  run(['git','checkout','--quiet','21ccccb3940eb576af01e715c636c4b0b3545c60'],p)
- run(['g++','-std=c++17','-O3','-DNDEBUG','-I'+str(p),'-I'+str(p/'inc'),str(root/'lab/adapters/hyvok.cpp'),str(p/'src/PgnParser.cpp'),str(p/'src/Bitboard.cpp'),'-o',str(d/'hyvok')])
+ run(['g++','-std=c++17','-O3','-DNDEBUG','-I'+str(p),'-I'+str(p/'inc'),str(root/'lab/adapters/hyvok.cpp'),str(p/'src/PgnParser.cpp'),str(p/'src/Bitboard.cpp'),'-lspdlog','-lfmt','-pthread','-o',str(d/'hyvok')])
 def libpgn():
  p=d/'libpgn-src'
  run(['git','clone','--quiet','https://github.com/fwttnnn/libpgn.git',str(p)])
