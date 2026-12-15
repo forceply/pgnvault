@@ -1,0 +1,77 @@
+[
+  {
+    "round": 0,
+    "exit": 0,
+    "count_parity": true,
+    "payload_parity": true,
+    "wall_ns": 166033400,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "payload": 12543948549248360140,
+      "ns": 152278200
+    },
+    "stderr": ""
+  },
+  {
+    "round": 1,
+    "exit": 0,
+    "count_parity": true,
+    "payload_parity": true,
+    "wall_ns": 147672500,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "payload": 12543948549248360140,
+      "ns": 139110600
+    },
+    "stderr": ""
+  },
+  {
+    "round": 2,
+    "exit": 0,
+    "count_parity": true,
+    "payload_parity": true,
+    "wall_ns": 148135400,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "payload": 12543948549248360140,
+      "ns": 139808500
+    },
+    "stderr": ""
+  },
+  {
+    "round": 3,
+    "exit": 0,
+    "count_parity": true,
+    "payload_parity": true,
+    "wall_ns": 152433800,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "payload": 12543948549248360140,
+      "ns": 144033600
+    },
+    "stderr": ""
+  },
+  {
+    "round": 4,
+    "exit": 0,
+    "count_parity": true,
+    "payload_parity": true,
+    "wall_ns": 148437800,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "payload": 12543948549248360140,
+      "ns": 139970000
+    },
+    "stderr": ""
+  }
+]

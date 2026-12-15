@@ -1,0 +1,17 @@
+b7b55abab4d617522c86e26b5174002a032852a7
+ceaa001725c6206830bbe116c5d1bbb13743736d
+HEAD{tree}
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+Compiler Passes:
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\cl.exe:        Version 19.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\c1.dll:        Version 19.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\c1xx.dll:      Version 19.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\c2.dll:        Version 19.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\c1xx.dll:      Version 19.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\link.exe:      Version 14.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\mspdb140.dll:  Version 14.52.37029.0
+ C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX64\x64\1033\clui.dll: Version 19.52.37029.0
+
+cl : Command line error D8003 : missing source filename

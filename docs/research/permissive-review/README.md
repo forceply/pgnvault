@@ -82,3 +82,5 @@ Current recommendation: independent native Rust foundation, with only the explic
 - [Continuation 4](continuation-4/README.md): pgn-stats/Ailed native screens, additional native lead triage and 56-entry original discovery coverage index. Sopel97 remains a high-priority unqualified lead.
 
 - [Continuation 5](continuation-5/README.md): Vafra exact canonical text preservation and metadata benchmark, Sopel97 native Windows build diagnosis and path ancestry.
+
+- [Continuation 6](continuation-6/README.md): completed Sopel97 plain and rich exact SAN screening, Zbase macOS range and self-roundtrip checks, pinned internal CBVault range baseline. Updated 56-entry coverage index; no new reuse clearance.

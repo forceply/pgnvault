@@ -1,0 +1,223 @@
+[
+  {
+    "case" : "ordinary",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||",
+      "root.0.0.0.0|Nc6|r1bqkbnr\/pppp1ppp\/2n5\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R w KQkq - 2 3|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||",
+      "root.0.0.0.0|Nc6|r1bqkbnr\/pppp1ppp\/2n5\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R w KQkq - 2 3|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 e5 2.Nf3 Nc6 *\n\n"
+  },
+  {
+    "case" : "nested",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||",
+      "root.1|d4|rnbqkbnr\/pppppppp\/8\/8\/3P4\/8\/PPP1PPPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.1.0|d5|rnbqkbnr\/ppp1pppp\/8\/3p4\/3P4\/8\/PPP1PPPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.1.1|Nf6|rnbqkb1r\/pppppppp\/5n2\/8\/3P4\/8\/PPP1PPPP\/RNBQKBNR w KQkq - 1 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||",
+      "root.1|d4|rnbqkbnr\/pppppppp\/8\/8\/3P4\/8\/PPP1PPPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.1.0|d5|rnbqkbnr\/ppp1pppp\/8\/3p4\/3P4\/8\/PPP1PPPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.1.1|Nf6|rnbqkb1r\/pppppppp\/5n2\/8\/3P4\/8\/PPP1PPPP\/RNBQKBNR w KQkq - 1 2|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 ( 1.d4 d5 ( 1...Nf6)) 1...e5 2.Nf3 *\n\n"
+  },
+  {
+    "case" : "annotations",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||hello|1||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2||[%clk 0:01:00]|||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||hello|1||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2||[%clk 0:01:00]|||",
+      "root.0.0.0|Nf3|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R b KQkq - 1 2|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4! {hello} 1...e5 {[%clk 0:01:00]} 2.Nf3 *\n\n"
+  },
+  {
+    "case" : "duplicate-branches",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.1|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.1.0|c5|rnbqkbnr\/pp1ppppp\/8\/2p5\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||",
+      "root.1|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.1.0|c5|rnbqkbnr\/pp1ppppp\/8\/2p5\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 ( 1.e4 c5) 1...e5 *\n\n"
+  },
+  {
+    "case" : "semicolon",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||first comment|||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||first comment|||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 {first comment} 1...e5 *\n\n"
+  },
+  {
+    "case" : "tagless",
+    "self_roundtrip" : true,
+    "snapshot_after" : [
+      "tag|Event|?",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|?",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1|||||",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "written" : "[Event \"?\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 e5 *\n\n"
+  },
+  {
+    "case" : "arrows",
+    "self_roundtrip" : false,
+    "snapshot_after" : [
+      "tag|Event|Synthetic",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "tag|Result|*",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||note||Ge2e4|Ge4",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "snapshot_before" : [
+      "tag|Event|Synthetic",
+      "tag|Result|*",
+      "tag|Site|?",
+      "tag|Date|?",
+      "tag|Round|?",
+      "tag|White|?",
+      "tag|Black|?",
+      "root||rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w KQkq - 0 1|||||",
+      "root.0|e4|rnbqkbnr\/pppppppp\/8\/8\/4P3\/8\/PPPP1PPP\/RNBQKBNR b KQkq - 0 1||note||Ge2e4|Ge4",
+      "root.0.0|e5|rnbqkbnr\/pppp1ppp\/8\/4p3\/4P3\/8\/PPPP1PPP\/RNBQKBNR w KQkq - 0 2|||||"
+    ],
+    "written" : "[Event \"Synthetic\"]\n[Site \"?\"]\n[Date \"?\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1.e4 {[%csl Ge4] [%cal Ge2e4] note} 1...e5 *\n\n"
+  }
+]

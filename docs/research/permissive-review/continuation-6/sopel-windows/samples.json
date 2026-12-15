@@ -1,0 +1,67 @@
+[
+  {
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 166678100,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 154145700
+    },
+    "stderr": ""
+  },
+  {
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 156641700,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 149039700
+    },
+    "stderr": ""
+  },
+  {
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 150329400,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 142803800
+    },
+    "stderr": ""
+  },
+  {
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 148490200,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 141038400
+    },
+    "stderr": ""
+  },
+  {
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 157544800,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 150251500
+    },
+    "stderr": ""
+  }
+]

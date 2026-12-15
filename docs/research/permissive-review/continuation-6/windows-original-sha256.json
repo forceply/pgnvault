@@ -1,0 +1,19 @@
+{
+  "sopel-exact/sopel-exact-cbvault-rich/build.txt": "e0e584584e263829601a54cd3055766df94c1c57f3e559f75bdea655f8579f22",
+  "sopel-exact/sopel-exact-cbvault-rich/corpus.json": "08d15396abeeb5e5c59b62d4467e09a53bc03c7280d5baf4d2a154b972209662",
+  "sopel-exact/sopel-exact-cbvault-rich/environment.txt": "40d5d31f1b7226e751408c3d529a886deb7cb57fda37a3de3127234d45a272ca",
+  "sopel-exact/sopel-exact-cbvault-rich/expected.json": "728d3a591fdd436a229abae8faba1f627426b18b5f6f5e8b388a91105f6b1e39",
+  "sopel-exact/sopel-exact-cbvault-rich/samples.json": "d289efcdd46658ee32545b131354ea71ab286bc21f7a291a6d7f49d59e983dd4",
+  "sopel-exact/sopel-exact-cbvault-rich/summary.json": "269c9b09393c4fd3e9a0aaac0bcbc383d0a6f4154ffd054fcaec09fa6d7696cf",
+  "sopel-exact/sopel-exact-lichess-100k/build.txt": "e0e584584e263829601a54cd3055766df94c1c57f3e559f75bdea655f8579f22",
+  "sopel-exact/sopel-exact-lichess-100k/corpus.json": "0a0276a6ac147420312b7ec5d622ae25ec83410fd07199079aa345f87abd1507",
+  "sopel-exact/sopel-exact-lichess-100k/environment.txt": "40d5d31f1b7226e751408c3d529a886deb7cb57fda37a3de3127234d45a272ca",
+  "sopel-exact/sopel-exact-lichess-100k/expected.json": "6d161a582cda816022ca31baf6f72a336c00da1c0e57e83b00dfc31171a86f80",
+  "sopel-exact/sopel-exact-lichess-100k/samples.json": "762698e5c1718c34ef02d77a6d9e311b00f106126f582412b02faca6f4af5cea",
+  "sopel-exact/sopel-exact-lichess-100k/summary.json": "19687ef68a605d5a3c87d1440223e9d7333d1106568704d27c7a0537a4d47db3",
+  "sopel-windows/build.txt": "e0e584584e263829601a54cd3055766df94c1c57f3e559f75bdea655f8579f22",
+  "sopel-windows/corpus.json": "0a0276a6ac147420312b7ec5d622ae25ec83410fd07199079aa345f87abd1507",
+  "sopel-windows/environment.txt": "63364ccf7b1e0be258753e78488fd1289dc37cce9331e32979cda954d099371c",
+  "sopel-windows/samples.json": "b5f3a267c99e4f1a6ab1ccf1cd6d283260d38fb163ffc82a4445eb2950e7f4fb",
+  "sopel-windows/summary.json": "408238b1ebdb8e1a4197a2e3086e1212279f48a7c9f05a1096529cb0ba2b20c6"
+}

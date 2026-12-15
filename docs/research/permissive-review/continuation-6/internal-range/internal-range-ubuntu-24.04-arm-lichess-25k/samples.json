@@ -1,0 +1,72 @@
+[
+  {
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 61277493,
+    "output": {
+      "games": 25000,
+      "bytes": 18989121,
+      "fingerprint": 7482656141492287750,
+      "ns": 23380612
+    },
+    "stderr": "",
+    "rss_kib": "20836"
+  },
+  {
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 26609905,
+    "output": {
+      "games": 25000,
+      "bytes": 18989121,
+      "fingerprint": 7482656141492287750,
+      "ns": 23400203
+    },
+    "stderr": "",
+    "rss_kib": "20900"
+  },
+  {
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 26786253,
+    "output": {
+      "games": 25000,
+      "bytes": 18989121,
+      "fingerprint": 7482656141492287750,
+      "ns": 23488310
+    },
+    "stderr": "",
+    "rss_kib": "20900"
+  },
+  {
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 26571875,
+    "output": {
+      "games": 25000,
+      "bytes": 18989121,
+      "fingerprint": 7482656141492287750,
+      "ns": 23381956
+    },
+    "stderr": "",
+    "rss_kib": "20828"
+  },
+  {
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 26703291,
+    "output": {
+      "games": 25000,
+      "bytes": 18989121,
+      "fingerprint": 7482656141492287750,
+      "ns": 23454536
+    },
+    "stderr": "",
+    "rss_kib": "20836"
+  }
+]

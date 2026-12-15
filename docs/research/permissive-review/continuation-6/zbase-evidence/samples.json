@@ -1,0 +1,67 @@
+[
+  {
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 84774083,
+    "output": {
+      "games": 25000,
+      "bytes": 19039121,
+      "fingerprint": 10133871626030861170,
+      "ns": 63303958
+    },
+    "stderr": "        0.07 real         0.05 user         0.00 sys\n            23445504  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1682  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   0  voluntary context switches\n                  37  involuntary context switches\n             3228608  peak memory footprint\n"
+  },
+  {
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 52504917,
+    "output": {
+      "games": 25000,
+      "bytes": 19039121,
+      "fingerprint": 10133871626030861170,
+      "ns": 40304750
+    },
+    "stderr": "        0.04 real         0.03 user         0.00 sys\n            23887872  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1708  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   0  voluntary context switches\n                  17  involuntary context switches\n             3687424  peak memory footprint\n"
+  },
+  {
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 46080500,
+    "output": {
+      "games": 25000,
+      "bytes": 19039121,
+      "fingerprint": 10133871626030861170,
+      "ns": 33376250
+    },
+    "stderr": "        0.03 real         0.03 user         0.00 sys\n            23756800  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1700  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   0  voluntary context switches\n                  15  involuntary context switches\n             3539904  peak memory footprint\n"
+  },
+  {
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 51994084,
+    "output": {
+      "games": 25000,
+      "bytes": 19039121,
+      "fingerprint": 10133871626030861170,
+      "ns": 36086834
+    },
+    "stderr": "        0.04 real         0.03 user         0.00 sys\n            23691264  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1696  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   0  voluntary context switches\n                  18  involuntary context switches\n             3457920  peak memory footprint\n"
+  },
+  {
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "wall_ns": 47082042,
+    "output": {
+      "games": 25000,
+      "bytes": 19039121,
+      "fingerprint": 10133871626030861170,
+      "ns": 31843792
+    },
+    "stderr": "        0.04 real         0.03 user         0.00 sys\n            23773184  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1701  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   0  voluntary context switches\n                  19  involuntary context switches\n             3572736  peak memory footprint\n"
+  }
+]
