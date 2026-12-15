@@ -1477,13 +1477,181 @@
         "A": 131799442.0,
         "A2": 132241065.5
       }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.045800932850195174,
+      "noise_factor": 1.046865993583529,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 283792794.0,
+        "A2": 283139807.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.013953030369421297,
+      "noise_factor": 1.0140508282271128,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 417926822.5,
+        "A2": 421546795.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.011297287591813206,
+      "noise_factor": 1.0113613429352288,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 446801634.0,
+        "A2": 448250995.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.13732409217515051,
+      "noise_factor": 1.1471998867850535,
+      "threshold_factor": 1.1471998867850535,
+      "median_wall_ns": {
+        "A": 68244688.5,
+        "A2": 68298278.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.008283356706811715,
+      "noise_factor": 1.0083177586281689,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 86003128.5,
+        "A2": 85965324.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-arm-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.017070999309223112,
+      "noise_factor": 1.0172175415042308,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 93570584.0,
+        "A2": 93426842.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.026352809698977853,
+      "noise_factor": 1.026703115398767,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 349070350.0,
+        "A2": 349590098.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-100k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.016077641342609646,
+      "noise_factor": 1.0162075820642755,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 438584334.5,
+        "A2": 439215647.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.018074931356677502,
+      "noise_factor": 1.0182392715813489,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 468728973.5,
+        "A2": 472552371.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.013735861584313712,
+      "noise_factor": 1.0138306319514536,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 67082256.5,
+        "A2": 66668774.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-25k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.008672389442190882,
+      "noise_factor": 1.0087101035565014,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 87493932.0,
+        "A2": 87795826.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49538783581/streaming-ubuntu-24.04-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.047666280911848845,
+      "noise_factor": 1.0488205854658066,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 93696141.5,
+        "A2": 93273624.0
+      }
     }
   ],
   "counts": {
     "legacy-correctness-only": 66,
     "noisy-repeat-required": 15,
-    "calibration-only": 56,
+    "calibration-only": 68,
     "directional-improvement-repeat-required": 1
   },
-  "executions": 1728
+  "executions": 1872
 }
