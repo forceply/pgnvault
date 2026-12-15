@@ -13,3 +13,14 @@ do not establish P3 exact payloads; P4/P5 require move/position/branch identity.
 Historical sharding excludes preparation and is not P8 native parallelism.
 The legacy discovery workflow remains historical and must not be used for
 permanent acceptance. No production dependency changes.
+
+## P0 baseline calibration
+`range_baseline.py` independently compiles the frozen historical CBVault splitter
+twice. The canonical Lichess oracle defines ordered half-open ranges excluding
+trailing ASCII whitespace. Output is a stream of little-endian u64 start/end pairs.
+Only the hash-pinned canonical Lichess exports are admitted; this is not general
+PGN boundary conformance. Six interleaved process rounds include input read,
+serialization and output write. The repeatability result is descriptive, not a
+frozen acceptance threshold. A2 is independently compiled in a different directory,
+not copied from A. No candidate B exists yet. CI runs the 25K/100K cases on Linux
+x64 and ARM64; artifact upload does not override execution failure.
