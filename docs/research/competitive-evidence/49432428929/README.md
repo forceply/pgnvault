@@ -2,7 +2,7 @@
 
 Revision: 4e35763db13d685e0c99a1c763a8953c82b3205a
 Run: https://github.com/forceply/pgnvault/actions/runs/49432428929
-4 receipts captured. Partial screening only.
+6 receipts captured. Initial screening only.
 
 ## lab-ubuntu-24.04-arm-lichess-100k
 
@@ -83,3 +83,41 @@ CLI observations: upstream output recorded, first attempt only; no final ranking
 | pgn-reader-dev | legal | measured | 177.37 |
 
 CLI observations: upstream output recorded, first attempt only; no final ranking. UltraChess workspace build failed; retry submitted. Rookt returns metadata counts, not verified ply counts. SHAHMAT owns resolved move output, different from visitor-only replay. Full lexical checks count plies, not exact parsed events.
+
+## Completed rich-corpus receipts
+
+### lab-ubuntu-24.04-arm-cbvault-rich
+
+| Candidate | Mode | Status | MB/s |
+|---|---|---|---:|
+| ultrachess | owning-full-tree | build-failed | — |
+| ultrachess | owning-tree-plus-mainline-replay | build-failed | — |
+| shahmat | owning-legal | execution-failed | — |
+| rookt | metadata-stream-file | parity-failed | — |
+| minipgn | full-lexical | measured | 367.25 |
+| winapi | upstream-statistics-cli | cli-observed | — |
+| pgn-lexer | upstream-count-cli | cli-observed | — |
+| pgn-reader | lexical | measured | 424.54 |
+| pgn-reader | full | measured | 348.13 |
+| pgn-reader | legal | measured | 232.74 |
+| pgn-reader-dev | lexical | measured | 403.21 |
+| pgn-reader-dev | full | measured | 343.30 |
+| pgn-reader-dev | legal | measured | 239.18 |
+
+### lab-ubuntu-latest-cbvault-rich
+
+| Candidate | Mode | Status | MB/s |
+|---|---|---|---:|
+| ultrachess | owning-full-tree | build-failed | — |
+| ultrachess | owning-tree-plus-mainline-replay | build-failed | — |
+| shahmat | owning-legal | execution-failed | — |
+| rookt | metadata-stream-file | parity-failed | — |
+| minipgn | full-lexical | measured | 360.92 |
+| winapi | upstream-statistics-cli | cli-observed | — |
+| pgn-lexer | upstream-count-cli | cli-observed | — |
+| pgn-reader | lexical | measured | 440.12 |
+| pgn-reader | full | measured | 375.04 |
+| pgn-reader | legal | measured | 224.06 |
+| pgn-reader-dev | lexical | measured | 461.71 |
+| pgn-reader-dev | full | measured | 350.29 |
+| pgn-reader-dev | legal | measured | 258.05 |

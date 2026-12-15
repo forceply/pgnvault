@@ -1,0 +1,34 @@
+{
+  "ultrachess": {
+    "status": "build-failed",
+    "repository": "yahorbarkouski/ultrachess",
+    "revision": "ddc2e95cbf9c401ef9e25534b00481a82fda0448",
+    "error": "Command '['cargo', 'build', '--release']' returned non-zero exit status 101.",
+    "diagnostic": "error: failed to load manifest for dependency `ultrachess-core`\n\nCaused by:\n  failed to parse manifest at `/home/runner/work/_temp/obscure/ultrachess/upstream/rust/core/Cargo.toml`\n\nCaused by:\n  error inheriting `edition` from workspace root manifest's `workspace.package.edition`\n\nCaused by:\n  `workspace.package.edition` was not defined\n"
+  },
+  "shahmat": {
+    "status": "built",
+    "repository": "HEKPYTO/SHAHMAT",
+    "revision": "b20b51a7fd32364dc30ba23dbd2e27a5731d50de"
+  },
+  "rookt": {
+    "status": "built",
+    "repository": "andrewyernau/Rookt",
+    "revision": "70bd483c7fc9ceedc317f55b0d40c1e6f0463e8a"
+  },
+  "minipgn": {
+    "status": "built",
+    "repository": "churchianity/minipgn",
+    "revision": "aee93c2a915abb5446178aba3a3ee338b5196336"
+  },
+  "winapi": {
+    "status": "built",
+    "repository": "winapiadmin/pgnparser",
+    "revision": "75edbbe048bd99c2fc2609dc4a7e60a0a3985779"
+  },
+  "pgn-lexer": {
+    "status": "built",
+    "repository": "lakinwecker/pgn-lexer",
+    "revision": "8971ecdd5a53e2e72caa24abcdc2164f61e80da9"
+  }
+}
