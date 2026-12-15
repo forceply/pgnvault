@@ -1,0 +1,62 @@
+name: Independent low-star native parser screen
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/native-late/**', '.github/workflows/permissive-native-late.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        corpus: [lichess-25k, cbvault-rich]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SamruddhBorker/pgn-stats
+          ref: 88066ee2ec0cbbd73a81bce07ecc1341996d0176
+          path: upstream-stats
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Ailed-AI/ailed-soulsteal
+          ref: 9f5f1793757872bfe5ca4f740360561155ab4dd1
+          path: upstream-ailed
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Build and prepare corpus
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence upstream-ailed/examples
+          rustup toolchain install 1.97.1 --profile minimal
+          { uname -a; lscpu; rustc --version; g++ --version; git rev-parse HEAD; git -C upstream-stats rev-parse HEAD HEAD^{tree}; git -C upstream-ailed rev-parse HEAD HEAD^{tree}; } > evidence/environment.txt
+          g++ -std=c++17 -O3 -DNDEBUG -I upstream-stats/include lab/permissive-review/native-late/stats.cpp upstream-stats/src/{parser,tokenizer}.cpp -o "$RUNNER_TEMP/stats"
+          cp lab/permissive-review/native-late/ailed.rs upstream-ailed/examples/pgnreview.rs
+          if test -f upstream-ailed/Cargo.lock; then cargo build --release --locked --manifest-path upstream-ailed/Cargo.toml --example pgnreview; else cargo build --release --manifest-path upstream-ailed/Cargo.toml --example pgnreview; fi
+          cp upstream-ailed/Cargo.lock evidence/ailed-Cargo.lock
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          python3 lab/permissive-review/streaming/check.py "$RUNNER_TEMP/corpus" evidence "pgn-stats=$RUNNER_TEMP/stats" "ailed=$PWD/upstream-ailed/target/release/examples/pgnreview"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-late-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: evidence/
