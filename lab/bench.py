@@ -20,7 +20,12 @@ configs=[
  ('js','B1-owning-echecs',["node",str(d/'js/main.mjs'),p,'echecs']),
  ('js','B1-owning-mliebelt',["node",str(d/'js/main.mjs'),p,'mliebelt']),
  ('js','B1-owning-chessops',["node",str(d/'js/main.mjs'),p,'chessops']),
- ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','-s',p]),
+ ('pgn-reader','B3-full-lexical',[str(d/'pgn-reader'),p,'full']),
+ ('pgn-reader','B3-full-legal',[str(d/'pgn-reader'),p,'full-legal']),
+ ('pgn-reader-dev','B3-full-lexical',[str(d/'pgn-reader-dev'),p,'full']),
+ ('pgn-reader-dev','B3-full-legal',[str(d/'pgn-reader-dev'),p,'full-legal']),
+ ('esca','B4-owning-tree',[str(d/'esca'),p]),
+ ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','--quiet','--summary',p]),
 ]
 out=dict(corpus=m,environment=platform.uname()._asdict(),build=build,workers=1,protocol='count/fingerprint screening; not full semantic equivalence; adapter resident timers and whole process separately',cases=[])
 for name,mode,cmd in configs:
@@ -41,17 +46,20 @@ for round in range(5):
   try:
    proc=subprocess.run(['/usr/bin/time','-f','%U %S %M','-o',str(tf),*cmd],capture_output=True,text=True,env=env,timeout=240)
    wall=time.monotonic_ns()-t
-   if proc.returncode:raise RuntimeError(f'exit {proc.returncode}')
+   if proc.returncode:
+    r['exit_code']=proc.returncode; r['stderr_bytes']=len(proc.stderr.encode());r['stdout_bytes']=len(proc.stdout.encode());raise RuntimeError(f'exit {proc.returncode}')
    user,system,rss=tf.read_text().split()
    sample=dict(round=round,wall_ns=wall,user_s=float(user),system_s=float(system),peak_rss_kib=int(rss))
    if mode=='CLI-check':
     sample['diagnostics_lines']=len(proc.stderr.splitlines())
+    sample['summary_tail']=[x for x in proc.stderr.splitlines()[-3:] if 'games' in x.lower() and len(x)<120]
     # CLI does not return canonical fingerprint: no equivalence or ranking.
     sample['validation']='exit-only; no count/semantic fingerprint'
    else:
     v=json.loads(proc.stdout);sample.update(v)
     good=v['games']==m['games'] and v['errors']==0
     if not mode.startswith('B0'):good=good and v['plies']==m['plies'] and v['fingerprint']==m['fingerprint']
+    if mode.startswith(('B3','B4')):good=good and v['all_plies']==m['all_plies']
     if not good:r['status']='parity-failed';r['raw'].append(sample);save();continue
    r['raw'].append(sample);r['status']='measured'
   except Exception as e:r['status']='execution-failed';r['error']=str(e)

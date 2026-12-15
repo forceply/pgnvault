@@ -37,12 +37,14 @@ def extract():
  run(['curl','-fsSL','--retry','3','-o',str(arc),'https://www.cs.kent.ac.uk/people/staff/djb/pgn-extract/pgn-extract-26-08.tgz'])
  import hashlib
  (d/'pgn-extract-sha256.txt').write_text(hashlib.sha256(arc.read_bytes()).hexdigest()+'\n')
- run(['tar','-xzf',str(arc),'-C',str(p)])
- makefile=next(p.rglob('Makefile'))
- run(['make','-j2','pgn-extract'],makefile.parent)
- bins=[f for f in p.rglob('pgn-extract*') if f.is_file() and os.access(f,os.X_OK) and f.open('rb').read(4)==b'\x7fELF']
- if len(bins)!=1:raise RuntimeError('expected one compiled pgn-extract ELF executable: '+str([f.name for f in bins]))
- shutil.copy(bins[0],d/'pgn-extract')
+ assert hashlib.sha256(arc.read_bytes()).hexdigest()=='fe68878e1ae1cf93e7f6f2716b648b4adb89390babeb96c2749867b9a8c06412'
+ run(['tar','--warning=no-unknown-keyword','-xzf',str(arc),'-C',str(p)])
+ makefile=p/'pgn-extract-26-08/Makefile'
+ run(['make','-j2','all'],makefile.parent)
+ exe=makefile.parent/'build/bin/pgn-extract'
+ assert exe.is_file() and os.access(exe,os.X_OK)
+ shutil.copy(exe,d/'pgn-extract')
+ (d/'pgn-extract-version.txt').write_text(subprocess.check_output([str(d/'pgn-extract'),'--version'],stderr=subprocess.STDOUT,text=True))
 def cbv():
  p=d/'cb';p.mkdir()
  b=subprocess.check_output(['git','-C',str(cb),'show','1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9:crates/cbvault/src/pgn/split.rs'])
@@ -76,4 +78,9 @@ def js():
  run(['npm','init','-y'],p)
  run(['npm','install','--ignore-scripts','--save-exact','@echecs/pgn@5.0.0','@mliebelt/pgn-parser@1.5.0','chessops@0.15.2'],p)
  shutil.copy(p/'package-lock.json',d/'js-package-lock.json')
-for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js)]:build(name,f)
+def esca():
+ p=root/'lab/adapters/esca'
+ run(['cargo','build','--release','--manifest-path',str(p/'Cargo.toml')])
+ shutil.copy(p/'target/release/pgnvault-esca-lab',d/'esca')
+ shutil.copy(p/'Cargo.lock',d/'esca-Cargo.lock')
+for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js),('esca',esca)]:build(name,f)

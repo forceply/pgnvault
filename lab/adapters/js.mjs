@@ -11,7 +11,7 @@ if(mode==='echecs'){
   count=g=>g.moves.length;
 }else if(mode==='chessops'){
   const lib=await import('chessops/pgn');
-  parse=lib.parsePgn;
+  parse=s=>lib.parsePgn(s);
   count=g=>{let n=0;for(const m of g.moves.mainline())n++;return n};
 }else throw Error('unknown parser');
 const s=fs.readFileSync(process.argv[2],'utf8');
