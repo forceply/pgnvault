@@ -1,0 +1,16 @@
+{
+  "name": "cbvault-standard",
+  "source": {
+    "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/realistic-1000000-native-v1.tar.zst",
+    "archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+    "publisher_games": 1000000,
+    "manifest_mainline": 66636922,
+    "manifest_all": 69329076
+  },
+  "sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a",
+  "bytes": 625728560,
+  "games": 1000000,
+  "plies": 66636922,
+  "all_plies": 69329076,
+  "fingerprint": 18210054148823844849
+}

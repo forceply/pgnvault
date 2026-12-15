@@ -1,0 +1,35 @@
+{
+  "pgn-reader": {
+    "status": "built"
+  },
+  "disservin": {
+    "status": "built"
+  },
+  "freeeve": {
+    "status": "built"
+  },
+  "python-chess": {
+    "status": "built"
+  },
+  "pgn-extract": {
+    "status": "built"
+  },
+  "cbvault": {
+    "status": "built"
+  },
+  "pgn-reader-dev": {
+    "status": "built"
+  },
+  "openpgn": {
+    "status": "built"
+  },
+  "chessnote": {
+    "status": "built"
+  },
+  "js": {
+    "status": "built"
+  },
+  "esca": {
+    "status": "built"
+  }
+}

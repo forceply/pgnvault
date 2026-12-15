@@ -1,0 +1,3 @@
+numpy==2.5.5
+pyarrow==26.0.1
+rust_pgn_reader_python_binding @ file:///home/runner/work/_temp/obscure/binding/upstream

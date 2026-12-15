@@ -2,11 +2,11 @@
 
 Revision: b4b02bf1cb1e6e6f1f42d6d279b581285a3f7114
 Run: https://github.com/forceply/pgnvault/actions/runs/49431007153
-4 receipts captured. Partial screening only.
+6/6 completed hosted receipts.
 
 ## lab-ubuntu-24.04-arm-cbvault-rich
 
-| Candidate | Mode | Workers | Status | Wall MB/s |
+| Adapter | Profile | Workers | Status | Wall MB/s |
 |---|---|---:|---|---:|
 | pgn-reader | lexical | 1 | measured | 388.89 |
 | pgn-reader | lexical | 4 | measured | 1507.88 |
@@ -27,7 +27,7 @@ Run: https://github.com/forceply/pgnvault/actions/runs/49431007153
 | pgn-reader-dev | full | 1 | measured | 331.20 |
 | pgn-reader-dev | full | 4 | measured | 1256.89 |
 
-| Candidate | Mode | Input | Status | Wall MB/s |
+| Adapter | Profile | Input | Status | Wall MB/s |
 |---|---|---|---|---:|
 | pgn-reader | lexical | file | measured | 429.30 |
 | pgn-reader | lexical | zstd-pipe | measured | 400.32 |
@@ -42,11 +42,9 @@ Run: https://github.com/forceply/pgnvault/actions/runs/49431007153
 | pgn-reader-dev | legal | file | measured | 257.48 |
 | pgn-reader-dev | legal | zstd-pipe | measured | 270.54 |
 
-External process partitioning, not native parallel API; shard preparation excluded.
-
 ## lab-ubuntu-24.04-arm-lichess-100k
 
-| Candidate | Mode | Workers | Status | Wall MB/s |
+| Adapter | Profile | Workers | Status | Wall MB/s |
 |---|---|---:|---|---:|
 | pgn-reader | lexical | 1 | measured | 368.37 |
 | pgn-reader | lexical | 4 | measured | 1366.36 |
@@ -67,7 +65,7 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | full | 1 | measured | 371.04 |
 | pgn-reader-dev | full | 4 | measured | 1337.33 |
 
-| Candidate | Mode | Input | Status | Wall MB/s |
+| Adapter | Profile | Input | Status | Wall MB/s |
 |---|---|---|---|---:|
 | pgn-reader | lexical | file | measured | 400.18 |
 | pgn-reader | lexical | zstd-pipe | measured | 390.55 |
@@ -82,11 +80,47 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | legal | file | measured | 167.48 |
 | pgn-reader-dev | legal | zstd-pipe | measured | 166.15 |
 
-External process partitioning, not native parallel API; shard preparation excluded.
+## lab-ubuntu-24.04-arm-lichess-1m
+
+| Adapter | Profile | Workers | Status | Wall MB/s |
+|---|---|---:|---|---:|
+| pgn-reader | lexical | 1 | measured | 467.84 |
+| pgn-reader | lexical | 4 | measured | 1839.12 |
+| pgn-reader-dev | lexical | 1 | measured | 470.14 |
+| pgn-reader-dev | lexical | 4 | measured | 1847.27 |
+| disservin | lexical | 1 | measured | 176.31 |
+| disservin | lexical | 4 | measured | 689.09 |
+| pgn-reader | legal | 1 | measured | 181.00 |
+| pgn-reader | legal | 4 | measured | 700.73 |
+| pgn-reader-dev | legal | 1 | measured | 197.93 |
+| pgn-reader-dev | legal | 4 | measured | 764.42 |
+| disservin | legal | 1 | measured | 102.00 |
+| disservin | legal | 4 | measured | 399.04 |
+| freeeve | legal | 1 | measured | 78.31 |
+| freeeve | legal | 4 | measured | 302.31 |
+| pgn-reader | full | 1 | measured | 468.08 |
+| pgn-reader | full | 4 | measured | 1835.54 |
+| pgn-reader-dev | full | 1 | measured | 470.05 |
+| pgn-reader-dev | full | 4 | measured | 1852.60 |
+
+| Adapter | Profile | Input | Status | Wall MB/s |
+|---|---|---|---|---:|
+| pgn-reader | lexical | file | measured | 473.50 |
+| pgn-reader | lexical | zstd-pipe | measured | 443.15 |
+| pgn-reader | full | file | measured | 473.15 |
+| pgn-reader | full | zstd-pipe | measured | 443.78 |
+| pgn-reader | legal | file | measured | 182.72 |
+| pgn-reader | legal | zstd-pipe | measured | 176.91 |
+| pgn-reader-dev | lexical | file | measured | 475.02 |
+| pgn-reader-dev | lexical | zstd-pipe | measured | 443.05 |
+| pgn-reader-dev | full | file | measured | 475.75 |
+| pgn-reader-dev | full | zstd-pipe | measured | 443.72 |
+| pgn-reader-dev | legal | file | measured | 199.62 |
+| pgn-reader-dev | legal | zstd-pipe | measured | 191.90 |
 
 ## lab-ubuntu-latest-cbvault-rich
 
-| Candidate | Mode | Workers | Status | Wall MB/s |
+| Adapter | Profile | Workers | Status | Wall MB/s |
 |---|---|---:|---|---:|
 | pgn-reader | lexical | 1 | measured | 429.52 |
 | pgn-reader | lexical | 4 | measured | 1216.34 |
@@ -107,7 +141,7 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | full | 1 | measured | 387.20 |
 | pgn-reader-dev | full | 4 | measured | 1061.92 |
 
-| Candidate | Mode | Input | Status | Wall MB/s |
+| Adapter | Profile | Input | Status | Wall MB/s |
 |---|---|---|---|---:|
 | pgn-reader | lexical | file | measured | 448.95 |
 | pgn-reader | lexical | zstd-pipe | measured | 423.55 |
@@ -122,11 +156,9 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | legal | file | measured | 261.37 |
 | pgn-reader-dev | legal | zstd-pipe | measured | 229.24 |
 
-External process partitioning, not native parallel API; shard preparation excluded.
-
 ## lab-ubuntu-latest-lichess-100k
 
-| Candidate | Mode | Workers | Status | Wall MB/s |
+| Adapter | Profile | Workers | Status | Wall MB/s |
 |---|---|---:|---|---:|
 | pgn-reader | lexical | 1 | measured | 623.13 |
 | pgn-reader | lexical | 4 | measured | 1566.85 |
@@ -147,7 +179,7 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | full | 1 | measured | 606.07 |
 | pgn-reader-dev | full | 4 | measured | 1561.63 |
 
-| Candidate | Mode | Input | Status | Wall MB/s |
+| Adapter | Profile | Input | Status | Wall MB/s |
 |---|---|---|---|---:|
 | pgn-reader | lexical | file | measured | 689.70 |
 | pgn-reader | lexical | zstd-pipe | measured | 552.96 |
@@ -162,4 +194,44 @@ External process partitioning, not native parallel API; shard preparation exclud
 | pgn-reader-dev | legal | file | measured | 228.96 |
 | pgn-reader-dev | legal | zstd-pipe | measured | 215.54 |
 
-External process partitioning, not native parallel API; shard preparation excluded.
+## lab-ubuntu-latest-lichess-1m
+
+| Adapter | Profile | Workers | Status | Wall MB/s |
+|---|---|---:|---|---:|
+| pgn-reader | lexical | 1 | measured | 470.20 |
+| pgn-reader | lexical | 4 | measured | 1004.25 |
+| pgn-reader-dev | lexical | 1 | measured | 474.95 |
+| pgn-reader-dev | lexical | 4 | measured | 1019.48 |
+| disservin | lexical | 1 | measured | 130.42 |
+| disservin | lexical | 4 | measured | 359.44 |
+| pgn-reader | legal | 1 | measured | 146.27 |
+| pgn-reader | legal | 4 | measured | 348.74 |
+| pgn-reader-dev | legal | 1 | measured | 167.91 |
+| pgn-reader-dev | legal | 4 | measured | 386.21 |
+| disservin | legal | 1 | measured | 80.12 |
+| disservin | legal | 4 | measured | 209.98 |
+| freeeve | legal | 1 | measured | 66.87 |
+| freeeve | legal | 4 | measured | 166.01 |
+| pgn-reader | full | 1 | measured | 469.22 |
+| pgn-reader | full | 4 | measured | 1007.86 |
+| pgn-reader-dev | full | 1 | measured | 473.86 |
+| pgn-reader-dev | full | 4 | measured | 1021.16 |
+
+| Adapter | Profile | Input | Status | Wall MB/s |
+|---|---|---|---|---:|
+| pgn-reader | lexical | file | measured | 475.82 |
+| pgn-reader | lexical | zstd-pipe | measured | 366.62 |
+| pgn-reader | full | file | measured | 475.41 |
+| pgn-reader | full | zstd-pipe | measured | 363.37 |
+| pgn-reader | legal | file | measured | 147.18 |
+| pgn-reader | legal | zstd-pipe | measured | 132.52 |
+| pgn-reader-dev | lexical | file | measured | 479.86 |
+| pgn-reader-dev | lexical | zstd-pipe | measured | 374.91 |
+| pgn-reader-dev | full | file | measured | 472.52 |
+| pgn-reader-dev | full | zstd-pipe | measured | 367.56 |
+| pgn-reader-dev | legal | file | measured | 167.81 |
+| pgn-reader-dev | legal | zstd-pipe | measured | 150.59 |
+
+Parallel sharding and wall pipeline measurements; external process orchestration, not native parallel scheduling. Partition preparation excluded. All validation is count/fingerprint based.
+
+No source adoption approval. Exact annotation/event content, edge cases, and full semantic parity remain open.
