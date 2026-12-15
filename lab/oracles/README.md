@@ -1,0 +1,1 @@
+These independently authored adapters are GPL-3.0-or-later, benchmark-only and isolated from the MIT library. They use published interfaces; linked upstream code is obtained directly by CI, never redistributed as artifacts. License: https://www.gnu.org/licenses/gpl-3.0.html . Never merge this directory into the implementation foundation.

@@ -1,0 +1,56 @@
+"""Rotated paired screening, preserve all failures and raw receipts."""
+import json,os,pathlib,platform,statistics,subprocess,sys,time
+d=pathlib.Path(sys.argv[1]).resolve();c=pathlib.Path(sys.argv[2]).resolve();report=pathlib.Path(sys.argv[3])
+m=json.loads((c/'corpus.json').read_text());build=json.loads((d/'build.json').read_text());p=str(c/'input.pgn')
+root=pathlib.Path(__file__).resolve().parent
+configs=[
+ ('cbvault','B0-ranges',[str(d/'cbvault'),p]),
+ ('pgn-reader','B0-skip',[str(d/'pgn-reader'),p,'skip']),
+ ('pgn-reader','B1-lexical',[str(d/'pgn-reader'),p,'lexical']),
+ ('disservin','B1-lexical',[str(d/'disservin'),p,'lexical']),
+ ('pgn-reader','B2-legal',[str(d/'pgn-reader'),p,'legal']),
+ ('disservin','B2-legal',[str(d/'disservin'),p,'legal']),
+ ('freeeve','B2-owning',[str(d/'freeeve'),p]),
+ ('python-chess','B2-legal',[str(d/'venv/bin/python'),str(root/'oracles/python_chess.py'),p]),
+ ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','-s',p]),
+]
+out=dict(corpus=m,environment=platform.uname()._asdict(),build=build,workers=1,protocol='count/fingerprint screening; not full semantic equivalence; adapter resident timers and whole process separately',cases=[])
+for name,mode,cmd in configs:
+ rec=dict(name=name,mode=mode,status='pending',raw=[])
+ if build[name]['status']!='built':rec['status']='build-failed'
+ elif name=='python-chess' and m['games']>25000:rec['status']='deferred-slow-scale'
+ elif mode=='CLI-check' and m['games']>100000:rec['status']='deferred-slow-scale'
+ out['cases'].append(rec)
+def save():report.write_text(json.dumps(out,indent=2)+'\n')
+save()
+for round in range(5):
+ for i in range(len(configs)):
+  idx=(i+round)%len(configs);name,mode,cmd=configs[idx];r=out['cases'][idx]
+  if r['status'] not in ('pending','measured'):continue
+  if name in ('python-chess','pgn-extract') and round>=3:continue
+  env={**os.environ,'GOMAXPROCS':'1'}
+  tf=d/'time.txt';t=time.monotonic_ns()
+  try:
+   proc=subprocess.run(['/usr/bin/time','-f','%U %S %M','-o',str(tf),*cmd],capture_output=True,text=True,env=env,timeout=240)
+   wall=time.monotonic_ns()-t
+   if proc.returncode:raise RuntimeError(f'exit {proc.returncode}')
+   user,system,rss=tf.read_text().split()
+   sample=dict(round=round,wall_ns=wall,user_s=float(user),system_s=float(system),peak_rss_kib=int(rss))
+   if mode=='CLI-check':
+    sample['diagnostics_lines']=len(proc.stderr.splitlines())
+    # CLI does not return canonical fingerprint: no equivalence or ranking.
+    sample['validation']='exit-only; no count/semantic fingerprint'
+   else:
+    v=json.loads(proc.stdout);sample.update(v)
+    good=v['games']==m['games'] and v['errors']==0
+    if not mode.startswith('B0'):good=good and v['plies']==m['plies'] and v['fingerprint']==m['fingerprint']
+    if not good:r['status']='parity-failed';r['raw'].append(sample);save();continue
+   r['raw'].append(sample);r['status']='measured'
+  except Exception as e:r['status']='execution-failed';r['error']=str(e)
+  print(name,mode,round,r['status'],flush=True);save()
+for r in out['cases']:
+ if r['status']=='measured':
+  r['median_wall_ns']=statistics.median(x['wall_ns'] for x in r['raw'])
+  if r['mode']!='CLI-check':
+   r['median_ns']=statistics.median(x['ns'] for x in r['raw']);r['mb_s']=m['bytes']/r['median_ns']*1000
+save()

@@ -1,0 +1,49 @@
+"""Build independent adapters. Failures are reported, never hidden by omission."""
+import json,os,pathlib,shutil,subprocess,sys
+root=pathlib.Path(__file__).resolve().parent.parent
+d=pathlib.Path(sys.argv[1]).resolve();d.mkdir(parents=True,exist_ok=True)
+cb=pathlib.Path(sys.argv[2]).resolve();out={}
+def run(args,cwd=None):
+ return subprocess.run(args,cwd=cwd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True,timeout=600)
+def build(name,fn):
+ try:fn();out[name]={'status':'built'}
+ except Exception as e:
+  out[name]={'status':'failed','error':str(e),'diagnostic':getattr(e,'stderr','')[-3500:]}
+ print(name,out[name]['status'],flush=True)
+ (d/'build.json').write_text(json.dumps(out,indent=2)+'\n')
+def rust():
+ p=root/'lab/oracles/rust'
+ run(['cargo','build','--release','--manifest-path',str(p/'Cargo.toml')])
+ shutil.copy(p/'target/release/pgnvault-oracle-lab',d/'pgn-reader')
+ shutil.copy(p/'Cargo.lock',d/'oracle-Cargo.lock')
+def cpp():
+ p=d/'disservin-src'
+ run(['git','clone','--quiet','https://github.com/Disservin/chess-library.git',str(p)])
+ run(['git','checkout','--quiet','e6ef6b7a54a38534864f4cdafe8354162cd3e23e'],p)
+ run(['g++','-std=c++20','-O3','-DNDEBUG','-I'+str(p/'include'),str(root/'lab/adapters/disservin.cpp'),'-o',str(d/'disservin')])
+def go():
+ p=d/'go';p.mkdir()
+ shutil.copy(root/'lab/adapters/freeeve.go',p/'main.go')
+ run(['go','mod','init','pgnvault-lab'],p)
+ run(['go','get','github.com/freeeve/pgn/v3@0f6e390609683ceab8da7d0dcadc62aa8ffad38b'],p)
+ run(['go','build','-o',str(d/'freeeve'),'.'],p)
+ for name in ('go.mod','go.sum'):shutil.copy(p/name,d/name)
+def py():
+ run([sys.executable,'-m','venv',str(d/'venv')])
+ run([str(d/'venv/bin/python'),'-m','pip','install','chess==1.11.2'])
+def extract():
+ p=d/'extract-src';p.mkdir()
+ arc=d/'pgn-extract-26-08.tgz'
+ run(['curl','-fsSL','--retry','3','-o',str(arc),'https://www.cs.kent.ac.uk/people/staff/djb/pgn-extract/pgn-extract-26-08.tgz'])
+ import hashlib
+ (d/'pgn-extract-sha256.txt').write_text(hashlib.sha256(arc.read_bytes()).hexdigest()+'\n')
+ run(['tar','-xzf',str(arc),'-C',str(p)])
+ makefile=next(p.rglob('Makefile'))
+ run(['make','-j2'],makefile.parent)
+ shutil.copy(makefile.parent/'pgn-extract',d/'pgn-extract')
+def cbv():
+ p=d/'cb';p.mkdir()
+ b=subprocess.check_output(['git','-C',str(cb),'show','1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9:crates/cbvault/src/pgn/split.rs'])
+ (p/'split.rs').write_bytes(b);shutil.copy(root/'lab/adapters/cbvault.rs',p/'main.rs')
+ run(['rustc','--edition=2024','-O',str(p/'main.rs'),'-o',str(d/'cbvault')])
+for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv)]:build(name,f)
