@@ -2,7 +2,7 @@ name: Permanent P0 canonical baseline
 on:
   push:
     branches: [engineering/permanent-competitive-lab]
-    paths: ['lab/permanent/**', '.github/workflows/permanent-range.yml']
+    paths: ['lab/permanent/range*', 'lab/permanent/paired.py', 'lab/permanent/gate.py', 'lab/permanent/corpora.json', 'lab/corpus.py', '.github/workflows/permanent-range.yml']
   workflow_dispatch:
 permissions:
   contents: read

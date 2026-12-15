@@ -2,7 +2,7 @@ name: Permanent P2 P3 permissive baseline
 on:
   push:
     branches: [engineering/permanent-competitive-lab]
-    paths: ['lab/permanent/**', '.github/workflows/permanent-lexical.yml']
+    paths: ['lab/permanent/lexical*', 'lab/permanent/adapters/minipgn-*', 'lab/permanent/paired.py', 'lab/permanent/gate.py', 'lab/permanent/corpora.json', 'lab/corpus.py', '.github/workflows/permanent-lexical.yml']
   workflow_dispatch:
 permissions:
   contents: read

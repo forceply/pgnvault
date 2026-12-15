@@ -2,9 +2,9 @@ name: Permanent lab gate tests
 on:
   push:
     branches: [engineering/permanent-competitive-lab]
-    paths: ['lab/permanent/**', '.github/workflows/permanent-lab.yml']
+    paths: ['lab/permanent/gate.py', 'lab/permanent/test*.py', 'lab/permanent/paired.py', '.github/workflows/permanent-lab.yml']
   pull_request:
-    paths: ['lab/permanent/**', '.github/workflows/permanent-lab.yml']
+    paths: ['lab/permanent/gate.py', 'lab/permanent/test*.py', 'lab/permanent/paired.py', '.github/workflows/permanent-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read

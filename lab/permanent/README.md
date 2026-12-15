@@ -78,3 +78,15 @@ A nested/sibling fixture checks full FEN after moves and each restoration.
 Neither profile verifies annotation attachment, arbitrary FEN-rooted trees,
 full-corpus position identity, or end-to-end parsing. Only numeric historical
 receipts and dependency lock metadata are recovered, not restricted source.
+
+## P1/P7 external streaming baseline
+Disservin is checked out at the frozen pin and generated header hash, only for
+benchmark builds. The original adapter uses public visitor callbacks; no upstream
+code or tests enter the repo. P1 emits Event/White/Black/Result raw tag payloads in
+source order, game delimiters, and requests skip at startMoves. P7 emits ordered
+mainline SAN lines (annotation suffixes stripped), verified against historical
+token digests. File input and zstd streaming through a pipe are separate profiles.
+The pipe includes decoder and parser wall time, but RSS is not concurrent
+aggregate memory. Archive creation is separate; decompressed bytes are checked
+before timing. Neither profile claims general-PGN diagnostics, arbitrary chunk
+boundaries, bounded-memory conformance, or equivalent annotation processing.
