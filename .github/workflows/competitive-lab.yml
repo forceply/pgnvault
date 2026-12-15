@@ -1,7 +1,7 @@
-name: Competitive PGN lab matched statistics
+name: Competitive PGN lab matched statistics scale extension
 on:
   push:
-    branches: [research/competitive-lab-statistics]
+    branches: [research/restricted-oracle-scale-20261215]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-100k, cbvault-rich, cbvault-extreme]
+        corpus: [lichess-25k, lichess-1m, cbvault-smoke, cbvault-standard]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
