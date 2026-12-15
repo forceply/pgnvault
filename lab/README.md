@@ -23,3 +23,6 @@ Includes exact development revision of pgn-reader/Shakmaty a5e14dd26c20d95bf41be
 
 ## Wave 3
 Adds full variation lexical and legal visitor traversal for the two pgn-reader versions. The legal visitor saves the position before each move and restores parent state across RAVs. Compare total and mainline ply counts against independently pinned corpus manifests; comment/NAG/variation counts are diagnostic, not yet fully qualified. Adds esca 0.4.1 owning-tree API (separate permissive workspace; all plies counted). pgn-extract 26-08 official archive SHA-256 pinned; correct build/bin output and documented report flags. Adds CBVault standard million-game corpus to the matrix. No new PgnVault parser code. Failed adapters stay visible.
+
+## Native candidates lane
+Pinned Hyvok/chessparser (21ccccb3) and fwttnnn/libpgn (502bc029) run as isolated original public-API adapters. Hyvok's GameIterator measures streaming file reads and owned board snapshots (different profile from pgn-reader's resident visitor); libpgn counts mainline and all alternative plies in its materialized tree. Both must pass corpus parity; any unsupported input or API mismatch remains a failed screen, not evidence of inferior algorithms. The lane runs on Lichess 25K and CBVault smoke/rich with released and development pgn-reader and esca reference adapters. Only selected adapters build in this lane.

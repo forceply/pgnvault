@@ -24,13 +24,16 @@ configs=[
  ('pgn-reader','B3-full-legal',[str(d/'pgn-reader'),p,'full-legal']),
  ('pgn-reader-dev','B3-full-lexical',[str(d/'pgn-reader-dev'),p,'full']),
  ('pgn-reader-dev','B3-full-legal',[str(d/'pgn-reader-dev'),p,'full-legal']),
+ ('hyvok','B2-owning-stream-file',[str(d/'hyvok'),p]),
+ ('libpgn','B4-owning-tree',[str(d/'libpgn'),p]),
  ('esca','B4-owning-tree',[str(d/'esca'),p]),
  ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','--quiet','--summary',p]),
 ]
 out=dict(corpus=m,environment=platform.uname()._asdict(),build=build,workers=1,protocol='count/fingerprint screening; not full semantic equivalence; adapter resident timers and whole process separately',cases=[])
 for name,mode,cmd in configs:
  rec=dict(name=name,mode=mode,status='pending',raw=[])
- if build[name]['status']!='built':rec['status']='build-failed'
+ if build[name]['status']=='not-in-wave':rec['status']='not-in-wave'
+ elif build[name]['status']!='built':rec['status']='build-failed'
  elif name in ('python-chess','js','chessnote') and m['games']>25000:rec['status']='deferred-slow-scale'
  elif mode=='CLI-check' and m['games']>100000:rec['status']='deferred-slow-scale'
  out['cases'].append(rec)

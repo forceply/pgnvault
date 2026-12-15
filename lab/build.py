@@ -83,4 +83,18 @@ def esca():
  run(['cargo','build','--release','--manifest-path',str(p/'Cargo.toml')])
  shutil.copy(p/'target/release/pgnvault-esca-lab',d/'esca')
  shutil.copy(p/'Cargo.lock',d/'esca-Cargo.lock')
-for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js),('esca',esca)]:build(name,f)
+def hyvok():
+ p=d/'hyvok-src'
+ run(['git','clone','--quiet','https://github.com/Hyvok/chessparser.git',str(p)])
+ run(['git','checkout','--quiet','21ccccb3940eb576af01e715c636c4b0b3545c60'],p)
+ run(['g++','-std=c++17','-O3','-DNDEBUG','-I'+str(p),'-I'+str(p/'inc'),str(root/'lab/adapters/hyvok.cpp'),str(p/'src/PgnParser.cpp'),str(p/'src/Bitboard.cpp'),'-o',str(d/'hyvok')])
+def libpgn():
+ p=d/'libpgn-src'
+ run(['git','clone','--quiet','https://github.com/fwttnnn/libpgn.git',str(p)])
+ run(['git','checkout','--quiet','502bc02905161d54f2705ac1be05d8f4466004e1'],p)
+ sources=sorted(p.glob('*.c'))+sorted((p/'utils').glob('*.c'))
+ run(['gcc','-std=c99','-O3','-DNDEBUG','-D_POSIX_C_SOURCE=200809L','-I'+str(p),str(root/'lab/adapters/libpgn.c'),*[str(x) for x in sources],'-o',str(d/'libpgn')])
+for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js),('esca',esca),('hyvok',hyvok),('libpgn',libpgn)]:
+ if not os.environ.get('LAB_ONLY') or name in os.environ['LAB_ONLY'].split(','):build(name,f)
+ else:out[name]={'status':'not-in-wave'}
+(d/'build.json').write_text(json.dumps(out,indent=2)+'\n')
