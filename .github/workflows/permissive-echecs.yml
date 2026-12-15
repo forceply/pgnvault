@@ -1,0 +1,33 @@
+name: Independent Echecs API repair
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/echecs/**', '.github/workflows/permissive-echecs.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build pinned npm API screen
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/js"
+          cp lab/permissive-review/echecs/main.mjs "$RUNNER_TEMP/js/main.mjs"
+          { uname -a; lscpu; node --version; npm --version; git rev-parse HEAD; } > evidence/environment.txt
+          (cd "$RUNNER_TEMP/js"; npm init -y; npm install --ignore-scripts --save-exact @echecs/pgn@5.0.0; node --input-type=module -e 'import * as p from "@echecs/pgn"; console.log(Object.keys(p))') > evidence/build.txt 2>&1
+          cp "$RUNNER_TEMP/js/package-lock.json" evidence/
+          python3 lab/corpus.py lichess-25k --work "$RUNNER_TEMP/corpus" --cbvault .
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          printf '#!/bin/bash\nexec node --max-old-space-size=4096 "%s/js/main.mjs" "$@"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/candidate"
+          chmod +x "$RUNNER_TEMP/candidate"
+          python3 lab/permissive-review/streaming/check.py "$RUNNER_TEMP/corpus" evidence "echecs=$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: echecs-x64
+          path: evidence/
