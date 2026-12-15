@@ -1,0 +1,36 @@
+name: Independent permissive edge review
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/**', '.github/workflows/permissive-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  edge:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: churchianity/minipgn
+          ref: aee93c2a915abb5446178aba3a3ee338b5196336
+          path: upstream-minipgn
+          persist-credentials: false
+      - name: Verify exact header and run independent fixture observations
+        run: |
+          mkdir -p evidence
+          echo '95e96a05463c30d7326d6594ce730a6c6942a9d9c576645cc1d2aece14908982  upstream-minipgn/mpgn.h' | sha256sum -c -
+          cc -O2 -I upstream-minipgn lab/permissive-review/event-adapter.c -o "$RUNNER_TEMP/minipgn-event"
+          python3 lab/permissive-review/edge-check.py "$RUNNER_TEMP/minipgn-event" "$RUNNER_TEMP/fixtures" > evidence/edge.json
+          { uname -a; cc --version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: edge-${{ matrix.runner }}
+          path: evidence/

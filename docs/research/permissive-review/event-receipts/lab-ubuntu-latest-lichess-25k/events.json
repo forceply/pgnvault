@@ -1,0 +1,99 @@
+{
+  "scope": "raw lexical payload contract; not legal replay, general PGN conformance or timing. All mismatches retained. Canonical-export oracle uses known line layout, not arbitrary input.",
+  "fixtures": [
+    {
+      "name": "escaped-tag",
+      "exit": 0,
+      "expected_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+      "actual_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+      "expected_bytes": 35,
+      "actual_bytes": 35,
+      "status": "exact"
+    },
+    {
+      "name": "nested-rav",
+      "exit": 0,
+      "expected_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+      "actual_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+      "expected_bytes": 77,
+      "actual_bytes": 77,
+      "status": "exact"
+    },
+    {
+      "name": "comments",
+      "exit": 0,
+      "expected_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+      "actual_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+      "expected_bytes": 69,
+      "actual_bytes": 69,
+      "status": "exact"
+    },
+    {
+      "name": "crlf",
+      "exit": 0,
+      "expected_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+      "actual_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+      "expected_bytes": 36,
+      "actual_bytes": 36,
+      "status": "exact"
+    },
+    {
+      "name": "non-utf8",
+      "exit": 0,
+      "expected_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+      "actual_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+      "expected_bytes": 43,
+      "actual_bytes": 43,
+      "status": "exact"
+    },
+    {
+      "name": "long-comment",
+      "exit": 0,
+      "expected_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+      "actual_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+      "expected_bytes": 100020,
+      "actual_bytes": 100020,
+      "status": "exact"
+    },
+    {
+      "name": "promotion-castle",
+      "exit": 0,
+      "expected_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+      "actual_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+      "expected_bytes": 43,
+      "actual_bytes": 43,
+      "status": "exact"
+    },
+    {
+      "name": "two-games",
+      "exit": 0,
+      "expected_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+      "actual_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+      "expected_bytes": 26,
+      "actual_bytes": 26,
+      "status": "exact"
+    }
+  ],
+  "corpus": {
+    "source": {
+      "name": "lichess-25k",
+      "source": {
+        "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+        "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+        "publisher_games": 121332
+      },
+      "sha256": "faedd63d0ab81187c32216e5095e1d9f448fdd4af98931d76db8c7e2b3ad16ea",
+      "bytes": 19039121,
+      "games": 25000,
+      "plies": 1658987,
+      "all_plies": 1658987,
+      "fingerprint": 17314564014667052818
+    },
+    "exit": 0,
+    "expected_sha256": "1151c03a856e3356c830514eeda714baf501bceac700ade7ccc8ed603fbec991",
+    "actual_sha256": "1151c03a856e3356c830514eeda714baf501bceac700ade7ccc8ed603fbec991",
+    "expected_bytes": 24111208,
+    "actual_bytes": 24111208,
+    "status": "exact"
+  }
+}

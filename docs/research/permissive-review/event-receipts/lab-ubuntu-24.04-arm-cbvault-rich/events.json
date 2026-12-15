@@ -1,0 +1,101 @@
+{
+  "scope": "raw lexical payload contract; not legal replay, general PGN conformance or timing. All mismatches retained. Canonical-export oracle uses known line layout, not arbitrary input.",
+  "fixtures": [
+    {
+      "name": "escaped-tag",
+      "exit": 0,
+      "expected_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+      "actual_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+      "expected_bytes": 35,
+      "actual_bytes": 35,
+      "status": "exact"
+    },
+    {
+      "name": "nested-rav",
+      "exit": 0,
+      "expected_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+      "actual_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+      "expected_bytes": 77,
+      "actual_bytes": 77,
+      "status": "exact"
+    },
+    {
+      "name": "comments",
+      "exit": 0,
+      "expected_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+      "actual_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+      "expected_bytes": 69,
+      "actual_bytes": 69,
+      "status": "exact"
+    },
+    {
+      "name": "crlf",
+      "exit": 0,
+      "expected_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+      "actual_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+      "expected_bytes": 36,
+      "actual_bytes": 36,
+      "status": "exact"
+    },
+    {
+      "name": "non-utf8",
+      "exit": 0,
+      "expected_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+      "actual_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+      "expected_bytes": 43,
+      "actual_bytes": 43,
+      "status": "exact"
+    },
+    {
+      "name": "long-comment",
+      "exit": 0,
+      "expected_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+      "actual_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+      "expected_bytes": 100020,
+      "actual_bytes": 100020,
+      "status": "exact"
+    },
+    {
+      "name": "promotion-castle",
+      "exit": 0,
+      "expected_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+      "actual_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+      "expected_bytes": 43,
+      "actual_bytes": 43,
+      "status": "exact"
+    },
+    {
+      "name": "two-games",
+      "exit": 0,
+      "expected_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+      "actual_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+      "expected_bytes": 26,
+      "actual_bytes": 26,
+      "status": "exact"
+    }
+  ],
+  "corpus": {
+    "source": {
+      "name": "cbvault-rich",
+      "source": {
+        "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/rich-100000-native-v1.tar.zst",
+        "archive_sha256": "35bc45ad9f22dd7a0324895578f86ca2f3fd2453e96c0a1c0860384bd4c311ed",
+        "publisher_games": 100000,
+        "manifest_mainline": 6717385,
+        "manifest_all": 17353987
+      },
+      "sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "bytes": 167245397,
+      "games": 100000,
+      "plies": 6717385,
+      "all_plies": 17353987,
+      "fingerprint": 14859471912084667124
+    },
+    "exit": 0,
+    "expected_sha256": "ed8948089811e6147088ced607b57af35720a8b754e8515ed17a7b61a34ca973",
+    "actual_sha256": "ed8948089811e6147088ced607b57af35720a8b754e8515ed17a7b61a34ca973",
+    "expected_bytes": 221812485,
+    "actual_bytes": 221812485,
+    "status": "exact"
+  }
+}

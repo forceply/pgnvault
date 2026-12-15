@@ -1,0 +1,2078 @@
+[
+  {
+    "repo": "https://github.com/churchianity/minipgn.git",
+    "commit": "aee93c2a915abb5446178aba3a3ee338b5196336",
+    "tree": "af941cea913b453c23c910df7cdc01e60b24464a",
+    "contributors": [
+      "2\tunknown",
+      "     1\tNick Hayashi"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "mpgn.h",
+        "git_blob": "68dba0fd71d693f6591165dc4c8e057946b481c8",
+        "sha256": "95e96a05463c30d7326d6594ce730a6c6942a9d9c576645cc1d2aece14908982",
+        "bytes": 38050,
+        "history": [
+          "06c0277311a0bdc49067f85c399274811c97c8cd|2025-12-18|unknown|use C linkage",
+          "457b070efdc09c04065a557cf728d69a5ee2def8|2025-11-23|unknown|Initial commit"
+        ]
+      },
+      {
+        "path": "mpgn_test.c",
+        "git_blob": "57876181d4005a08d2e8b535c1d67425c2a78bd4",
+        "sha256": "76b940095c008d6201a42159fcb7f94dbd2046ae21522cef39c9ce1e65952c3c",
+        "bytes": 31852,
+        "history": [
+          "457b070efdc09c04065a557cf728d69a5ee2def8|2025-11-23|unknown|Initial commit"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "LICENSE",
+        "git_blob": "60677eaea33371041ae57640c14194b5312fe0db",
+        "sha256": "a2097e7856f9ec235ab5807888c39fd3a274abc34dd7a8306406c9c0f26c1e33",
+        "bytes": 1069
+      }
+    ],
+    "fixture_paths": [],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/yahorbarkouski/ultrachess.git",
+    "commit": "ddc2e95cbf9c401ef9e25534b00481a82fda0448",
+    "tree": "1241ce80f94bb349ed5050bfca7124528f88e14b",
+    "contributors": [
+      "38\tYahor Barkouski",
+      "     5\tgithub-actions[bot]"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "rust/core/src/pgn.rs",
+        "git_blob": "6ae2f3a0c1dacbbf6d388e12c909e21c3ded4713",
+        "sha256": "56276f1ea36713999dbe44e005f0057d36d46db5bd75e1a5b067c7655d3f5c8d",
+        "bytes": 30805,
+        "history": [
+          "fbeb8dce9a438b6e044f282f6833e766f70c2356|2026-04-18|Yahor Barkouski|chore: better README.md documentation, parity with chess.js improvements",
+          "c24228bc2605064caab394099d1f7554ac0fd574|2026-04-18|Yahor Barkouski|feat: ultrachess core"
+        ]
+      },
+      {
+        "path": "rust/core/src/san.rs",
+        "git_blob": "d78d72a81776fa23eeb198474768116b8030cab0",
+        "sha256": "4e346f0ed92ea670de1bd596c274ca2d29d68b7d7e9dd2c2baa6e4ceb7897fb3",
+        "bytes": 29464,
+        "history": [
+          "74592f708461c7b4cdeab7aa837542c9efc64b2b|2026-04-18|Yahor Barkouski|fix: codestyle and final rust optimisations",
+          "e37ecd535972bc54a040fbf95e2eb51fc6ae32ee|2026-04-18|Yahor Barkouski|chore: trim comments across production code",
+          "37f08516530e5fcc4865c61c42c627583d5aba39|2026-04-18|Yahor Barkouski|chore: better comments",
+          "fbeb8dce9a438b6e044f282f6833e766f70c2356|2026-04-18|Yahor Barkouski|chore: better README.md documentation, parity with chess.js improvements",
+          "c24228bc2605064caab394099d1f7554ac0fd574|2026-04-18|Yahor Barkouski|feat: ultrachess core"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "7d2edc70ead0ae66fb90d6add1421f251530cfa0",
+        "sha256": "9802db6901a7c8cee3ced71b70c3f0cc6d77a11afb74637cf10c0865c423a379",
+        "bytes": 254
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "c58feac7a23d165c0aba3bd64c661bd97977a043",
+        "sha256": "6f249989c7ff385cd4bf73cd65c23f226b35669b6c125969cb38ee7592b5c463",
+        "bytes": 589
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "ecddcccdc024e9e9fc15a6a788e40ac927e5ea25",
+        "sha256": "7aedfdade81c50cfbcefc1a08dd3e8c218d791d05871d13fa0c18b3e695f8a8f",
+        "bytes": 1072
+      },
+      {
+        "path": "package.json",
+        "git_blob": "d6b1a3a3f259a53c68898836f08ddad327a3c0b0",
+        "sha256": "781620a7166e39588ca8cbbd29aae73a76810c68f87751c6525cf05e93f706d2",
+        "bytes": 3249
+      },
+      {
+        "path": "rust/bench/Cargo.lock",
+        "git_blob": "d6d9639816340cf1f3fd8243b13124c3a5968253",
+        "sha256": "f39f5069a9794eef13e644f2a2def4c432500a8d3799c1a0f5c9041feffe0f16",
+        "bytes": 22217
+      },
+      {
+        "path": "rust/bench/Cargo.toml",
+        "git_blob": "613b37e598267b96c55b135fdaacc52914c95190",
+        "sha256": "0cc40248289fd4ca59896c5bbf2f81ebaf530ea21b2ba9e6f74998d773618352",
+        "bytes": 1277
+      },
+      {
+        "path": "rust/core/Cargo.toml",
+        "git_blob": "f648346e8bba7d33d504408cec007ab0c8182b8f",
+        "sha256": "6f16228aa535ddb049af093592e3855841a39767ce4f4a3e6c4fd86457527910",
+        "bytes": 346
+      },
+      {
+        "path": "rust/ladder/Cargo.lock",
+        "git_blob": "c578fe4f63f0ce0f8778b506e9ff9e3ae0703128",
+        "sha256": "0ac5da831f5b0084ffea855c9ac8aad675a31700fe06fcdd4a748b9437e082e2",
+        "bytes": 15823
+      },
+      {
+        "path": "rust/ladder/Cargo.toml",
+        "git_blob": "777490de56ba4d88d482f57b18205051935e8df4",
+        "sha256": "90a37e9436a884a31472b605635cdddf65da9bf562ac8502aab9af92e2860f57",
+        "bytes": 1276
+      },
+      {
+        "path": "rust/wasm/Cargo.toml",
+        "git_blob": "b1e9bb8607e1eb8771474aaefb0e64a92bd1086d",
+        "sha256": "457c00685c0d9297062b99689d234aadd126884e83c6b48a74dabc096041fee6",
+        "bytes": 392
+      }
+    ],
+    "fixture_paths": [
+      "rust/core/tests/fixtures/classics.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/andrewyernau/Rookt.git",
+    "commit": "70bd483c7fc9ceedc317f55b0d40c1e6f0463e8a",
+    "tree": "6666826b527aeb4c6733a77d4a3f0c66ce303224",
+    "contributors": [
+      "2\tAndrew"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/parser.rs",
+        "git_blob": "f63f5207ad94fb3ed76ea57dd9582079da9520dc",
+        "sha256": "35eb31489393065a444066f5dfdab6484d949e1373e74c1e458d393032f16cb5",
+        "bytes": 10837,
+        "history": [
+          "3c3fb4ae0dc67212e462f8a89a681e39f958d538|2026-02-23|Andrew|Good first commit: All works fine apparently"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "3490c5856d5e8aecdb170d0fc125165ac811e708",
+        "sha256": "3e75c608c898b8046eba4ad4d0f45914e684ef943783edc21d10021adb552e66",
+        "bytes": 55737
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "921cf03471fd8e8c09050ee88385a4cc112586bf",
+        "sha256": "5fd2f7c734d5cce70dd701342975076c5f1e33b7a7ed44f894bf826386f014fb",
+        "bytes": 245
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "a8a4b43c8527506fb9b35cde361a414b0e3c6401",
+        "sha256": "be27772156b8054eeb8a71d9e89955783e7dc2093c4b98f2de9f7ecd50db7614",
+        "bytes": 1069
+      }
+    ],
+    "fixture_paths": [],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/HEKPYTO/SHAHMAT.git",
+    "commit": "b20b51a7fd32364dc30ba23dbd2e27a5731d50de",
+    "tree": "c66e5273d52c120797db2ab4df00db6fab7d0986",
+    "contributors": [
+      "88\tzoonyanapat"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/pgn.rs",
+        "git_blob": "4aec2df5eaad739d0def95daeafb79ce0de08ba1",
+        "sha256": "c034ae7eceed1d39784023857c209c33f2dfb7b9d5b4bda468215c960ff38e51",
+        "bytes": 22680,
+        "history": [
+          "7d506146bfb7c77db6df6c6e4a30fc10f4905c27|2026-09-09|zoonyanapat|Restore review-gate line: badges, adjudication docs, correctness fixes",
+          "4b6d141ed91b195fd588280948649528b7f06d47|2026-09-08|zoonyanapat|Review fixes: saturating halfmove, total piece letter, NAG suffix, CLI guards, cuts",
+          "a49688a1df6e1931dd59f6f31a5e6996772a4fb1|2026-09-06|zoonyanapat|Complete API docs, dev standards, READMEs",
+          "f4db87bc76a5330c380e4563ab974ba16e3c3d5b|2026-09-06|zoonyanapat|Game API, reviewed",
+          "1557c9cbf6efe5c610a134e19d04d88bd75959b7|2026-09-05|zoonyanapat|Review cleanup: exact-only TT, pgn module, security fixes"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "d8c10ac7378c820837fbeab4b27702c19a2c1ca9",
+        "sha256": "19b636a0ebcd652e3e13befa9151823b5d4cc9f066c45eaf6c7c73cde44ef57c",
+        "bytes": 3275
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "d44ff419cb68fe44c0f7f25b33b6b19e95a75a8c",
+        "sha256": "5c6e704b76286fc15bcfdaeecf748b575df06ddf671db86047add1db1f5dc8fe",
+        "bytes": 573
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "d25ca6fb801738edc9f502e1244792917a46c2f4",
+        "sha256": "acc7d8c625adce5915616524e503eae7a9a0fdb1620ee1d6f940608182b7acde",
+        "bytes": 10833
+      }
+    ],
+    "fixture_paths": [],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/Disservin/chess-library.git",
+    "commit": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+    "tree": "f374aa654f7abc2ff8c98f75a3a24c6ff8f989d6",
+    "contributors": [
+      "353\tdisservin",
+      "   131\tDisservin",
+      "    42\tOliveriQ",
+      "    14\tRobert N\u00fcrnberg",
+      "     6\tdependabot[bot]",
+      "     5\tDavid Shin",
+      "     4\tAchim Stegemann",
+      "     4\tJean-Francois Romang",
+      "     3\tRei Meguro",
+      "     2\tBlueCannonBall",
+      "     2\tJoost VandeVondele",
+      "     2\tfsoonaye",
+      "     1\tChristopher Akiki",
+      "     1\tEduardo C\u00e1ceres",
+      "     1\tGediminas Masaitis",
+      "     1\tJonathan Bron",
+      "     1\tJose Antonio Aguilar",
+      "     1\tLevin Ma",
+      "     1\tMarno van der Maas",
+      "     1\tOrbital-Web",
+      "     1\tRessnn",
+      "     1\tSam",
+      "     1\tVinay Agarwal",
+      "     1\tkoedem",
+      "     1\tzzzzz"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/pgn.hpp",
+        "git_blob": "60c7f66dff5ffbb37042e5220f41b0426c84f6fa",
+        "sha256": "737d08943dd59942954a9f0cdb83f84ba53de8492de3c11ab308f7459e26855e",
+        "bytes": 35192,
+        "history": [
+          "c32c46b343af2583cf5bf091f4d6b094adc661ec|2026-11-25|Jean-Francois Romang|fix: ignore PGN escape lines (#253)",
+          "3af102c53752472c208d48921ece705b1f0d1626|2026-10-27|Disservin|refactor: arm byte scan",
+          "2a608d58f44776909bb6e2c09505e97ba1451319|2026-10-23|disservin|refactor: add arm fast path (#251)",
+          "354a2a60ae30e4975844af13f46843762d2c646a|2026-10-22|Disservin|refactor: Scan PGN move-token delimiters in 16-byte blocks",
+          "7224d0dd3c2719717a4b526ed0196432199bf7a2|2026-10-22|Disservin|refactor: Consume PGN trailing spaces with tokens and comments",
+          "9336314e670cf4219a818a210793147477e45559|2026-10-22|Disservin|refactor: Keep PGN delimiter scan positions local",
+          "b573480ee1f6219139e353b966cc4999add97b09|2026-10-22|Disservin|refactor: Scan PGN header values in 16-byte blocks",
+          "a164b1191e273c1d6dab90645150712d801cc624|2026-10-22|Disservin|refactor: Copy PGN header keys and values in buffered spans",
+          "01111e371c78b542d005331c689ee70134caf02b|2026-10-22|Disservin|refactor: Keep contiguous PGN comments in the input buffer",
+          "b332ffc65fa2c13b36d7a503e73644082acdf3ad|2026-10-22|Disservin|refactor: Scan PGN comment delimiters in 16-byte blocks",
+          "8e58de071223482a82f4ec158da17fa886304628|2026-10-22|Disservin|refactor: Copy buffered PGN move tokens in spans",
+          "960895e80f476bb895aadc9f4a109f4c18eebc50|2026-10-22|disservin|refactor: Copy PGN comments in buffered spans (#250)",
+          "b06c260be6efcd45e07b8f362d1f83185f9d30e8|2026-10-22|disservin|feat: game iterator (#248)",
+          "61e0a694f90e9f671e4eb7edfcf80db6b275058b|2026-10-22|disservin|feat: variation support (#245)",
+          "2ae876ffc1efbb18d4fd15281d8dce1dca5357f4|2026-03-10|Disservin|chore: fix formatting",
+          "8c1bf50191a65edcf4af8c852f9b73ef46e26142|2025-05-17|Robert N\u00fcrnberg|fix: avoid endless loop in streamparser (#195)",
+          "6f1c9dbaadb79a9881b7c7f1ec90ddfb9ce89454|2025-03-14|Disservin|fix(StreamParser): buffer read index",
+          "064541c4b7f6e0077380c764162a87b86badae3b|2025-03-13|disservin|refactor: move helper classes into detail namespace (#170)",
+          "6e6f26b3b0caca2d623475c496a404126d2eb028|2025-03-13|disservin|refactor: improve error handling and pgn parsing (#167)",
+          "20bfb24e3772f096f8aada09e2af8ab6237e970d|2025-03-13|disservin|refactor: add fuzzing for pgns (#166)",
+          "12040c2cbd532c8a94d43355e937aa7c899e0b87|2025-03-13|disservin|refactor: use error enums in streamparser (#165)",
+          "1773992a7ef365249954995e1f78b2e40fcbdc7b|2024-10-19|disservin|refactor: change public function documentation (#135)",
+          "aea8d882283a6f71a6748b43b2ded218dd6b8b1c|2024-10-11|Disservin|refactor: optimize increments",
+          "1bbd8118c263a4b0cedd0ffd8b1448af86efe921|2024-10-10|disservin|refactor: pgn parser, use while loops instead of lambdas (#130)",
+          "779b1d99e78bbebbd34694dc6688fc7e65f8c4f6|2024-09-29|disservin|fix: throw exception when closing pgn quote is missing (#129)",
+          "30a2938d4a3e98de9bb7327239f09d19af5144e1|2024-09-15|disservin|feat: add macro to disable exceptions (#122)",
+          "853ac7d99adb645b710f9fa4aa66748f2598332a|2024-09-15|disservin|fix: pgn's with empty move body (#121)",
+          "dcbb84f51b216e907fc1b529b6194beab94fb07c|2024-08-31|disservin|fix: properly keep track of the stack of opened bracket (#118)",
+          "258b1ed56d155a09079fadd0f8fbd951136b5dbf|2024-08-28|disservin|fix: add workaround for pgns without a newline between header and movetext (#117)",
+          "2d696857e1aa5457231a060cecab81bb0bacc004|2024-08-26|Disservin|test: add additional test case",
+          "26d5bd3dc150bb803d009721d31bda7041f7e4d5|2024-07-03|Disservin|fix: use smaller pgn buffer on macos too",
+          "e79865b1ad3603a117d110dd13728537e9ad81d0|2024-04-15|disservin|fix(windows): smaller buffer for the streamparser (#89)",
+          "a1faef3b90afb79556110362eef575c7f4dbe614|2024-04-03|Disservin|fix: carriage return in stream parser",
+          "f90b711f06d7cc793e10912b3300398d66a27313|2024-03-16|disservin|fix: pgns which start with a comment and end immediately (#81)",
+          "6b14f1e836b0f0d9d418f0fe577a6c1921ccb98b|2024-03-12|Disservin|Revert \"BREAKING CHANGE: skipPgn(true) no longer skips startMoves\"",
+          "e162260064c5664263a99bae2b65c88f9eea1fb9|2024-03-12|Disservin|BREAKING CHANGE: skipPgn(true) no longer skips startMoves",
+          "f3f60cf6993b1af20f5b0bb1481e9f617e0ca8c3|2024-03-01|disservin|fix: pgn which is missing move section and only has result (#79)",
+          "707f968a3bcbc09f2fae8c0be1222ff657c8ab86|2024-02-10|disservin|refactor: uci san parsing (#72)",
+          "05386429e051f0c7690a507a7168da8121f3fa0a|2024-01-31|disservin|fix: parsing after game with only game termination marker (#70)",
+          "4fbec521d8de9f7bc154a7c8e656a3462c54c13b|2024-01-31|disservin|fix: pgn starting with game termination (#69)",
+          "b4b419cb7c865d990263a7643b3f2b56825db186|2024-01-22|Disservin|test: add buffer size tests",
+          "5c561c497a061176879a747b5c386ad3db44e267|2024-01-22|disservin|refactor: pgn parser  (#65)",
+          "7ecf0c327b0fe352159e2f2294063b85efee85fa|2024-01-22|Disservin|refactor: stream fill",
+          "ddc218f4223de1f9bdbc34034e553ae23f7a8684|2024-01-22|disservin|perf: faster pgn parser (#64)",
+          "22ebbdcd65fb984da291234c475a970c6d4730b1|2024-01-20|Disservin|refactor: pgn parser code cleanup",
+          "bec73bc202ab8c26eeab9d1fbadb37eabcb588f3|2024-01-20|disservin|perf: faster pgn parser (#62)",
+          "378f4054ab3ce8d9305079a0fa43303ad05dc581|2024-01-20|disservin|perf: speedup and fix unit tests (#61)",
+          "c61166294c50316805cd0cff09843ae6df923c9a|2024-01-20|disservin|perf: faster pgn parser v2 (#60)",
+          "3e514258ef7d27d8afdacd52d1f0f8112aa3df7b|2024-01-20|disservin|perf: faster pgn parser (#59)",
+          "d4f4370faae966fdcd1bee665635b99b386818d7|2023-12-22|disservin|fix: no matching constructor for initialization",
+          "164316727501d084aecc3d3273a98924e756e175|2023-12-22|disservin|fix: initialize member in StreamParser",
+          "84ace39be490091f17d9f548193c59772e98c9cc|2023-12-17|disservin|BREAKING CHANGE: refactor library (#48)"
+        ]
+      },
+      {
+        "path": "include/chess.hpp",
+        "git_blob": "60dabce83dd73860ae6cfce2f99c1712fa0f0a72",
+        "sha256": "de387ae9e154a46d05416fbb147a05028ac33473d35514dca38a121e25bec6aa",
+        "bytes": 260137,
+        "history": [
+          "e6ef6b7a54a38534864f4cdafe8354162cd3e23e|2026-11-25|Disservin|chore: bump 0.9.12",
+          "c32c46b343af2583cf5bf091f4d6b094adc661ec|2026-11-25|Jean-Francois Romang|fix: ignore PGN escape lines (#253)",
+          "d49e26e377db8f316496923030ee14d10586cd3d|2026-11-25|Jean-Francois Romang|fix: setFen with a full move number out of range (#256)",
+          "80fd57fe2cee54fe8c3a02af700521029abaa6ed|2026-11-25|Jean-Francois Romang|fix: setFen with a missing king or a malformed placement (#254)",
+          "f18bea612c553fd331ddabe979a89f07eb577af9|2026-11-14|Jean-Francois Romang|fix: parseSan with a malformed castling or promotion (#255)",
+          "430266434aeb42f19bb5baa84597d671824889ff|2026-11-03|disservin|fix: inaccurate repetition detection (#252)",
+          "3af102c53752472c208d48921ece705b1f0d1626|2026-10-27|Disservin|refactor: arm byte scan",
+          "2a608d58f44776909bb6e2c09505e97ba1451319|2026-10-23|disservin|refactor: add arm fast path (#251)",
+          "354a2a60ae30e4975844af13f46843762d2c646a|2026-10-22|Disservin|refactor: Scan PGN move-token delimiters in 16-byte blocks",
+          "7224d0dd3c2719717a4b526ed0196432199bf7a2|2026-10-22|Disservin|refactor: Consume PGN trailing spaces with tokens and comments",
+          "9336314e670cf4219a818a210793147477e45559|2026-10-22|Disservin|refactor: Keep PGN delimiter scan positions local",
+          "b573480ee1f6219139e353b966cc4999add97b09|2026-10-22|Disservin|refactor: Scan PGN header values in 16-byte blocks",
+          "a164b1191e273c1d6dab90645150712d801cc624|2026-10-22|Disservin|refactor: Copy PGN header keys and values in buffered spans",
+          "01111e371c78b542d005331c689ee70134caf02b|2026-10-22|Disservin|refactor: Keep contiguous PGN comments in the input buffer",
+          "b332ffc65fa2c13b36d7a503e73644082acdf3ad|2026-10-22|Disservin|refactor: Scan PGN comment delimiters in 16-byte blocks",
+          "8e58de071223482a82f4ec158da17fa886304628|2026-10-22|Disservin|refactor: Copy buffered PGN move tokens in spans",
+          "2339f5b794d94c71edbacbf092c86ae6b0a18859|2026-10-22|Disservin|refactor: Check candidate move legality using the resulting occupancy",
+          "756340088c8665b25cb51d7c4317472ec68087ff|2026-10-22|Disservin|refactor: Resolve unique SAN candidates from their destination",
+          "960895e80f476bb895aadc9f4a109f4c18eebc50|2026-10-22|disservin|refactor: Copy PGN comments in buffered spans (#250)",
+          "8cc6fd55b96cedf9d650c1f3512ba8cf8f7a2540|2026-10-22|disservin|refactor: use givesCheck internally (#232)",
+          "13588d2840ca4fc2d4e42f9312d0b1e0b87335c9|2026-10-22|Disservin|chore: 0.9.8",
+          "e6312d74b1ce71e9a0358dd94e5f5cf0a9afe14f|2026-10-22|disservin|refactor: optimize getFen (#201)",
+          "fb9351569e1ffa2e9d6b19629d0f3b0a66318324|2026-10-22|Achim Stegemann|feat: add board check analysis helpers (#244)",
+          "5c4f8729c95e329d8cc4037930a77d91371fa1bc|2026-10-22|disservin|feat: reverse move/unmove generator (#247)",
+          "b06c260be6efcd45e07b8f362d1f83185f9d30e8|2026-10-22|disservin|feat: game iterator (#248)",
+          "d4fd8b6bcba427c637b5ed8b5c4a3e9bce6d282f|2026-10-22|Disservin|chore: bump 0.9.5",
+          "57159616358c2d4c09e0d4fb1562ca7f2d36a2fb|2026-05-21|disservin|chore: update include",
+          "75b21b94d2ccc26ad5a13bbfa06da14001769a8d|2026-04-29|David Shin|refactor: more efficient movelist copy-constructor/assignment-operator (#237)",
+          "5968d1ae055e31300a657971bf8127392afbbf01|2026-03-30|David Shin|docs: backtrackTo (#235)",
+          "8ea1fd17671a9463de73a4089f38689c300ad817|2026-03-29|Disservin|chore: bump to 0.9.4",
+          "b6fb08831367fcd9f3c0128b9cdc62903773e473|2026-03-29|David Shin|feat: add Board::backtrackTo() (#234)",
+          "1aafb2eb8786933b58f4d129f30adce91036a491|2026-03-11|Disservin|chore: bump version",
+          "80df7b2434a40aecc467384fcb6b67c9254783cd|2026-03-11|Rei Meguro|feat: getCaptured (#225)",
+          "43524065ab770668e951cde02eb5091f94c5ca8e|2026-03-10|Rei Meguro|feat: isLegal (#230)",
+          "ea2de80b868d1557229efb875d642941bb466629|2026-03-11|David Shin|fix: change Board private constructor to protected (#231)",
+          "3dd41be307da015eb15811698bc9615ff1cc10c2|2026-03-10|David Shin|feat: add anylegalmoves to avoid unnecessarily generating all moves (#229)",
+          "c7a62485bafb94c304463b89647fe4431ca027ce|2026-01-12|Rei Meguro|feat: zobristAfter(move) (#223)",
+          "9b5bc29df0be9ec065dff657c8269dc9baea48dc|2026-01-11|Eduardo C\u00e1ceres|chore: improve IDE function docs (#224)",
+          "db6febb0459b1be94982b95182126de15ee8ecdf|2025-12-20|disservin|refactor: cleanup board implementations (#222)",
+          "c91a9527002e9d6b06b822b69b82775630a59bd7|2025-12-20|disservin|feat: add xfen support (#221)",
+          "6467e177d3fb246e4f1ab095baf6c0a2c9d9a564|2025-12-02|disservin|fix: wrong castling path in packedboards (#219)",
+          "74ab4558dc38f0c72b279bd72650d58de4d389cc|2025-10-28|disservin|refactor: remove stringstream from uci move conversion (#213)",
+          "96241593f03fd226da85b58fc38687fcd746c230|2025-08-26|disservin|refactor!: use string_view over const std::string& (#207)",
+          "5dc6993f2b601843c3ba0c6870f8208208e42a65|2025-08-19|disservin|fix: circumvent compiler error in gcc 11 (#206)",
+          "a05dc08dc137835ed81035c7bde7c58468e3f35c|2025-05-28|disservin|refactor!: remove operator overload for move and add tests (#200)",
+          "d4498622ad9161d3e12f7f0c7b3c7f66ef4bc088|2025-05-22|Disservin|chore: update include",
+          "889951542c3583e28da608e467d4cbcf0d50afdf|2025-05-17|Disservin|chore: update to 0.8.16",
+          "1422a9967874ca7244f9526bc6bf8cdb93873d1d|2025-05-14|Disservin|chore: update header and bump to 0.8.15",
+          "8efa1459a4c420cf7f152120592faa496a976afa|2025-05-14|Disservin|chore: update header",
+          "1621c065fe346017f66f977ac9f2d271bd51dc54|2025-05-11|Disservin|chore: update to 0.8.14",
+          "1f60cef1b708a78c02bff473f5de6ef544436560|2025-04-19|Achim Stegemann|refactor: add pext and fix is_light (#189)",
+          "c634df74b1cd1af864790d6d751ed739280522c3|2025-04-16|Disservin|chore: update chess.hpp",
+          "b4f99a7e682d50611aca49b439b019b9c6295df7|2025-04-13|Disservin|fix: include file",
+          "0495746ce5b30de1e32216e94945ad272bd190f4|2025-04-13|disservin|refactor: make setFen and setEpd safe (#184)",
+          "18a29bb0df030eb71bfcb054ae4d9ce4bdd5198a|2025-04-13|disservin|refactor: small general optimizations (#183)",
+          "7741f2ad088e3c39d562ea17dbce29a2ccb25ffd|2025-04-13|Achim Stegemann|fix: remove variable in Board::givesCheck (#181)",
+          "20fc4400a2f7b5eda6272095b80e3db77b78a222|2025-04-12|disservin|feat: add Board::givesCheck function (#171)",
+          "6157aa387a6db3efb4b5665bc4d51fab23c23f83|2025-04-03|Jonathan Bron|fix: replace placeholder x with actual values (#175)",
+          "3db0593a7253cff3542b6a276fc6b54f9c449a1d|2025-03-28|Disservin|refactor: cleanup piece.hpp",
+          "f7145bed955a87bf8c88d25504e5b10dd1c13324|2025-03-27|Disservin|chore: bump to 0.8.6",
+          "6f1c9dbaadb79a9881b7c7f1ec90ddfb9ce89454|2025-03-14|Disservin|fix(StreamParser): buffer read index",
+          "064541c4b7f6e0077380c764162a87b86badae3b|2025-03-13|disservin|refactor: move helper classes into detail namespace (#170)",
+          "6e6f26b3b0caca2d623475c496a404126d2eb028|2025-03-13|disservin|refactor: improve error handling and pgn parsing (#167)",
+          "20bfb24e3772f096f8aada09e2af8ab6237e970d|2025-03-13|disservin|refactor: add fuzzing for pgns (#166)",
+          "12040c2cbd532c8a94d43355e937aa7c899e0b87|2025-03-13|disservin|refactor: use error enums in streamparser (#165)",
+          "419fef05999fb86b41b122adceb200630f0cb2a0|2025-03-12|Disservin|feat: add Color::longStr()",
+          "ca051253235cd7d2f1ad339a5ed75b83e50f7aeb|2025-03-12|Disservin|feat: add uci::isUciMove function",
+          "de2d779ff169cf851208a8ab3eab2def7cf8e73e|2025-02-22|disservin|refactor: simplify square usage without underlying (#163)",
+          "a7d19e3974c5ff84c3fe0d6c0f65d44b03a9e0f9|2025-02-22|Disservin|chore: update lib to 0.8.0",
+          "90861218d73ad3129cdfafe010805e9683e7999d|2025-02-06|Disservin|refactor: remove unused PEDANTIC flag",
+          "d61b67999ceabeffd3b2acd83a30fcfe788f9baa|2025-02-02|disservin|refactor: cleanup san/lan generation code (#156)",
+          "99c57ee427d2c0dcc745f8cbf542996b919c6387|2025-02-02|disservin|fix: lan notation for pawn captures (#155)",
+          "710116cb765a1c9695439b48c853a71364b436ee|2025-01-22|Disservin|chore: update to 0.7.4",
+          "a8e5d7d70045bddc3ec0c4fcf3556abd8bd0585c|2025-01-22|Disservin|refactor: throw AmbiguousMoveError instead of SanParseError",
+          "58c222bae846a4d41241ea1578fb992056e8134e|2025-01-22|Disservin|fix: compilation due to constexpr usage of fill before cpp20",
+          "519fac428e4d9fc38e0ef487db240a73bc7c3af2|2025-01-22|Disservin|fix: compilation issues with std::fill_n",
+          "6a2d9cc64e882a8595562de30c7a91909f80c248|2025-01-22|Disservin|chore: update to 0.7.0",
+          "cf3bd56474168605201a01eb78b3222b8f9e65e4|2024-12-17|Disservin|chore: update include to 0.6.8",
+          "d3b24da1ea972709ae6ac012df65ba07afa79aab|2024-11-13|Disservin|chore: add assert to Board::at()",
+          "37b6077231bfefd54dc074b2b676a6c67281a899|2024-10-24|disservin|refactor: cleanup movegen code (#134)",
+          "1773992a7ef365249954995e1f78b2e40fcbdc7b|2024-10-19|disservin|refactor: change public function documentation (#135)",
+          "4a4766fc4c00f3521a76a617a036b6814f54268e|2024-10-19|Disservin|refactor: improve castling clear",
+          "87e2158bef5b7fae8060e11ea6227aff10a7f368|2024-10-19|Disservin|fix: compilation error when building with DEBUG",
+          "688e9d74b4a93784d66136a3e9a1d36e04d1c431|2024-10-19|Disservin|chore: update include file",
+          "6b6082e7b7dd16886039f1801f1a97e5e0e4a4e9|2024-10-10|disservin|refactor: nfc cleanup (#131)",
+          "1bbd8118c263a4b0cedd0ffd8b1448af86efe921|2024-10-10|disservin|refactor: pgn parser, use while loops instead of lambdas (#130)",
+          "4885d67293c500a4e0cf9bc39560ea536121e496|2024-10-09|Disservin|fix: compilation without exceptions",
+          "779b1d99e78bbebbd34694dc6688fc7e65f8c4f6|2024-09-29|disservin|fix: throw exception when closing pgn quote is missing (#129)",
+          "a4404d5c781183fab09b0d76eac0df4b3a6cdf93|2024-09-29|disservin|fix: ep square validation on board creation (#127)",
+          "4b1385aaf4f75de0456d2cb3f5f3add410a40241|2024-09-26|Disservin|chore: increment version",
+          "1ef5dbf4394d107ac6824114904843d9357ee4c2|2024-09-26|disservin|refactor: add assertion to Move::make (#125)",
+          "d26d4bb9c57b4e999313a8238ea122907b76b919|2024-09-26|Disservin|refactor: add zobrist assertions",
+          "45ce6b781e2c16f35b7fe32bf6e697d0f0018102|2024-09-26|disservin|fix: warning about virtual method bypassing virtual dispatch (#124)",
+          "30a2938d4a3e98de9bb7327239f09d19af5144e1|2024-09-15|disservin|feat: add macro to disable exceptions (#122)",
+          "853ac7d99adb645b710f9fa4aa66748f2598332a|2024-09-15|disservin|fix: pgn's with empty move body (#121)",
+          "dcbb84f51b216e907fc1b529b6194beab94fb07c|2024-08-31|disservin|fix: properly keep track of the stack of opened bracket (#118)",
+          "258b1ed56d155a09079fadd0f8fbd951136b5dbf|2024-08-28|disservin|fix: add workaround for pgns without a newline between header and movetext (#117)",
+          "74701ea75186f462a728b42fe1b7c5e263c638d9|2024-08-27|disservin|refactor(perf): optimize Board::Compact::decode (#114)",
+          "7e16dc4647035dc704dbd0ae6519ff3059eb402e|2024-08-23|disservin|feat: add Compact::encode(string_view fen, bool chess960 = false) (#111)",
+          "6b7c8e33e65c10ba9a203baa867aa5340ce82c8a|2024-08-23|Disservin|perf: faster char to piece conversion",
+          "0d4bab1746c684ad31e76436e73fbceb23a2a38e|2024-08-23|Disservin|fix(PackedBoard): check rook rank when encoding castling",
+          "272592f22d000ccdfdf8addb0164c3cdb23f4ab0|2024-08-23|Disservin|fix(PackedBoard): properly reset ply counter",
+          "0467e90326d19da5a5ffcc6e3cecfafb84bf5b35|2024-08-22|Disservin|fix(compiler-warning): remove unused variables",
+          "affa9e24778cee5c6185075c2feeb2ff25afa413|2024-08-22|Disservin|fix(PackedBoard): reapply new zobrist key to board",
+          "1c2ff57d00962dd630e2392e14b7af5a35e7ce0a|2024-08-22|Disservin|refactor: include std::unreachable in c++23 code",
+          "3f7efd69d1b25315f4f3354e2afa90abc9bcaa25|2024-08-22|disservin|feat: compact board representation (#109)",
+          "91877b5b484b2f679c80f9ecfbd89c1502d319d1|2024-08-18|disservin|fix: correct ep check for makeMove<true> (#107)",
+          "a0ace787ce6287a7e1f15214b966f898a4653720|2024-07-17|disservin|fix: add same color bishop case to insufficient material check (#106)",
+          "55684382a93c8f1adeca652969f5bd239f2da85f|2024-07-15|disservin|fix: full/halfmove counters (#104)",
+          "6c342531452d2820d1e029d5c88f1e45b8b426bc|2024-07-15|Disservin|refactor: remove charconv header",
+          "8770948d24000d84578d57a4a73d440430335801|2024-07-13|disservin|fix: missing epd square in short fen notation (#103)",
+          "ccdea00a0b4cd6d517a6fbb1aab15b23f27e9c27|2024-07-03|Disservin|chore: format code",
+          "26d5bd3dc150bb803d009721d31bda7041f7e4d5|2024-07-03|Disservin|fix: use smaller pgn buffer on macos too",
+          "721785b1ab9efb6e51b340c5524dc1d367939b8e|2024-06-21|Disservin|refactor: prefix size_t with std::",
+          "70ffb0f8acc3ee0fdc1aba1e4d83fbae8d2d2383|2024-06-21|Disservin|fix: compiler warning about unused variable",
+          "c45383444969339f5df1457dc4089a3a89d702a3|2024-05-10|disservin|fix: exact ep square handling (#98)",
+          "005d7bbd535e38ba10493f499083c7564dd1d96e|2024-05-09|disservin|fix: initialization (#97)",
+          "bf06f80c40859d6cec0654a2c5caacbb2c5ba431|2024-05-01|disservin|refactor: faster setfen (#94)",
+          "ee31a6a337128759b15a49b2e140d0117fcfb4e2|2024-04-30|disservin|refactor: make uciToMove more failsafe (#92)",
+          "81176557e4acbbd5f7656761be7abf69c589c4da|2024-04-26|disservin|feat: add Board::getEpd() (#91)",
+          "4f59c094ab600f6f1d31ad1011fe79c50d692446|2024-04-18|disservin|feat: add fromEpd & setEpd methods to Board (#90)",
+          "e79865b1ad3603a117d110dd13728537e9ad81d0|2024-04-15|disservin|fix(windows): smaller buffer for the streamparser (#89)",
+          "76c9589d9c5a392586b86ddc3fd205e53d269b66|2024-04-09|Disservin|fix: compiler warnings",
+          "5f48d2ea4f13d7c803c66c29975370537cd80f69|2024-04-09|Disservin|fix: Piece::type() when Piece is NONE",
+          "a1faef3b90afb79556110362eef575c7f4dbe614|2024-04-03|Disservin|fix: carriage return in stream parser",
+          "6e8be05cfaa1f29ec1328d420819dc2b017a415c|2024-03-25|Levin Ma|Fix type error in iterators (#83)",
+          "f90b711f06d7cc793e10912b3300398d66a27313|2024-03-16|disservin|fix: pgns which start with a comment and end immediately (#81)",
+          "e4ea9bcddb0ece093a0ad1f65c45096ea6189567|2024-03-12|Disservin|chore: bump version",
+          "6b14f1e836b0f0d9d418f0fe577a6c1921ccb98b|2024-03-12|Disservin|Revert \"BREAKING CHANGE: skipPgn(true) no longer skips startMoves\"",
+          "e162260064c5664263a99bae2b65c88f9eea1fb9|2024-03-12|Disservin|BREAKING CHANGE: skipPgn(true) no longer skips startMoves",
+          "a6a36b19f382317c581fcbbb8fcd5c33b57eb488|2024-03-02|disservin|fix: uciToMove for frc (#80)",
+          "67ea92cf53a2323bf9102473c87399f6071d755e|2024-03-01|Disservin|chore: recompile",
+          "8d96abeb7ced9b7cf29a588572eab49fee1a11a1|2024-02-29|disservin|refactor: make movelist more cpp container like (#76)",
+          "ec107040f993f7ccacdc48fe9749c80435478451|2024-02-25|Disservin|refactor: remove reference from move parameters",
+          "83c781568ddf5bba6d7bf4d1d6cf4703bce1f903|2024-02-25|Disservin|refactor: remove reference parameter from make/unmakeMove",
+          "5a097c6ea9955692b77337cae263069feb960ce1|2024-02-21|Disservin|fix: constexpr tolower call in rank/file ctor",
+          "d00fde3dbab6ea48e42bab9386fa5aa0dd876384|2024-02-17|disservin|refactor: cleanup board (#74)",
+          "035b9dd702da2685a299faa3c88c48f96828479a|2024-02-17|Disservin|fix: castling chess960 detection",
+          "e6f786381712452a52fa3e26a073e8f759bb2272|2024-02-17|disservin|refactor: uci san parsing (#73)",
+          "707f968a3bcbc09f2fae8c0be1222ff657c8ab86|2024-02-10|disservin|refactor: uci san parsing (#72)",
+          "13cc6e21b5a3d33035d0946fd1b456a7c5fa6856|2024-01-31|disservin|refactor: cleanup movegen slightly (#53)",
+          "05386429e051f0c7690a507a7168da8121f3fa0a|2024-01-31|disservin|fix: parsing after game with only game termination marker (#70)",
+          "4fbec521d8de9f7bc154a7c8e656a3462c54c13b|2024-01-31|disservin|fix: pgn starting with game termination (#69)",
+          "fafc24afee763f46bddbc447af4cb2e484e10c82|2024-01-24|disservin|chore: cleanup includes (#67)",
+          "b4b419cb7c865d990263a7643b3f2b56825db186|2024-01-22|Disservin|test: add buffer size tests",
+          "5c561c497a061176879a747b5c386ad3db44e267|2024-01-22|disservin|refactor: pgn parser  (#65)",
+          "7ecf0c327b0fe352159e2f2294063b85efee85fa|2024-01-22|Disservin|refactor: stream fill",
+          "0a7ebcf6a0ff45073857e3881d96fa9da280fd61|2024-01-22|Disservin|chore: increment version",
+          "ddc218f4223de1f9bdbc34034e553ae23f7a8684|2024-01-22|disservin|perf: faster pgn parser (#64)",
+          "22ebbdcd65fb984da291234c475a970c6d4730b1|2024-01-20|Disservin|refactor: pgn parser code cleanup",
+          "bec73bc202ab8c26eeab9d1fbadb37eabcb588f3|2024-01-20|disservin|perf: faster pgn parser (#62)",
+          "378f4054ab3ce8d9305079a0fa43303ad05dc581|2024-01-20|disservin|perf: speedup and fix unit tests (#61)",
+          "c61166294c50316805cd0cff09843ae6df923c9a|2024-01-20|disservin|perf: faster pgn parser v2 (#60)",
+          "3e514258ef7d27d8afdacd52d1f0f8112aa3df7b|2024-01-20|disservin|perf: faster pgn parser (#59)",
+          "22c12a13507f882a778c720ad7559a187a01dce0|2024-01-13|disservin|refactor!: attackers (#58)",
+          "d1e7c27d47a0cf42bd347d2b89039cae745528ae|2024-01-13|disservin|chore: fix line ending (#57)",
+          "a5ab0e4c99b87473f97d71a6e08c5479e9828477|2023-12-30|disservin|fix: clang segfault because of initialization order (#54)",
+          "1b9824ab08335ef10b69e6d4660408f5b7f7936f|2023-12-29|disservin|fix: remove constexpr for distance",
+          "38849bd2abdba1ec70c7294345a30919a61b498c|2023-12-26|disservin|refactor!: remove internal square function",
+          "6a0810249977f494b32a3b2281e18e9139b4a95d|2023-12-26|disservin|refactor: rename variable",
+          "6153b4bf91cba785aaad611dbd54d5a9213d2303|2023-12-26|disservin|refactor!: class movegen (#51)",
+          "cadbcfe71a6a1e1f0f4fb82e304abf66fb15b9c2|2023-12-25|disservin|fix: call to non constexpr function",
+          "66f319d955d3e5d1dce886db01a8aa708f1df9c4|2023-12-25|disservin|chore: increment version",
+          "3ca7391fa26f748153be3e97d971f4b20b7e4e35|2023-12-25|disservin|fix: c++20 header usage",
+          "45d17626d73b93487663952f1d781477735fbf20|2023-12-23|disservin|refactor: inline value in uci conversion",
+          "959bc5981ac1c895367802df63948f01f3197c23|2023-12-23|disservin|fix: state warning",
+          "868130fb3811e5584512622b10de53a20cd79771|2023-12-23|disservin|refactor: reorder struct",
+          "d4f4370faae966fdcd1bee665635b99b386818d7|2023-12-22|disservin|fix: no matching constructor for initialization",
+          "164316727501d084aecc3d3273a98924e756e175|2023-12-22|disservin|fix: initialize member in StreamParser",
+          "bb24dc3de3fd1c4e8575cf58034638d03b999d1d|2023-12-18|disservin|fix: msvc (#49)",
+          "0eb7988d136537917338bea43185ace42ec733fc|2023-12-17|disservin|chore: update shl",
+          "e7d79414bb5918f9cef10f88a062fb85e57038c3|2023-12-17|disservin|refactor: attacks",
+          "84ace39be490091f17d9f548193c59772e98c9cc|2023-12-17|disservin|BREAKING CHANGE: refactor library (#48)",
+          "c5ac5ab381ecfe6a007cb48082027f5996abed34|2023-12-17|disservin|chore: increment version",
+          "bf5aaf16289142393e3bf05e6a1e5940b843953a|2023-12-17|disservin|fix: fen whitespaces",
+          "a4d2bf5cb882c8cdca0e36266b6bea10ae9c4b2e|2023-12-09|disservin|refactor: remove this",
+          "871072976dd413a6a66dfdb11424a341576c90e5|2023-12-05|Jose Antonio Aguilar|refactor: add assert to validate side to move (#47)",
+          "aa51b5c5c525aeda1e5e488034545de4448d5317|2023-11-01|disservin|perf: parser (#45)",
+          "2663124d21ab4f293f9aa984f1a5c1dd6b952492|2023-11-01|disservin|perf: faster getFen() (#46)",
+          "041cb45baa484ca20b7e520a42d3c227d7ae0f1a|2023-10-28|disservin|perf: parseSan (#44)",
+          "3ecd756ce39e45c806a219b7d70419357146a0cb|2023-10-28|disservin|refactor: ostream move",
+          "6a62999bcd8a241e1dac4df5fd856c62798fdf5e|2023-10-28|disservin|refactor: transform namespace into class (#42)",
+          "8d9c8b6b83ebfce7ab2b367879ed9fc3250983bd|2023-10-28|disservin|refactor: cleanup san parsing (#43)",
+          "8445a96bc44112a73d5e3f82278fcaa01547446e|2023-10-23|disservin|fix: temporary parseSan fix",
+          "733c51c72250927e1163b2242b481bb29c4289c0|2023-10-21|disservin|fix: pgn::StreamParser ignoring last move (#41)",
+          "c80446ad029052e279728b993ff8f9c146b8a00e|2023-10-21|disservin|refactor!: hide StreamBuffer & CastlingRights & BitField16",
+          "bcdceee4cf285812a1dd7722794f5dc1ed3c0775|2023-10-20|disservin|refactor: code structure",
+          "a35ac7e87b41c5fc2ed7f5079e0e775ba9264224|2023-10-20|disservin|refactor: remove forward declarations of utils",
+          "690501f7889ddc774050c2024897668ee176cbea|2023-10-20|disservin|refactor!: change std::runtime_error to SanParseError for parseSan",
+          "78caba1d2e2c201b4be03aa211b4d7258cc3349c|2023-10-20|disservin|feat: skip variations (#40)",
+          "2cebbd062e9343d351b0d24af037b0ac4a374920|2023-10-20|disservin|refactor: parser buffer usage (#38)",
+          "e92be9ecfe1da1a036738b628b70b8db13560387|2023-10-20|disservin|refactor: use hex",
+          "2fd5069b85b80226f61fd54bce1f090cb3f78ee8|2023-10-20|Robert N\u00fcrnberg|fix: pgn parsing for castling moves (#37)",
+          "9ab8fd7777e183d5a79cf79d054023fda19b0fa4|2023-10-19|disservin|test: add castling and newline tests, fix move called for last move",
+          "cc840361cd25a75019bfcbe37cb663af92b2e815|2023-10-19|Robert N\u00fcrnberg|fix two PGN parsing bugs (#36)",
+          "cbacc05634f6cbbce38fef8141d6460616e91e37|2023-10-13|disservin|chore: bump version to 0.4.5",
+          "baa9bc09975d9b5a2ddf72d467e5071352fd4e0c|2023-10-13|disservin|fix: forward declaration of extractSquare",
+          "a048ce450ea5863a85e58c58f0bd72d12b2c98de|2023-10-13|disservin|refactor: code style",
+          "71556d08381d03c05dbfa2172f035f3d2bd8a7b0|2023-10-13|disservin|refactor: make extractSquare and ourBackRank constexpr",
+          "8fcfe237fd87a8b9a003aabb4f5034a43d5b5185|2023-10-13|disservin|refactor!: remove ltrim, rtrim, trim",
+          "779dc0628bead47db0f9a4219f961adf512d1193|2023-10-13|disservin|refactor!: remove utils::safeGetline",
+          "e8561536e39daf87268be7f4ee425b9a4c7ee51d|2023-10-13|disservin|refactor: remove old pgnmove and game",
+          "0296119806467466dbc688226ac44942b02d7f48|2023-10-13|disservin|refactor!: move constants into constants namespace",
+          "549ebd001fde0e2ada40652386bfd231cde5ac9f|2023-10-13|disservin|refactor!: change maps to switch",
+          "6a6547f23d854edd84744178c309d62bf6ce6927|2023-10-13|disservin|refactor: move into include dir",
+          "e506895b58ccb4526a75ab8b01f9bc77d42a7692|2023-10-13|Joost VandeVondele|fix: trailing space in getFen without move counters. (#35)",
+          "c99676bbf22a05c60aad7025f8780daf65c7d733|2023-10-13|disservin|fix: skipPgn in PGN Parser",
+          "58d349048a443e0a80fe60beb08fa22be327e40b|2023-10-13|disservin|feat: add skipPgn to pgn parser",
+          "05da49641becbaa98fbcabf47e4523f4a6e18e94|2023-10-13|Joost VandeVondele|feat: do not output the move counter for getFen (optionally) (#34)",
+          "5fc3bfe0179d6bc9cc531042a3eeb36e92f06a1f|2023-10-13|disservin|feat(api)!: Streaming PGN Parser (#33)",
+          "8de7336baca373d81f488d66745ae59e39154060|2023-10-09|disservin|fix: parseSan runtime_error step",
+          "e9af7490bf42d6978830242569d2f9afca3ebedd|2023-10-09|disservin|fix: parseSan for castling moves with annotations",
+          "ea9814b5c1b78bf4842eb6bd5282b6376d3f88dc|2023-10-06|Robert N\u00fcrnberg|feat: allow std::istream as pgn source (#31)",
+          "3127aca87d8a20be68e7ba0afd3a4da1e7ef406d|2023-09-29|disservin|feat: add getHalfMoveDrawType",
+          "0e8d54c9995f249d9f49b25e16a2335d7fd0df62|2023-09-19|disservin|chore: bump version to 0.2.0",
+          "bf0c91be12928f78078ad793ce95749c29665c3f|2023-09-19|zzzzz|Add hasNonPawnMaterial to Board(#29)",
+          "be17920ee480e99af0fa58b4909b9c340a4383ea|2023-09-09|Robert N\u00fcrnberg|rename internal move counter (#27)",
+          "489f2bd3a1022e83f0a5ad89d00245e506dac0b9|2023-09-09|Robert N\u00fcrnberg|full move counter fixes (#26)",
+          "b8f8453dfecee75e60db980804bc7886315aa9e0|2023-09-08|disservin|fix: typeOfPiece()",
+          "fcc9f06bf4b10187b05b85aeca92ab0e4a9143d4|2023-08-26|disservin|refactor: small cleanup",
+          "6b7ee38ff1c1d49d05ca9fe68e10edd4b19e38c9|2023-08-23|disservin|docs: document isGameOver",
+          "7ffdd790315de43a2d46c683a483e1201dcd439f|2023-08-23|disservin|fix: variable initialization order",
+          "ac8a011a1b0bbacccd950bd46472f1e0df94762a|2023-08-22|disservin|refactor: add AlignConsecutiveAssignments to clangformat",
+          "96b5fae0ef1b1eb6566dc241219ad1f8f4fd2153|2023-08-22|disservin|refactor: attacks namespace",
+          "ac122ad6e207e7f8be1be15b8d0d1d6dbf44d4d1|2023-08-22|Orbital-Web|feat: add attackers to the board (#24)",
+          "9e98ba184c086ca90f2bbdfeba563df401396cec|2023-08-14|disservin|perf: improve hash updates (#23)",
+          "4f2ffc269841c961e31fcdac75dd030a18e81289|2023-08-14|disservin|fix: readGame (#22)",
+          "fa86a3e1ad1c8cf010302694adb33a1146323556|2023-08-12|disservin|refactor: remove regex",
+          "c24ac28b93edf82d5da2dea1fe4d9268054f2473|2023-08-12|disservin|feat: add isInsufficientMaterial and isHalfMoveDraw",
+          "d80735decf016ecd98682f7906c908a09e50d3ad|2023-08-04|disservin|docs: generate more doxygen comments",
+          "d8c36909519f116d5a270bd5001c7242fff71403|2023-08-02|disservin|fix: revert noisy introduction",
+          "f0c27d67de62f968ea7b6b9dd87bf84b4ed7ebd3|2023-08-02|disservin|fix: bring back old implicit move conversion",
+          "4325d0f7e2a33b9a21cc9d9a6c2f9d62ddc64e22|2023-08-02|disservin|fix: inconsistency in MoveGenType and add isNoisy function",
+          "2495df95387bffab4fcbfad408a642431cd91dc0|2023-08-02|disservin|chore: increase verion number",
+          "22b872a59255a3ae51f0b40cd3136e1b7dc97d93|2023-08-02|disservin|fix: bring back old implicit move conversion",
+          "136e0355c760f651e4c6e1c4c14410008d1fb3ad|2023-07-30|Disservin|feat: add version comment, 0.1.0",
+          "e9efea7f1966c9fbd1846b252c477b7ad47c8715|2023-07-30|Disservin|feat: add isCapture(const Move& move)",
+          "925d74af9004d2c63f89654a5173ba2a3f44f6f4|2023-07-30|Disservin|refactor: optimize and add symbols flag",
+          "e43894ad4049847ef39e0e4ad5d6744d7a2a789c|2023-07-30|disservin|fix: string out of bounds access",
+          "7387a8dc83d0f742a835aa68cfac50b5808b9e8c|2023-07-20|disservin|refactor: remove some maps",
+          "d946694cca66433b67e4d50d6cad279136851709|2023-07-15|disservin|fix: remove parantheses in macro",
+          "0e6455ba5518d96162e791fce4d0f43663cfb5f4|2023-07-13|disservin|fix: add inline",
+          "252a1999559e7d15ffacccace6bfd457f2a126fe|2023-07-13|disservin|refactor: warnings",
+          "85f3c0ea350e74e0b1f8a48fbee2621bf001a91d|2023-07-12|disservin|fix: dfrc",
+          "577b71ac1c6dec64a1e1de064488998f70c01ad8|2023-07-11|disservin|feat/fix: pgn functionalities (#20)",
+          "86da7805cd51a7bfa38bcf24d54f37da67699a93|2023-07-07|disservin|refactor: replace pragma with header guard",
+          "3eee1be7e4f6cb6a48efbbe3e4ef34b57be11f95|2023-07-06|disservin|refactor: var name",
+          "69b7142c5910ba4a7c340efffb0462b0d99501d5|2023-07-05|disservin|feat: library extension (#19)",
+          "3ac3c2dfd6b2b55ff7c72f8eab9c0a7ea49c90b9|2023-07-05|disservin|fix: patch critical mistake in unmakeNullMove()",
+          "bd2ae25e90a45f4b2202dca7a830bacae4131be0|2023-07-05|disservin|docs: add comments to source code",
+          "f7454ee43652547573d4dbe2b93f1a07af1b5846|2023-07-05|disservin|refactor!: isGameOver to return enum instead of string",
+          "a1d353bf010285bbec9769039b3231f185ba423b|2023-07-05|disservin|refactor: use correct variable type",
+          "96e957a4d3a31ee1ac801b73092c9c94e00d5381|2023-07-05|disservin|fix: reapply original fen when set960 is called",
+          "0a1725cf194522725f449782197201a86af81dfc|2023-07-05|disservin|refactor: remove commented code",
+          "2ca91e2d94b1df6fe1cfcf29761c553ca4600d34|2023-07-05|disservin|refactor: remove duplicated function",
+          "48d9748e7128b59bd46db9caafe7bc77f1facd73|2023-07-04|disservin|docs: add a few doxygen comments",
+          "270dca68261aa3b74e1916e01df8d3bdc5845949|2023-07-04|disservin|fix: whitespace in squareToString",
+          "98c7a7fedfa6a6795926b9c76f9dbd9f872b80dc|2023-07-04|disservin|fix: fix replace all mistake",
+          "778feb8d282703baba96eedd5afc46a020f9605f|2023-07-04|disservin|feat: add macro to allow operator overloads",
+          "0ac38291eead954d4b8da9bfa593d3237cc46522|2023-07-04|BlueCannonBall|Add `empty` method to Movelist (#17)",
+          "71da83d72c9470c552be25d2a5219e87e3528772|2023-07-04|disservin|docs: update occ and all comments",
+          "e92df9e1dcdefecea4d4af2885f3b3ac1ae34ff8|2023-07-04|disservin|refactor: at function and document board object better",
+          "f10e87f838302ba0f6cbf68c05a8c0acfcdc073d|2023-07-04|disservin|refactor: make movegen enum class",
+          "89999034534808f520c036299fe4cc2a95186b35|2023-07-04|disservin|fix: warning and increase move size to integer",
+          "2d3bbf41d13f87b5dc1c581c0120c25b32f811ad|2023-07-04|disservin|fix: nodiscard",
+          "a55a56ed7493ad37be1fd98b0e2ec19c3ac79984|2023-07-04|disservin|fix: symbols and newline",
+          "cadb73e13d661667ecfea5687bc06aec8ca0d465|2023-07-04|disservin|fix: add pragma once",
+          "2d7b9361667762540c6fc26d0f218852cd54c1fd|2023-07-04|disservin|refactor: use stable sort and add setScore function",
+          "2cf6a54a9f061b9bca0ed808072c66ff0d2777bb|2023-06-22|disservin|docs: better wording",
+          "7e98e11b5858363608fc6f52179ad77961759010|2023-06-11|disservin|refactor: rename isKingAttacked to inCheck",
+          "5591731abb336cd0fde2a717608b33f02da34577|2023-06-11|disservin|refactor: code (#15)",
+          "e50ad07a1b18109987982e60b49003ae56dbc296|2023-05-22|disservin|refactor: add nodiscard",
+          "f1217259c175d5cd689765af02b4fd0db9752e34|2023-05-22|disservin|fix: hash calculation",
+          "c07a06aaeb129e34124c3e31cea20477061a6cd7|2023-05-22|disservin|hash fixes",
+          "a501c3f2be3717f6f70f1766b5974045e5bcdfa4|2023-05-17|disservin|overload != for move",
+          "15e0f0e729a7f8d5b5f8d23fb32710c39d47daa5|2023-05-16|disservin|rename functions",
+          "064eaf323cc341b2ff5e912c1439945cb3056ba8|2023-05-16|disservin|print castle string",
+          "8c35193aedca37db227a94cf8087711a48c6d1b2|2023-05-15|disservin|Add FRC Support (#14)",
+          "937c763409dfe2fa5208ae76cd49f99e80448538|2023-05-15|disservin|change castling encoding (#13)",
+          "7ea35f047d174dbcf4a76ec7909c2add0a08bd01|2023-05-15|disservin|fix hash",
+          "c67121feb1f79f9bd3e1ab44eb4e076ef6d97459|2023-05-12|disservin|static assert",
+          "8870bfde824ec84361c9120f5bf35997f60e8934|2023-05-02|disservin|regex explanation",
+          "a215c6ee816a96551ad1946ce603af2108a4813d|2023-05-02|disservin|experimental san parsing",
+          "0966d00608a8f9195e3a0e288b3ebbb07b780307|2023-04-29|disservin|fix warnings",
+          "ca41cc3ff03d28c42a21e0a9208c022490a3b79e|2023-04-29|disservin|remove constexpr",
+          "78fb78776c82f1819c605f7846380df1e72f975c|2023-04-28|disservin|move notation fixes",
+          "a90dbfaf933d5b1dabebc31d01dc30bfedfa531b|2023-04-28|disservin|add reason to gameover",
+          "d98350b5029f00b4f43a015dfa71a02dda642483|2023-04-28|disservin|increasae MAX_MOVES",
+          "9074576ad6d975deff740fc6daedf2f8124ba250|2023-04-26|disservin|fix movelist find function",
+          "1ae8f26e03c62c870d6281724536c4add60c09d5|2023-04-25|disservin|add san/lan conversion",
+          "c5ac35573c809fe18e6e6398876fe023abfe3f54|2023-04-25|disservin|Update chess.hpp",
+          "4d3b47edb9f74ddbccc667a3538e42f78ea2e033|2023-04-25|disservin|isLegal function",
+          "55b21d70ce5ac61fe88158cd0fc905a158486937|2023-04-25|disservin|add license to file",
+          "9fd495084b17d341161306d08092fe6622adb6ab|2023-04-24|disservin|add movegentype support",
+          "a0f4dd0b0d151ea7447d1ba2c1cd7c22c20279b9|2023-04-22|disservin|trim fen",
+          "2fa45bf247b08260382008a6b1a0a0103a2572c4|2023-04-22|disservin|king attacked",
+          "39fa2b423da059ecdfbdeebf6ce3d3043b0078e3|2023-04-21|disservin|fix warnings",
+          "1be7e823ff2e507fc7a26e2fab2a579aac470a47|2023-04-21|disservin|fix move conversions",
+          "d8ba7628960828d74d1a941422dadfaead1a2b5f|2023-04-20|disservin|add inline",
+          "834e1279a4be7e7ffb4202996523799e365f1711|2023-04-19|disservin|better inline specifications",
+          "d09a1d2131aad3a3ca9121fb524a29d48209f8a5|2023-04-16|disservin|v2 rewrite (#12)",
+          "27e9330f7ebc2ddb2efa20dd90c2872af5092ecb|2023-02-04|disservin|fix castling zobrist hash",
+          "7f582a15c8e4e2e6e211bf86fb0833a0478bff7a|2023-02-04|disservin|inline ostream",
+          "31db4b279816b07773aa071da81095ef927ff5e7|2023-02-04|Disservin|Simplify castling and enpassant logic",
+          "2d7e4bc5131704a9c2ae98b8ed4b8dc6d4dd2636|2023-02-04|koedem|dont initialize movelist (#10)",
+          "cb63d235dfa4bc7ed14f800431b74cf27cea8d80|2023-01-27|disservin|add comments",
+          "5a6cc8ed4a132fb9d652607f6c8ab7386aec963c|2023-01-27|disservin|fix comments and remove code",
+          "b08d19b5b78c6ea565aa927d1fe3f3c264837ecf|2023-01-27|disservin|add convertUciToMove and pieceTypeAtB",
+          "af5e2589aa5478be97755f4873edfa6a185a38fd|2023-01-25|disservin|small cleanup",
+          "572b08340644dc5493cbffdea8d98dbe81750271|2023-01-05|disservin|cleanup (#8)",
+          "edd7cc03494af76947ffb3642d53d8915ae49066|2022-10-13|Disservin|cleanup makefile and seen squares",
+          "0953e36f3da6fc2cdaf49fe643bc875f48ae5e8d|2022-10-13|Disservin|speedup",
+          "06d7f756bb1da5517160ea2e06a1215d33619ddd|2022-10-13|Disservin|shift all pawns at once",
+          "98ef56f9d29135363292926e18c498c84978a5b0|2022-10-13|disservin|inline call",
+          "130c09b240f239d6ea2ab8b915a5164eb9b444f8|2022-10-12|Disservin|changes to main and lib",
+          "3c1c579bc011d5d5103c27e2530448e8fc508018|2022-10-12|disservin|update readme",
+          "472f99c83dcf412a2f987cb97628ac456e8fc098|2022-10-12|disservin|Update README.md",
+          "d86fc06f5b465a630cafea6fd422b679b61385df|2022-10-12|disservin|Update chess_lib.hpp",
+          "b18cf9088026b3179f3ef5524fb2a7ac910772db|2022-07-26|disservin|overwrite"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "LICENSE",
+        "git_blob": "e8a87e02a48df6824f57a15d7cb68ab58f078729",
+        "sha256": "5860e7607afbf4c7e91bad5549b71d16fc4eceb90f0c671cd77a343ae7461a2a",
+        "bytes": 1066
+      },
+      {
+        "path": "package.json",
+        "git_blob": "f64bc3f2b981825175422db6bc4a75ff6562e1f5",
+        "sha256": "41177c3f261d4fc3eea61944199b268ba536e57c872def7db8478d85d21916b9",
+        "bytes": 218
+      }
+    ],
+    "fixture_paths": [
+      "fuzz/corpus/pgn/backslash_header.pgn",
+      "fuzz/corpus/pgn/bare",
+      "fuzz/corpus/pgn/basic.pgn",
+      "fuzz/corpus/pgn/black2move.pgn",
+      "fuzz/corpus/pgn/book.pgn",
+      "fuzz/corpus/pgn/castling.pgn",
+      "fuzz/corpus/pgn/corrupted.pgn",
+      "fuzz/corpus/pgn/empty_body.pgn",
+      "fuzz/corpus/pgn/fishtest-fastchess.pgn",
+      "fuzz/corpus/pgn/kasparov-deep-blue.pgn",
+      "fuzz/corpus/pgn/magnus-grischuk.pgn",
+      "fuzz/corpus/pgn/multiple.pgn",
+      "fuzz/corpus/pgn/newline.pgn",
+      "fuzz/corpus/pgn/no_moves.pgn",
+      "fuzz/corpus/pgn/no_moves_but_comment_followed_by_termination_marker.pgn",
+      "fuzz/corpus/pgn/no_moves_but_game_termination.pgn",
+      "fuzz/corpus/pgn/no_moves_but_game_termination_2.pgn",
+      "fuzz/corpus/pgn/no_moves_but_game_termination_3.pgn",
+      "fuzz/corpus/pgn/no_moves_but_game_termination_multiple.pgn",
+      "fuzz/corpus/pgn/no_moves_but_game_termination_multiple_2.pgn",
+      "fuzz/corpus/pgn/no_moves_two_games.pgn",
+      "fuzz/corpus/pgn/no_result.pgn",
+      "fuzz/corpus/pgn/skip.pgn",
+      "fuzz/corpus/pgn/square_bracket_in_header.pgn",
+      "fuzz/corpus/pgn/threefold_repetition.pgn",
+      "fuzz/corpus/pgn/variations.pgn",
+      "tests/pgns/backslash_header.pgn",
+      "tests/pgns/basic.pgn",
+      "tests/pgns/black2move.pgn",
+      "tests/pgns/book.pgn",
+      "tests/pgns/castling.pgn",
+      "tests/pgns/comment_before_moves.pgn",
+      "tests/pgns/corrupted.pgn",
+      "tests/pgns/empty_body.pgn",
+      "tests/pgns/escape_lines.pgn",
+      "tests/pgns/false_threefold_repetition.pgn",
+      "tests/pgns/leading_whitespace.pgn",
+      "tests/pgns/multiple.pgn",
+      "tests/pgns/newline.pgn",
+      "tests/pgns/no_moves.pgn",
+      "tests/pgns/no_moves_but_comment_followed_by_termination_marker.pgn",
+      "tests/pgns/no_moves_but_game_termination.pgn",
+      "tests/pgns/no_moves_but_game_termination_2.pgn",
+      "tests/pgns/no_moves_but_game_termination_3.pgn",
+      "tests/pgns/no_moves_but_game_termination_multiple.pgn",
+      "tests/pgns/no_moves_but_game_termination_multiple_2.pgn",
+      "tests/pgns/no_moves_two_games.pgn",
+      "tests/pgns/no_result.pgn",
+      "tests/pgns/non_ascii.pgn",
+      "tests/pgns/skip.pgn",
+      "tests/pgns/square_bracket_in_header.pgn",
+      "tests/pgns/threefold_repetition.pgn",
+      "tests/pgns/unescaped_quote_header.pgn",
+      "tests/pgns/variations.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/sergentbne/iron_pgn_parser.git",
+    "commit": "3d5cb0bf5b5d7674a61b43c4e23098b61aa877be",
+    "tree": "4e40d3392a9a78a22fa319e1002ddb8e4d061ee8",
+    "contributors": [
+      "42\tLouis Turpault",
+      "     1\tsergentbne"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/chess/pgn_transform.rs",
+        "git_blob": "dc26ecfb19809d8fb1841a206c7339c80871a1a2",
+        "sha256": "68eb6c492409037c7dae1c1fad3f5871d3fe42422102bde8686485f107c2a22c",
+        "bytes": 484,
+        "history": [
+          "06a0f0e1370844f518acb5bfe6ab09f321191cd5|2026-11-10|Louis Turpault|added stuff (very interesting, I know)",
+          "0172aa4d4542c3a08470fca553ef217bde424964|2026-11-09|Louis Turpault|added start of chess parsing"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "32a181806b9299072696a46e774bf84650d56841",
+        "sha256": "2bbaf43ea13e062f75fa79c7d24f7d5f0a909df24a83a4966a182afa5914eb32",
+        "bytes": 6949
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "bf5c75bedc70878e4be13d0f680d569cf126c833",
+        "sha256": "32be949c8d164c3dfc04c2a30174df642a47919291a79a9b4d354c82865b0639",
+        "bytes": 207
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "93b7842b495e281ae098d92738b369c95bef3dc6",
+        "sha256": "f8d9623cd1f0249cf6a0e63eef4b79a6a6448349ee0b7aac4dcd3d8bc22b4c70",
+        "bytes": 1657
+      }
+    ],
+    "fixture_paths": [],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/AnglerfishChess/esca.git",
+    "commit": "ab01bfc3705d3d01e5f8316e70e1880c6f3dce08",
+    "tree": "80b8ddf1ed096b520933b898f6094c2e10656f20",
+    "contributors": [
+      "105\tAlex Myodov"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/pgn/read.rs",
+        "git_blob": "42038a8a62677f9cd53c2397eb4086a5a988c1bc",
+        "sha256": "90f6dc42b5aeeb1ec822a939b2b626be580608fc2ffcc162445db74737b0ca2d",
+        "bytes": 15985,
+        "history": [
+          "cb73aebb56cd1a6a5802bc9afc65dfe5d084ff9d|2026-09-06|Alex Myodov|esca gets its own repository, with the crate at its root",
+          "f557c81f3a641d8e88924b129ba64337b2401f8a|2026-09-03|Alex Myodov|esca: games as text, so a PGN archive can feed the trainer"
+        ]
+      },
+      {
+        "path": "src/pgn/mod.rs",
+        "git_blob": "2cf4b0ac7dc46d9b49de21817a7577dbe2c5763a",
+        "sha256": "d06844154507dcdb47e1a01bb9a162014dbb83df0872a54b4e4cf61c261de251",
+        "bytes": 14033,
+        "history": [
+          "ac2870464541f43f6f71e843ef1c0ef34f942e9e|2026-09-08|Alex Myodov|An API a newcomer enjoys: the answers callers ask for, typed vocabulary, errors that say",
+          "cb73aebb56cd1a6a5802bc9afc65dfe5d084ff9d|2026-09-06|Alex Myodov|esca gets its own repository, with the crate at its root",
+          "f557c81f3a641d8e88924b129ba64337b2401f8a|2026-09-03|Alex Myodov|esca: games as text, so a PGN archive can feed the trainer"
+        ]
+      },
+      {
+        "path": "src/pgn/write.rs",
+        "git_blob": "67a63d0dd1224ff802a1836c638e9040d171fc09",
+        "sha256": "13088f1c46bbdada6951c7ee9ebd3f621d34cee4f8505c0a699e8d71f0a0a8c3",
+        "bytes": 4395,
+        "history": [
+          "cb73aebb56cd1a6a5802bc9afc65dfe5d084ff9d|2026-09-06|Alex Myodov|esca gets its own repository, with the crate at its root",
+          "f557c81f3a641d8e88924b129ba64337b2401f8a|2026-09-03|Alex Myodov|esca: games as text, so a PGN archive can feed the trainer"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "f03f3bbd23743f5e5c558b563f77bad9715ccc84",
+        "sha256": "30c5a55a275063f81112c28a6bd6658802f06a06735b8b26faaa46e78d151dcf",
+        "bytes": 28979
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "153c5f6ab507d8a3706f00c94f9afd609cdb2ef0",
+        "sha256": "05cee398bf827ea3b1381d93a9f0e4f8006fa772c1700db7cbf215ac82690900",
+        "bytes": 2844
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "38e837da3d0e7884c10df501c0278b2f3d015713",
+        "sha256": "1d9b07ead9c4aa3b803251c25537335d06eaad32a85ea78887dda2663e4a2f11",
+        "bytes": 1078
+      }
+    ],
+    "fixture_paths": [
+      "examples/games.pgn",
+      "tests/fixtures/fake_engine.py"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/Hyvok/chessparser.git",
+    "commit": "21ccccb3940eb576af01e715c636c4b0b3545c60",
+    "tree": "212f227223d1e0cff15c49ad35b67519736564bd",
+    "contributors": [
+      "49\tKalle Hyv\u00f6nen"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "inc/pgn/PgnLexer.hpp",
+        "git_blob": "0f5618579233e126717ad9499bb4fa259f74280b",
+        "sha256": "a7ef29042e23815982d635390a5fe4e7e97ef84755b6a6f3859aadd3d389412d",
+        "bytes": 1068,
+        "history": [
+          "b087c964b4cd2359b07f6e1a8860012b8ee2862e|2025-09-03|Kalle Hyv\u00f6nen|feat: comprehensive chess move validation and parsing refactoring"
+        ]
+      },
+      {
+        "path": "inc/PgnParser.hpp",
+        "git_blob": "7f78ef22048c76d155202cad70e8971b94145bbe",
+        "sha256": "a11b524b782843ab00854e932b06c96f43549977fab95e650e569f8a73205621",
+        "bytes": 2599,
+        "history": [
+          "182daa2cea89f9c3e13e85fd02c6a51c1183a5c8|2025-09-04|Kalle Hyv\u00f6nen|style: apply unified code formatting",
+          "6192fb410d9cb03458417db4f16fcecd2f1d5c9b|2025-09-03|Kalle Hyv\u00f6nen|fix: resolve GameIterator game boundary parsing issue",
+          "3bcd3b4ff55a1b2e42ff667ef8950ab53cda0948|2025-09-03|Kalle Hyv\u00f6nen|feat: implement GameIterator for streaming PGN file processing",
+          "b087c964b4cd2359b07f6e1a8860012b8ee2862e|2025-09-03|Kalle Hyv\u00f6nen|feat: comprehensive chess move validation and parsing refactoring",
+          "25195cd803b7f8fb6737ed4a0c1c9a310eb70998|2025-09-02|Kalle Hyv\u00f6nen|perf: optimize Game constructor string operations with move semantics",
+          "048f941c7fdb02cd9a56bafc7e9b9505015d5115|2025-09-02|Kalle Hyv\u00f6nen|perf: optimize PGN parsing with vector pre-allocation and function inlining",
+          "ecf852d21fbb01fadbcd39caf6f66de6af4263f1|2025-09-01|Kalle Hyv\u00f6nen|Implemented Python bindings for chessparser",
+          "31ab279f96801686213d2a87776ea676351035c6|2025-07-18|Kalle Hyv\u00f6nen|Fix en passant square handling and capture handling",
+          "28e28fd06a47188f1753fa4853cd35435481cc97|2024-10-25|Kalle Hyv\u00f6nen|Added tests for PgnParser",
+          "f373adca3d9093b692186bb8755e6b8df6088454|2024-10-25|Kalle Hyv\u00f6nen|Changed all tags to be stored in an std::vector",
+          "12968a8bc2529dbd9f06296d397d9d700d8c5134|2024-10-25|Kalle Hyv\u00f6nen|Converted code to use std::string_view instead of std::string",
+          "77743e046809f523d54a6b2ae05507b35a2133cf|2024-10-24|Kalle Hyv\u00f6nen|Fixed loading of games to memory",
+          "2038246f094cc0bdbba703d7757a064b621ffacf|2024-10-24|Kalle Hyv\u00f6nen|Parsing moves and tags from PGN files works",
+          "26629bdf0107d5643699c8de04bcc27a59d05e2e|2024-10-24|Kalle Hyv\u00f6nen|Initial setup, everything compiles and Board initializes"
+        ]
+      },
+      {
+        "path": "src/PgnParser.cpp",
+        "git_blob": "fed8c356b01df14497dcf20461a0769cdb5cbe06",
+        "sha256": "8f23be503796e71a9c444ae63b573bea84efedf7db38657b6ffaae04f4c89a34",
+        "bytes": 13269,
+        "history": [
+          "f70e5bd11319f01e2cbf47cf142a90b1748de539|2025-09-04|Kalle Hyv\u00f6nen|perf: optimize chess parsing performance",
+          "7a8b030aa4201339e1cedec3c5d28368af70a215|2025-09-03|Kalle Hyv\u00f6nen|feat: add FEN tag support for custom starting positions",
+          "6192fb410d9cb03458417db4f16fcecd2f1d5c9b|2025-09-03|Kalle Hyv\u00f6nen|fix: resolve GameIterator game boundary parsing issue",
+          "3bcd3b4ff55a1b2e42ff667ef8950ab53cda0948|2025-09-03|Kalle Hyv\u00f6nen|feat: implement GameIterator for streaming PGN file processing",
+          "b087c964b4cd2359b07f6e1a8860012b8ee2862e|2025-09-03|Kalle Hyv\u00f6nen|feat: comprehensive chess move validation and parsing refactoring",
+          "25195cd803b7f8fb6737ed4a0c1c9a310eb70998|2025-09-02|Kalle Hyv\u00f6nen|perf: optimize Game constructor string operations with move semantics",
+          "048f941c7fdb02cd9a56bafc7e9b9505015d5115|2025-09-02|Kalle Hyv\u00f6nen|perf: optimize PGN parsing with vector pre-allocation and function inlining",
+          "ecf852d21fbb01fadbcd39caf6f66de6af4263f1|2025-09-01|Kalle Hyv\u00f6nen|Implemented Python bindings for chessparser",
+          "31ab279f96801686213d2a87776ea676351035c6|2025-07-18|Kalle Hyv\u00f6nen|Fix en passant square handling and capture handling",
+          "28e28fd06a47188f1753fa4853cd35435481cc97|2024-10-25|Kalle Hyv\u00f6nen|Added tests for PgnParser",
+          "f373adca3d9093b692186bb8755e6b8df6088454|2024-10-25|Kalle Hyv\u00f6nen|Changed all tags to be stored in an std::vector",
+          "12968a8bc2529dbd9f06296d397d9d700d8c5134|2024-10-25|Kalle Hyv\u00f6nen|Converted code to use std::string_view instead of std::string",
+          "97a4d4b90ba78691fc74d47546dc04082adcd89d|2024-10-25|Kalle Hyv\u00f6nen|Added logging",
+          "77743e046809f523d54a6b2ae05507b35a2133cf|2024-10-24|Kalle Hyv\u00f6nen|Fixed loading of games to memory",
+          "2038246f094cc0bdbba703d7757a064b621ffacf|2024-10-24|Kalle Hyv\u00f6nen|Parsing moves and tags from PGN files works",
+          "201a03795e63842399fdb039aba39165ffd589a6|2024-10-24|Kalle Hyv\u00f6nen|PgnParser now parses out moves correctly from all_example.pgn",
+          "26629bdf0107d5643699c8de04bcc27a59d05e2e|2024-10-24|Kalle Hyv\u00f6nen|Initial setup, everything compiles and Board initializes"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "CMakeLists.txt",
+        "git_blob": "11e406bbee172ca6e0e0478d51c4e41a5863ea01",
+        "sha256": "80ea9e7672ede4837558326c510022c951dc49a47ec4cef53d4b43e6ceac0757",
+        "bytes": 3255
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "3e4c4339bb797ed6d5d17beae5643be7f7d563b1",
+        "sha256": "3bed3331b7048bac17cf50e249d560ccc9508c970da8d7b9283bf4f2e633a91d",
+        "bytes": 1055
+      },
+      {
+        "path": "conanfile.py",
+        "git_blob": "857d54eac42588d18e5e1768b9282ba146dc1a94",
+        "sha256": "464333c82302cae20958fb10ca74f61fda6b32a3e1b045021c2f4c25e9e36c00",
+        "bytes": 2836
+      },
+      {
+        "path": "tests/CMakeLists.txt",
+        "git_blob": "af9bb259e87e558274b2dbc8d8d67b420a2c67ed",
+        "sha256": "3711e24c3e1c34c3687f0039ccd28bf7d778d06a54081d86152b96e7d5f70421",
+        "bytes": 1332
+      }
+    ],
+    "fixture_paths": [
+      "data/all_example.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/fwttnnn/libpgn.git",
+    "commit": "502bc02905161d54f2705ac1be05d8f4466004e1",
+    "tree": "8fb799089a820a2cea58c4163e014c286201a816",
+    "contributors": [
+      "295\tyoukwhd",
+      "     7\tfwttnnn"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "pgn.c",
+        "git_blob": "fe3f22ff20c2cb045816b3cfd15b23fe83542b80",
+        "sha256": "0b1014517e4f34f9aeb82548c23fc866014c97905e0f278b2451e89847a78d82",
+        "bytes": 2058,
+        "history": [
+          "256a7c624eb21ca24499d5c268d58c0487cc4668|2026-01-28|fwttnnn|feat: add test for no moves",
+          "ec76e279764571f0b957acda3001cb31bf14daa7|2026-01-24|fwttnnn|fix: moves can be empty? that's new",
+          "99f2eef45f563063497a96e50ac9073b26e6054d|2026-01-23|fwttnnn|docs: slap ISC up, bye GPLv2",
+          "ee4ce635dcde60f0b7da5ef56535f4fa6dda049f|2024-09-03|youkwhd|chore: global includes first",
+          "0c07b13d2212578141ae2d74b4009d71a04e5e27|2024-09-03|youkwhd|docs: coat em with meth",
+          "f04bee6635d7d068f8735cb82044470052965d3d|2024-08-27|youkwhd|chore: skip using utils/cursor",
+          "ad663ffd72d7e38b14bf47b1595f2211fdaeda7f|2024-08-25|youkwhd|refactor: add pgn_parse_move()",
+          "bea3706e26861dc06e19fac7f56de4e5d5b50aab|2024-08-25|youkwhd|refactor: rename table as metadata",
+          "fdea5454886913461c13ecb19f2f07b97c825028|2024-08-25|youkwhd|refactor: consistent parse naming",
+          "273748ab110fa47b47fddef7c9ca5abfacfdafa2|2024-08-15|youkwhd|chore: make all function decl with types",
+          "59d02f3c30fd7736b5ff86aebe1d83ee3ac46cb3|2024-08-01|youkwhd|chore: return len of consumed string, might be useful",
+          "59b3d94b86f51564d3753e0afe858fef1b43af7e|2024-04-23|youkwhd|refactor: better recursive clarity, than using gotos",
+          "c838d538f5b82a1892e6814d7d07bd6ea37bdd46|2024-04-22|youkwhd|feat: complete the main parse function",
+          "2aacfd66e3e018fccc8ba1b12a2e3373753cb7bd|2024-04-16|youkwhd|chore: rename _metadata_string, rename pgn_* function names",
+          "6acf1dc42e1a18a703a30ee64a898832b450afc8|2024-04-15|youkwhd|chore: add wrapper for functions that does not care about n consumed string",
+          "2c9c755985e103a95427d14a217a9e40c4993314|2024-04-14|youkwhd|refactor: move pgn_parse* to it's own scope",
+          "39c1566eb64046499552df90c8689045162a041b|2024-04-14|youkwhd|chore: mark unused, return 0 for default",
+          "633689af6cab91371494051ea4e22796d062461b|2024-04-14|youkwhd|refactor: move annotation parse to it's own function",
+          "10b5439238e7af768b42b47907556fba168a45a1|2024-04-14|youkwhd|chore: remove _parse_, it's really not parsing",
+          "e3d8416f781ae0862edd0da2819438413ea592cd|2024-04-14|youkwhd|feat: parse a single move",
+          "25eb62fac87f3af9d6fcf502e0a24f8f9e2e92c8|2024-04-14|youkwhd|refactor: move parse metadata to it's own function",
+          "05582a6b42c4c206ff365cf34556267aeee26d8c|2024-04-14|youkwhd|fix: malloc uninitialized variable, add string buffer",
+          "eac5ec4690ce444f21971b056b580405c624d12b|2024-04-14|youkwhd|feat: add table, chess pieces, initialize pgn",
+          "6ef66130b8e07c97e97ffc41f1291a5a706d23f8|2024-04-13|youkwhd|chore: initial hello world"
+        ]
+      },
+      {
+        "path": "pgn.h",
+        "git_blob": "a6dd1fa577d80669511a85eb075f3b6616c6cd62",
+        "sha256": "96ab081c5453055657d77055f7446a0ac12e9c16ccc671305227feafec5b7c48",
+        "bytes": 2041,
+        "history": [
+          "99f2eef45f563063497a96e50ac9073b26e6054d|2026-01-23|fwttnnn|docs: slap ISC up, bye GPLv2",
+          "0c07b13d2212578141ae2d74b4009d71a04e5e27|2024-09-03|youkwhd|docs: coat em with meth",
+          "86d0afe9771140bd9283aaab6522bb077a174c2b|2024-09-03|youkwhd|chore: remove stdlib/stdio includes on header",
+          "80cfde3d6acab5268805ff03b1d94a24790c2bd8|2024-08-27|youkwhd|chore: pack utilities into it's own dir",
+          "ad663ffd72d7e38b14bf47b1595f2211fdaeda7f|2024-08-25|youkwhd|refactor: add pgn_parse_move()",
+          "bea3706e26861dc06e19fac7f56de4e5d5b50aab|2024-08-25|youkwhd|refactor: rename table as metadata",
+          "fdea5454886913461c13ecb19f2f07b97c825028|2024-08-25|youkwhd|refactor: consistent parse naming",
+          "ba8329ec3d78f2bd3d14d9312718471de0ed3f30|2024-08-25|youkwhd|chore: only export what's needed",
+          "273748ab110fa47b47fddef7c9ca5abfacfdafa2|2024-08-15|youkwhd|chore: make all function decl with types",
+          "6055118bf9b0ea03e6a9b2eaf24d2f0697859edc|2024-08-12|youkwhd|chore: align macro \\",
+          "59d02f3c30fd7736b5ff86aebe1d83ee3ac46cb3|2024-08-01|youkwhd|chore: return len of consumed string, might be useful",
+          "cba7a608721fc93be1fb9c70b4e03e634fcde1b8|2024-04-27|youkwhd|chore: redefine export somewhere else",
+          "aa5792a22afb4c05def78fc8e1b173f7dab24763|2024-04-26|youkwhd|fix: define __MS_EXPORT as nothing for other OS",
+          "618024ec390fd844bb2508de4fe282cbcd67283f|2024-04-26|youkwhd|chore: this might work?",
+          "41bbf8f2b046126b54c7b32577c42df2d0ca6a23|2024-04-23|youkwhd|chore: export check",
+          "1509bbfed2734f7ad86f918da04aa7a129b43735|2024-04-22|youkwhd|chore: add macro for metadata_from_string",
+          "41224133e6265ab5253627d1c480fd64bdac6ed5|2024-04-22|youkwhd|feat: add score, stop parsing moves when meeting score",
+          "2aacfd66e3e018fccc8ba1b12a2e3373753cb7bd|2024-04-16|youkwhd|chore: rename _metadata_string, rename pgn_* function names",
+          "2c9c755985e103a95427d14a217a9e40c4993314|2024-04-14|youkwhd|refactor: move pgn_parse* to it's own scope",
+          "e3d8416f781ae0862edd0da2819438413ea592cd|2024-04-14|youkwhd|feat: parse a single move",
+          "935ebb9d8d4ec514f39f1dbbe5cc0e2d65024a5e|2024-04-14|youkwhd|chore: rewrite the error message",
+          "05582a6b42c4c206ff365cf34556267aeee26d8c|2024-04-14|youkwhd|fix: malloc uninitialized variable, add string buffer",
+          "eac5ec4690ce444f21971b056b580405c624d12b|2024-04-14|youkwhd|feat: add table, chess pieces, initialize pgn",
+          "6ef66130b8e07c97e97ffc41f1291a5a706d23f8|2024-04-13|youkwhd|chore: initial hello world"
+        ]
+      },
+      {
+        "path": "utils/cursor.c",
+        "git_blob": "de48e7a7dd2bf14e350b84d28d3ba7c262043b6f",
+        "sha256": "bacaa139590858c4cc47ef47d445568f302c00abce2e1a22c7340f6c21e523f5",
+        "bytes": 2125,
+        "history": [
+          "665b27cf09bbdab0a8c3c131451526182190be2f|2026-08-02|fwttnnn|chore(utils/cursor): bool should be named `revisited`",
+          "99f2eef45f563063497a96e50ac9073b26e6054d|2026-01-23|fwttnnn|docs: slap ISC up, bye GPLv2",
+          "ee4ce635dcde60f0b7da5ef56535f4fa6dda049f|2024-09-03|youkwhd|chore: global includes first",
+          "0c07b13d2212578141ae2d74b4009d71a04e5e27|2024-09-03|youkwhd|docs: coat em with meth",
+          "ee29486bcdacba56f29e33ee101702ec67b24511|2024-09-03|youkwhd|chore: expect spaces before e.p. & nag annotation",
+          "b73c5cc28db93646200ff7e377b24e3d6a9b81d0|2024-08-31|youkwhd|feat: add pgn_cursor_revisit_whitespace()",
+          "2aaae126ecd997f34145baa2436a38704ce57ac5|2024-08-28|youkwhd|chore: them util stuff",
+          "72f333508a3c969422101ba261ab8f735cfbc94c|2024-08-28|youkwhd|feat: nested comment no worries duh",
+          "80cfde3d6acab5268805ff03b1d94a24790c2bd8|2024-08-27|youkwhd|chore: pack utilities into it's own dir",
+          "abcb99d878660e1f10d27f9e0c302050df99bbea|2024-08-26|youkwhd|refactor: no more reverse scuffed parsing"
+        ]
+      },
+      {
+        "path": "utils/cursor.h",
+        "git_blob": "2f8257c1e7022f24739cb89af4e9b11b66af9552",
+        "sha256": "03106c9fb3d0d1b8344c5ab6f6bbc0341275541441526d398bfd07e4268bc1ec",
+        "bytes": 1220,
+        "history": [
+          "99f2eef45f563063497a96e50ac9073b26e6054d|2026-01-23|fwttnnn|docs: slap ISC up, bye GPLv2",
+          "0c07b13d2212578141ae2d74b4009d71a04e5e27|2024-09-03|youkwhd|docs: coat em with meth",
+          "ee29486bcdacba56f29e33ee101702ec67b24511|2024-09-03|youkwhd|chore: expect spaces before e.p. & nag annotation",
+          "b73c5cc28db93646200ff7e377b24e3d6a9b81d0|2024-08-31|youkwhd|feat: add pgn_cursor_revisit_whitespace()",
+          "80cfde3d6acab5268805ff03b1d94a24790c2bd8|2024-08-27|youkwhd|chore: pack utilities into it's own dir",
+          "abcb99d878660e1f10d27f9e0c302050df99bbea|2024-08-26|youkwhd|refactor: no more reverse scuffed parsing"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "LICENSE",
+        "git_blob": "ea731c10f3345561247d0f913a2f0997ea92e9cf",
+        "sha256": "92c38d46802c5d3e1825114d7266c7688821d7bf0969c98d7a6169bca7035e3e",
+        "bytes": 760
+      }
+    ],
+    "fixture_paths": [
+      "games/Andreikin-Wen.pgn",
+      "games/MacKenzie.pgn",
+      "games/ct-2205-2520-1841.__.__.pgn",
+      "games/ct-2248-2274-2024.8.14.pgn",
+      "games/ct-2520-2205-1841.__.__.pgn",
+      "games/lazysicilian.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/openpgn/openpgn.git",
+    "commit": "c732eec3a16dfedc45b8982e1a6d3e2f8b6acad5",
+    "tree": "db8c70161c627ec16873d2fb5215398e0b973f89",
+    "contributors": [
+      "65\tSharp0802",
+      "     6\tYeong-won Seo"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "include/pgn/pgn.h",
+        "git_blob": "0e07631817ba2818f6414729ae3f5427dbfe8a6e",
+        "sha256": "4e78a63257239ce524c197a20b062e84bfdd62024592fd1a4f997e68b5ad3b0d",
+        "bytes": 4076,
+        "history": [
+          "f1bf77ed2f37f9e589d7e95cfae5a377d936ed10|2025-03-06|Sharp0802|:sparkles: Support promotions",
+          "259982e1509adb221cf0fd34974a92ca6acf2149|2025-03-06|Sharp0802|:wrench: Update files for doxygen",
+          "1698fd65861f2edc4b2f7a001557052fccac3037|2025-03-06|Sharp0802|:bulb: Add documentation comments",
+          "5e70002d0bddb64b368557e5ac77a21fb6965301|2025-03-05|Sharp0802|:sparkles: Create parser for moves",
+          "c6c4cfc60b3d4e9898cb1aaf802efa0cc9807819|2025-03-05|Sharp0802|:recycle: Refactor util functions",
+          "d6d84350380e0aa26ea19239df2f4f143e5707d7|2025-03-04|Sharp0802|:recycle: Separates definitions of internal functions from source file of exposed functions",
+          "d59d34b645c45ba00f4407777ccdea44ac7d2c8d|2025-03-04|Sharp0802|:bug: Reserve zero for success code",
+          "7f444c6565159d7086549e1340bb8b34c4ccb6dd|2025-02-18|Sharp0802|:recycle: Change function name",
+          "955a0aba4f7afd5ef778c7a0d5670ce571a2772d|2025-02-18|Sharp0802|:recycle: Refactor parsing code",
+          "989f32ed4e534f0535422a1e518cc10ecae81782|2025-02-05|Sharp0802|:sparkles: Declare interfaces"
+        ]
+      },
+      {
+        "path": "include/pgn/util.h",
+        "git_blob": "e7e6b56f7a1375c5365c2c58c423e95f8923d164",
+        "sha256": "ca17179e5d9487bb3eadbeb3a5b442116583bba3bb7a2d2bba46fb73bd02ea53",
+        "bytes": 776,
+        "history": [
+          "3d6a894492b21f7b73ee8bcd6d62b4aa99fbe6dc|2025-03-05|Sharp0802|:recycle: Access directly rather than using pointer",
+          "c6c4cfc60b3d4e9898cb1aaf802efa0cc9807819|2025-03-05|Sharp0802|:recycle: Refactor util functions",
+          "b19687840de366b52dd924a94294f01488082126|2025-03-04|Sharp0802|:sparkles: Hide internal functions",
+          "d6d84350380e0aa26ea19239df2f4f143e5707d7|2025-03-04|Sharp0802|:recycle: Separates definitions of internal functions from source file of exposed functions"
+        ]
+      },
+      {
+        "path": "lib/move.c",
+        "git_blob": "0fa5e34d0d1ae814a88b4b476a091a3f878e8634",
+        "sha256": "46ab3f14f1215cfba4db7ae8d16dc03abddd761a3acc84679c50ebb0d0ff0d62",
+        "bytes": 4947,
+        "history": [
+          "0cbfdbbf79f8237d05518605e29eb8c1e2507ac2|2025-03-07|Sharp0802|:sparkles: Accept Nunn's convention",
+          "ee2eeb47c3e9dfa7a57709a5517787a996d22f09|2025-03-07|Sharp0802|:zap: Use `strncmp` rather than `memcmp` & `strlen`",
+          "881e62c3c9a35869cadaf29cd1be984e02e547a6|2025-03-07|Sharp0802|:sparkles: Accept Windows-style line-break",
+          "f1bf77ed2f37f9e589d7e95cfae5a377d936ed10|2025-03-06|Sharp0802|:sparkles: Support promotions",
+          "10e271ea29ec45e291efbe5c01ae64db755e66fb|2025-03-06|Sharp0802|:bug: Accept continuous NAG/Comments",
+          "9545c4f0538da1ea9c886790ac3e7a8a8cfe1ed0|2025-03-06|Sharp0802|:sparkles: Accept comments",
+          "d312336bfeee45f486c875df5b7d4f7512e6978a|2025-03-06|Sharp0802|:sparkles: Accept NAGs",
+          "573ec5a5c5e346072ea7680890d70dde864d5ef6|2025-03-06|Sharp0802|:bug: Handle index of last element of buffer",
+          "18e20f83a071896eed5de8ad54c04a4937241561|2025-03-06|Sharp0802|:safety_vest: Add EOF checks",
+          "67f9ffcad4ddec56d9f0e41fa03c707886515c04|2025-03-06|Sharp0802|:bug: Handle invalid sequence number error",
+          "c9e1f8d13525e3c1b65d622e9c07fba1518676ca|2025-03-06|Sharp0802|:bug: #1: Accept long sequence number",
+          "5e70002d0bddb64b368557e5ac77a21fb6965301|2025-03-05|Sharp0802|:sparkles: Create parser for moves"
+        ]
+      },
+      {
+        "path": "lib/tag.c",
+        "git_blob": "bddd210e368f2434bf5f13e9121cb6e55fd06419",
+        "sha256": "7699f9dbf889b86ce30d0cf683f72b89b99c0d9c23c78145b6c8f3682288722b",
+        "bytes": 1091,
+        "history": [
+          "881e62c3c9a35869cadaf29cd1be984e02e547a6|2025-03-07|Sharp0802|:sparkles: Accept Windows-style line-break",
+          "573ec5a5c5e346072ea7680890d70dde864d5ef6|2025-03-06|Sharp0802|:bug: Handle index of last element of buffer",
+          "18e20f83a071896eed5de8ad54c04a4937241561|2025-03-06|Sharp0802|:safety_vest: Add EOF checks",
+          "3d6a894492b21f7b73ee8bcd6d62b4aa99fbe6dc|2025-03-05|Sharp0802|:recycle: Access directly rather than using pointer",
+          "c6c4cfc60b3d4e9898cb1aaf802efa0cc9807819|2025-03-05|Sharp0802|:recycle: Refactor util functions",
+          "d6d84350380e0aa26ea19239df2f4f143e5707d7|2025-03-04|Sharp0802|:recycle: Separates definitions of internal functions from source file of exposed functions",
+          "1b519e7c4b09a0111da7feb9669c8ec2eb65ccbb|2025-03-04|Sharp0802|:bug: Check EOF correctly",
+          "7f444c6565159d7086549e1340bb8b34c4ccb6dd|2025-02-18|Sharp0802|:recycle: Change function name",
+          "3342754e79ca154f78b5ccf1e38f6aba2afd8f68|2025-02-18|Sharp0802|:zap: Optimize matching function",
+          "955a0aba4f7afd5ef778c7a0d5670ce571a2772d|2025-02-18|Sharp0802|:recycle: Refactor parsing code",
+          "21c8a88cb9e6d13dc4c8ba419a6e60aa558dbb3c|2025-02-05|Sharp0802|:sparkles: Implement `pgnReadTags`"
+        ]
+      },
+      {
+        "path": "lib/util.c",
+        "git_blob": "6b4decfd333a9455b05a62855cf39998c78b57b1",
+        "sha256": "b2637e084a56a15c3f76b38d8e1798a7d11fcc29becb18729621987f58674fcd",
+        "bytes": 977,
+        "history": [
+          "dc0fb7bf360facd594ce1c57dedcdf0cb09a7dda|2025-03-06|Sharp0802|:bug: Check EOF while skipping stream",
+          "3d6a894492b21f7b73ee8bcd6d62b4aa99fbe6dc|2025-03-05|Sharp0802|:recycle: Access directly rather than using pointer",
+          "c6c4cfc60b3d4e9898cb1aaf802efa0cc9807819|2025-03-05|Sharp0802|:recycle: Refactor util functions",
+          "d6d84350380e0aa26ea19239df2f4f143e5707d7|2025-03-04|Sharp0802|:recycle: Separates definitions of internal functions from source file of exposed functions"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "CMakeLists.txt",
+        "git_blob": "0aed8db3457a50d5f900b472937e4ec7bb5b1f99",
+        "sha256": "98e4b523c8c541207151b570f05d2c34a33981d59698161c7e19913700d29643",
+        "bytes": 963
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "9e8daebf4580140de157add67152c86d47dcf307",
+        "sha256": "85f70c3825dbcf04f2817f79acbcc6e59e811382d654133fddb487668e9d6c63",
+        "bytes": 1070
+      },
+      {
+        "path": "test/CMakeLists.txt",
+        "git_blob": "18380500802c817a3b24e5c3bc28b1fe9c11014e",
+        "sha256": "a110700da4422202e8ea6f686253ce5e808813bd5b0c4b37768379c585e6ea33",
+        "bytes": 432
+      }
+    ],
+    "fixture_paths": [
+      "test/samples/anglo-slav.pgn",
+      "test/samples/caro-kann.pgn",
+      "test/samples/sample-inv-seq-delimiter.pgn",
+      "test/samples/sample-no-begin-bracket.pgn",
+      "test/samples/sample-no-begin-quote.pgn",
+      "test/samples/sample-no-delimiter.pgn",
+      "test/samples/sample-no-end-bracket.pgn",
+      "test/samples/sample-no-end-quote.pgn",
+      "test/samples/sample-no-file.pgn",
+      "test/samples/sample-no-key.pgn",
+      "test/samples/sample-no-rank.pgn",
+      "test/samples/sample-unknown-piece.pgn",
+      "test/samples/sample.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/jromang/rookstudio.git",
+    "commit": "8cf911efac0e3e2d9a04a53eacebc7635d2ee55c",
+    "tree": "8401494e27e7f8394a3ed50d02815c4a549342b8",
+    "contributors": [
+      "1461\tJean-Francois Romang",
+      "   761\tdisservin",
+      "   291\tDisservin",
+      "   174\tGahtan Nahdi",
+      "    28\tRobert N\u00fcrnberg",
+      "    19\tPGG106",
+      "    17\tSzilBalazs",
+      "    11\tIsak Ellmer",
+      "     7\tJoost VandeVondele",
+      "     5\tJoost Houben",
+      "     3\tAndrew Grant",
+      "     3\tClaude",
+      "     2\t87",
+      "     2\tAditya Patel",
+      "     2\tSyine Mineta",
+      "     2\tkz04px",
+      "     1\tAndreas Matthies",
+      "     1\tCristopher",
+      "     1\tLeonardo Fraccaroli",
+      "     1\tPaul T",
+      "     1\tTheRealGioviok",
+      "     1\tTimothy Herchen",
+      "     1\tcrippa1337",
+      "     1\tdav1312",
+      "     1\txu-shawn"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "app/src/game/book/pgn_reader.cpp",
+        "git_blob": "9e1c27656ec484f44ce0d5a363986be45d370433",
+        "sha256": "f4e93ffbdcb27640525530ede7db40f84c2c982bf9658b779ac60e5d964627d4",
+        "bytes": 4432,
+        "history": [
+          "07fc150ac666f0c4e590810d63bce4d280ef8d2e|2026-11-25|Jean-Francois Romang|fix: skip opening book positions that can't be played (#1084)",
+          "a744cb4dad21e8eb1c74f683c08ddb1e9a741c62|2026-11-14|Jean-Francois Romang|fix: don't play an empty move from a PGN opening (#1083)",
+          "ce6d810d16ef7d96d6ef6c1757281d988565bf33|2026-11-14|Jean-Francois Romang|Books: malformed openings left out, not read past the board",
+          "1ccb9f6e66dc1eb7afa7bc782e7631b4fe39d505|2026-07-28|disservin|refactor: use fmt in more places (#1056)",
+          "3ece33458877caa033bf88a24a358564011b1473|2026-05-15|Robert N\u00fcrnberg|refactor: fix spelling (#1015)",
+          "8b32639b8f2b4c3df0d1ffeb1e2718abce0300db|2025-10-11|disservin|refactor: use custom exception (#930)",
+          "eee904f5dbe601257c450a60759c7479988ed595|2025-09-23|disservin|fix: set chess960 mode when parsing pgn book (#921)",
+          "f3efcc6fb34d659b17e9f89bbc372e5aa83ce660|2025-06-08|disservin|fix!: respect ep square only if legal (#375)",
+          "debfdd1dda1d7b09e473312facdb9f4e2c980d73|2025-04-20|Disservin|refactor: update thirdparty libs include",
+          "22ca12d2dfd4635217a27129c27867891a3f813a|2025-04-18|Disservin|refactor: simplify include of thirtyparty libs",
+          "d622ffa75a1b04c122f1bd185d87b94fb0fee275|2025-04-13|Robert N\u00fcrnberg|feat: add support for gzipped books (#829)",
+          "5ee255ce860c7b7a6345fe121538754379b9e812|2025-04-13|disservin|fix: avoid crash with invalid opening book (#834)",
+          "3fffc956a061a165f87bc527520fd05225e497e1|2025-02-16|disservin|refactor: improve logging (#796)",
+          "cdc1fc4a4a117b1b7fbbd4eec9dbc68bf9bcca28|2025-01-24|disservin|refactor: cleanup includes (#791)",
+          "3ed587f443ee4dfb762388179aa17aee8a6119b6|2025-01-05|disservin|refactor: directory structure (#760)",
+          "3022d2a6dc0d13e70ac1a4016e9a5595c34618e2|2025-01-04|disservin|refactor: improve memory usage (#753)",
+          "8a52e00cda774051cead15e1d4f24b7f82c57fe9|2024-09-27|disservin|refactor: book creation/parsing (#713)",
+          "5595da1b5aef60fed7e07d307468ab0c6e51b09f|2024-09-27|Disservin|fix: warnings (add override and change shadowing name)",
+          "2ac9628ab9944c176f9c20ae1d4b7a23a333e048|2024-07-27|disservin|chore!: drop hyphen in name (#656)",
+          "38df526ba0645d47e50e7c604248387308cd31b4|2024-07-24|disservin|fix: respect game end during pgn reading (#645)",
+          "ede83bc336fb18fbb90268944dd8783aa8d12736|2024-07-23|disservin|fix: correctly read book moves after an illegal move (#642)",
+          "20a67c5b652fbc20dfefe529e68315c413f0e8ee|2024-06-20|disservin|refactor: use fmt library (#464)",
+          "81218556195ca50d1f15fc16d7c994ac0bbf70f9|2024-06-16|Disservin|chore: increase line length to 120",
+          "f183f09232388e35b709f5eb71e1b39499d61ad6|2024-04-28|disservin|refactor: split up namespaces (#317)",
+          "c8f08ca97351bb9fe0186d22d6f0a2e3a2344b81|2024-04-22|Disservin|fix: PGNVisitor::move() throwing failed to parse san",
+          "df48093ea692c2973b7f20ed7f4ece46cbd0239c|2024-04-21|disservin|feat: implement pgn reader limit for plies (#275)",
+          "d6181bea7802b015e88d1d456c6f38c096282b7f|2024-04-19|Gahtan Nahdi|feat: support epd and fens in epd opening file (#253)",
+          "7feafb76e10cdae0fe96f0ecff6497dbfd9a7cdf|2024-02-02|disservin|refactor: always show white first for black to move openings (#204)",
+          "ea084cd0247414831cef231898018af5ee216f5a|2023-12-06|disservin|refactor: pgn reader/builder",
+          "b0b439642b1b49db7815034fe0a9b9d36aae75f1|2023-11-30|disservin|refactor: directory (#179)",
+          "7acdb1c550e52c0c74c69bfbd25ad4dce4093899|2023-11-02|disservin|refactor: cmake (#164)",
+          "d65ce0e93ec5a66ecb1cb4c570d21d55610d0019|2023-10-22|disservin|refactor: update to version 5.8 of chess-library (#144)",
+          "8ecdc5427db584e0ca8e7a2fde7fb9afe636a40b|2023-09-01|disservin|refactor: clang-tidy a bit",
+          "2baa4101e885b700048d56d07e545729845931eb|2023-09-01|disservin|refactor: update comments",
+          "56da073374f2dfcdff5fb570ef2895fd2adb641c|2023-08-14|disservin|refactor: update chess lib and use lib's readGame functionality (#129)",
+          "2c13facfdb08de73d5768442f3d57b7e974ff713|2023-07-14|disservin|refactor: fix clang warnings",
+          "9c2a59ab4e33a9ef604f80b22c4825c577893c16|2023-07-09|Disservin|fix: getline with different line endings",
+          "d5297cf72171cceda1eee8860eb643d140c5750b|2023-07-07|disservin|refactor: cleanup (#126)",
+          "74dd31f05c95e845f6777765697ace0aa055782e|2023-05-02|disservin|Add PGN Opening Book Support (#121)"
+        ]
+      },
+      {
+        "path": "app/src/game/pgn/pgn_builder.cpp",
+        "git_blob": "53bf7aca58c02a65734461c180ea5927ec8a6640",
+        "sha256": "746280a5842b481961d0b63a85ed3b7d2e51295258753123261acf2dbf6bae44",
+        "bytes": 11993,
+        "history": [
+          "413efa9bb2733743ff6c991863f94439c17d117b|2026-11-13|Jean-Francois Romang|fix: don't count an illegal move in PlyCount (#1077)",
+          "eb9c7e14070b3f9b49c621763f84ee18c89fd8a7|2026-11-12|Jean-Francois Romang|PGN: PlyCount counts only the moves written, not an illegal move",
+          "45775a3617e4c7f5ec29915372e96bc1cacaef67|2026-11-10|Jean-Francois Romang|Games: charts move by move, and the decision time",
+          "016394e0d8c0dc4a1b73847e06b7a098e0ae8e32|2026-11-10|Jean-Francois Romang|Win, draw and loss shares: read, kept, shown",
+          "35ae4be0a9052b70de852c767865d50ffe474d50|2026-11-07|disservin|feat: add -events NDJSON event stream (#1076)",
+          "85e06605c5f3f1b4c8b90f2dae64e2197d0ea331|2026-10-10|Jean-Francois Romang|Points d'accroche pour une interface graphique dans fastchess",
+          "1ccb9f6e66dc1eb7afa7bc782e7631b4fe39d505|2026-07-28|disservin|refactor: use fmt in more places (#1056)",
+          "ea901931eaff9745b7df8172eb542239cc5b58e3|2026-07-26|disservin|fix: don't add empty id/authors (#1052)",
+          "5a12652e35635ce401a1d6d73a579195e4a943d5|2026-07-26|disservin|feat: add EngineWhiteName & EngineWhiteAuthor (#1051)",
+          "b4421fd73d8e2687d8de64b9c6614d4df77543fe|2026-05-16|disservin|refactor: score type usage (#1017)",
+          "c4026f0c02cd9d03f091f046d0b5c2524d995cae|2025-11-20|disservin|refactor: improve pgn generator (#944)",
+          "5ae1a71723adf364ec1ea056fed365049905a4a2|2025-11-20|Disservin|chore: format",
+          "8ef4291a2cdf7c6edae70271520bd94cab752a10|2025-11-20|disservin|fix: dont attach illegal moves to pgn (#943)",
+          "75d6759a9c1541e0dbb13ff9c6ba237f8e91b227|2025-08-16|Andrew Grant|feat: allow tracking the PV in the PGN output (#901)",
+          "6996b17581063aa9f3e2f0f3e0c699bd2dee4ee7|2025-08-06|Gahtan Nahdi|feat: add opening name and ECO to pgn (#895)",
+          "a72afdc6af59dadb9339f80615717b7ccdc8accf|2025-06-26|Isak Ellmer|fix: pgn move number offset (#873)",
+          "f3efcc6fb34d659b17e9f89bbc372e5aa83ce660|2025-06-08|disservin|fix!: respect ep square only if legal (#375)",
+          "3b6a69db9aecef478f781b4a98d5f8e9dd20c904|2025-05-07|Robert N\u00fcrnberg|Use \"fischerandom\" for PGN output in cutechess mode (#843)",
+          "fd86a2d905f31b3c1d12a05e5dadad999fa9a1e0|2025-02-19|disservin|feat: add match_line option to pgn (#799)",
+          "cdc1fc4a4a117b1b7fbbd4eec9dbc68bf9bcca28|2025-01-24|disservin|refactor: cleanup includes (#791)",
+          "666e5b1e09f158aa0c9840fb2084ccbd9944fed5|2025-01-16|Gahtan Nahdi|feat: add latency tracking to pgn (#779)",
+          "3ed587f443ee4dfb762388179aa17aee8a6119b6|2025-01-05|disservin|refactor: directory structure (#760)",
+          "6a8a11231f9c0ccac06d8fd2a99a2576f65eb2e3|2024-09-29|disservin|refactor: cleanup finish output (#718)",
+          "af0f905a0420f881bcbafbb904a3647eacd950ff|2024-09-03|Gahtan Nahdi|refactor: add comma between pgn comment fields (#704)",
+          "8f458541221d8a09dab1e9de3b29437353851ec7|2024-09-02|Gahtan Nahdi|feat: add tracking of time left (#700)",
+          "fb3ac1720a4426e0b5913d5d70d16e2616a4d753|2024-08-11|Gahtan Nahdi|feat: add \"connection stalls\" termination (#670)",
+          "2ac9628ab9944c176f9c20ae1d4b7a23a333e048|2024-07-27|disservin|chore!: drop hyphen in name (#656)",
+          "06b06c51d63b7a6fc63f997378423acc27f57aea|2024-07-24|Gahtan Nahdi|feat: add \"normal\" termination tag for pgn (#630)",
+          "c1ec6aac44527c133d63d9053d394d4d3ea1b838|2024-07-14|disservin|refactor: results map and match creation (#556)",
+          "9f8b7cc56886929ba2316c0fa5168f8881d20b66|2024-07-12|disservin|refactor: config usage (#545)",
+          "b04b0ca24f910b219c88cc69bcc8e423197f6712|2024-07-10|disservin|fix: pgn annotation for illegal moves (#525)",
+          "20a67c5b652fbc20dfefe529e68315c413f0e8ee|2024-06-20|disservin|refactor: use fmt library (#464)",
+          "81218556195ca50d1f15fc16d7c994ac0bbf70f9|2024-06-16|Disservin|chore: increase line length to 120",
+          "085c374911215870ddceeb1db08a9b861b95f02e|2024-06-16|Gahtan Nahdi|fix: add termination tag for disconnects (#445)",
+          "fe9093ad30765093a1ac34e119536e2c2d1cfe3a|2024-05-18|Disservin|chore: format code",
+          "3636e1de03ca5e8269188c33876787788a6cd1e0|2024-05-18|Gahtan Nahdi|feat: track hashfull and tbhits for pgn (#407)",
+          "1c0c17dd6d7ea6d8e72335c813ea3c7e8d1d6013|2024-05-17|Disservin|chore: format code",
+          "93f4b8c1273912754e6620ebcb354ec22b6ad4f5|2024-05-16|Gahtan Nahdi|feat: add minimal output option for pgnout (#395)",
+          "901f4f3446cccbae557c50945c395d7ac2621539|2024-05-15|Gahtan Nahdi|refactor: display FEN pgn header tag only when position is not startpos (#394)",
+          "416d32bb5ab0bd98e92639992ca461afa58fc46f|2024-05-09|Disservin|chore: format code",
+          "a3f88bd67c12cb01c65ad7cf577de40213fe65db|2024-05-03|Gahtan Nahdi|refactor: cutechess pgn time control format during time odds (#345)",
+          "6456f71b4a429bc1c5caecfdc823aab6bca5e610|2024-04-30|Disservin|refactor: move comp after legal check",
+          "82cac1885c972c1fa88cc16551d1c148eaafd444|2024-04-29|Gahtan Nahdi|fix: reformat pgn date tag and change pgn tag order to follow standard (#320)",
+          "f183f09232388e35b709f5eb71e1b39499d61ad6|2024-04-28|disservin|refactor: split up namespaces (#317)",
+          "ae4be9539398fd3fa331559cef49f5f2f1f2b0f5|2024-04-28|disservin|feat: print multiple different tc's in pgn (#307)",
+          "7ae7155db57e26a302b8c00c0e99f2b260f97725|2024-04-27|disservin|feat: add book annotation to writting pgn (#293)",
+          "72e78c4fc043de4afc78cb1ae1d7c3fea44c70d4|2024-03-02|disservin|fix: uciToMove for frc (#210)",
+          "e8518a66b1b298f65f18604c67e07a834f7f7068|2024-01-25|disservin|feat: triple dots for black pgn start (#203)",
+          "46e1b2060dd353172c5c00b988bd734bc12c14fe|2024-01-25|disservin|fix: pgn result perspective (#202)",
+          "3b365894bf7c3d470e6a9a7240affa3869eb7677|2024-01-25|disservin|fix: add setup tag to pgn (#201)",
+          "83fa395a8db6b6dd3c5a22596fe8846ba508cfbf|2023-12-19|disservin|fix(pgn standard): add 8.2.6: Game Termination Markers",
+          "ebcc7d4ac685a0c45bd8f38b8789300ed1fccee3|2023-12-19|disservin|refactor!: shorten pgn debug format",
+          "48c614a05d138b42e578889dad2401b3b4b05ab6|2023-12-19|disservin|refactor!: change format of pgn debug values",
+          "90a7d7ce911a7adb883932a0eaa4a80d281c264b|2023-12-07|disservin|refactor: pgn builder (#191)",
+          "ea084cd0247414831cef231898018af5ee216f5a|2023-12-06|disservin|refactor: pgn reader/builder",
+          "2de8757d2bdb3af8a6e46c9853e690de3ac8660c|2023-12-06|disservin|refactor: cleanup includes",
+          "ba942fc3510ccf7b6f9954966e69d381199e3076|2023-12-06|disservin|refactor: namespace (#185)",
+          "80c9c8592b839dfe46463e9f19aa8fcdb374b52f|2023-12-05|disservin|refactor: playerinfo (#182)",
+          "b0b439642b1b49db7815034fe0a9b9d36aae75f1|2023-11-30|disservin|refactor: directory (#179)",
+          "6d6ddfcacbff0b2ca0d53b5d6057d43e12589edb|2023-11-01|disservin|refactor: add noexcept and use chrono::milliseconds (#160)",
+          "7c1771efb293aaa666ebe924ae20cd8f4042ab73|2023-10-31|disservin|refactor: various cleanups (#157)",
+          "24052f1bf250e2b0121a5959e2b53b0a15fa7c76|2023-09-10|disservin|refactor: improve code documentation",
+          "d1928318d42a943b919c12ca0b73cb5f1d1e5114|2023-09-03|disservin|fix: pgn builder addMove",
+          "db6da4b30e1d8e7f8ed22085e8a50c5e4629910a|2023-09-02|disservin|fix: bestmove not added, illegal move crash, missing info line",
+          "2baa4101e885b700048d56d07e545729845931eb|2023-09-01|disservin|refactor: update comments",
+          "6ddeefb0508d2ccedb1cd56a09dc98e783a84ebe|2023-08-30|disservin|refactor: match threading algo (#131)",
+          "e5a06cd293228086412b2e18f39e6aec057a6abe|2023-08-19|disservin|refactor: enable AlignConsecutiveAssignments",
+          "d1fd9de78abe9dfd321d156bf21e5c1a5a2fd8a6|2023-08-19|disservin|refactor: cleanup var names, comments and variables",
+          "4cde55a4651d521da9bc10b6ae8681ac6345b5cf|2023-08-18|disservin|refactor: cleanup match reason and termination",
+          "eb680afab833e0775b3567279ff55873eeb2ab5b|2023-08-13|disservin|refactor: rename GameManagerOptions to TournamentOptions",
+          "a893087272cdb84a2ac27b789c58864144b71876|2023-07-30|disservin|refactor: cleanup and document",
+          "8ba4f2d64f324122ffbeb67204bb61b9dcba0ed1|2023-07-30|disservin|feat: set chess960 when variant is frc",
+          "9537b9059f413efa6f2668c42b514dce7ff13436|2023-07-29|disservin|feat: better cutechess replacement support v7",
+          "6024d0bda5434d44a6eed4f75b4c0f4c190768b7|2023-07-29|disservin|feat: add nps tracking",
+          "39e1147af9fcccf18e5f1ee00d63d96c3075eacf|2023-07-29|disservin|feat: better cutechess replacement support v5",
+          "976665a1fbf93193e590c7f83622837bc5efd2eb|2023-07-29|disservin|feat: better cutechess replacement support v4",
+          "5c96ff7df641ac992c4dcfe4a121fd7ad5113f29|2023-07-16|disservin|feat: add track_nodes and track_seldepth",
+          "3992db6c226f730d575b50a612f943ba5ea0cbe4|2023-07-14|disservin|refactor: static_cast",
+          "2c13facfdb08de73d5768442f3d57b7e974ff713|2023-07-14|disservin|refactor: fix clang warnings",
+          "9460f524e4f8a44a5810424d3f5fdf68438bdc14|2023-07-06|disservin|Fix CRLF and update chess-library (#125)",
+          "e309ed3fecff19db515564e3922b6592cc238c9c|2023-06-04|disservin|feat: display illegal move in pgn",
+          "9e231e504cdb3bee22a7fd0929ef8f267de50c1a|2023-05-22|disservin|refactor: remove dashes in cutechess output format",
+          "45558151a52f03f2f8c7362293c709cf00978dc7|2023-05-22|disservin|refactor: update chess lib",
+          "d3f8aa9c57c93fab74437704474c758f58751ede|2023-05-12|disservin|option parsing cleanup (#122)",
+          "3123c8c6d7a354ae2d59dab29621353ed36f4e94|2023-05-02|disservin|add pgn notations",
+          "55f9228af23b15dca342aa7188b3eed09a87f6e3|2023-05-01|disservin|rewrite fastchess (#120)",
+          "f2afb758f2b5d0554c819423ec27015a4d145668|2023-03-23|disservin|google format",
+          "582b8a5e9d4ce61d5b76a56521e6ff49c2f9e30a|2023-03-21|disservin|rewrite merge (#112)",
+          "c2267893caf2e3163da5614c65ce1479909e0bd1|2023-03-18|disservin|first tournament cleanup (#110)",
+          "07e17e791b3de2079fc85741dbff8cd5a7ae9cc2|2023-03-18|disservin|remove .. from includes and instead specify the project path (#109)",
+          "1626b63e42ccc2a6ecc8d0b3ba3f851e4730eaeb|2023-03-16|PGG106|Add seldepth tracking (#102)",
+          "fee1cf272a1104a3af4a34e0b9ff66987f01a6ba|2023-03-16|disservin|Better CI Tests (#103)",
+          "69bcdb5aefe1c8d91eed7bad04b5082ecdff08a5|2023-03-12|disservin|config saving (#80)",
+          "bb5a73521ef9b86c7b7b00a9dcb8667a0e69c3ed|2023-03-12|disservin|variable naming style (#83)",
+          "8a4630c0591cf6ca244ee4589ec387e42c605f92|2023-03-12|disservin|fast-chess namespace (#82)",
+          "38a01f918af33be1c7638349e980f013580d846f|2023-03-11|disservin|simplification patch (#76)",
+          "e24c92f6c6e838fb799413b19eb263b11d41a3d9|2023-03-09|disservin|add lan notation option (#74)",
+          "33dbcd5f1040d0e006c5ba848f6dddbf98b6b29c|2023-03-05|disservin|random opening selectionimprovements (#67)",
+          "d8970a432dbfac9eb7eefdba0077a38b19a3d7ae|2023-03-05|PGG106|Movetime support (#65)",
+          "41a9e3cb069e339d11f66fb26a074bf5674249f7|2023-03-05|disservin|fix extra whitespace",
+          "72c67e8ea0271af589113b5d50f430c81a72bba0|2023-03-05|disservin|store time in seconds in pgn",
+          "4509724f15885be76a2f2600a000ac0a8c591f74|2023-03-04|disservin|replace board with fen (#58)",
+          "e58a32749d9863248387d0697027f1e5ccad0c53|2023-03-02|disservin|format code",
+          "afaf6788517448ac6ab1cb1a71f02824ba87f85c|2023-03-02|disservin|encode castling as king captures rook (#56)",
+          "55ef80690b35fd0d973e2afe6c004bc7f44d3733|2023-03-01|disservin|rename .h to .hpp",
+          "5299154f5b63fdd5058abdc76c5fd8c370e1462e|2023-03-01|PGG106|Add node tracking for pgn output (#50)",
+          "75281ddef76190e2f89015ce3b1f8526dc3ef7ac|2023-03-01|kz04px|Assorted improvements (#49)",
+          "2eb364cf33f137ad75eee53c5a8c65ba4ee06db6|2023-02-28|disservin|code cleanup (#42)",
+          "6b38502639dc8a93b992529302cf2650bd6ad0d6|2023-02-27|disservin|engine pinging for every move and pgn fixes (#39)",
+          "5e1efd8918ce0dc84e1dabd15c38d55d0c9d8668|2023-02-26|disservin|immediately save pgns (#38)",
+          "1734332cdf1fb01a39d5d8d67ce1686b372c4bba|2023-02-26|disservin|epd file read, control c, illegal move verification (#36)",
+          "721f33b9ae87017d96ad14e86d3ade9b78be6f69|2023-02-25|SzilBalazs|Better console output",
+          "5a557ab478db591d1c57a5bc19ee7cac87f45b43|2023-02-25|disservin|adjudication (#34)",
+          "db8cf6bc7bc45e7c289745787892f6fb607ff7c5|2023-02-25|SzilBalazs|Extract search info and pgn comments (#33)",
+          "ef974ac856cd243cc61dba0fdf2e662adf59cd57|2023-02-25|disservin|save pgns to file",
+          "91dc9fc3f0334a9478edc21e952e194fd5709989|2023-02-24|disservin|timeout check and huge windows performance improvement (#30)",
+          "af71af0991fccb57841a4e3ac4fb65fcb6c6ac55|2023-02-24|disservin|elo calculation (#29)",
+          "dc791249699908fcecea2edd3c5b63cc08ffb9a6|2023-02-23|disservin|threadpool and pgn builde (#26)"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "CMakeLists.txt",
+        "git_blob": "f0d0f9841f6bc8d79c3288f853d44c1d8f96d281",
+        "sha256": "dc418306165205d26acd8343cab6e4ade2a0493cd79dca1612033884d3411dbb",
+        "bytes": 76599
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "e8a87e02a48df6824f57a15d7cb68ab58f078729",
+        "sha256": "5860e7607afbf4c7e91bad5549b71d16fc4eceb90f0c671cd77a343ae7461a2a",
+        "bytes": 1066
+      },
+      {
+        "path": "app/third_party/fmt/LICENSE",
+        "git_blob": "795fdaec8f2ce6fcc97bbb15d1a6ac073af7bd17",
+        "sha256": "a65fcc5a1095fc33cc37e4fff69366e49d7e92f613558a2b95ed1b70e33758b4",
+        "bytes": 1094
+      },
+      {
+        "path": "app/third_party/fmt/doc/LICENSE-exception",
+        "git_blob": "1cd1ef92696b65b2ecb0e560e622f0a0e869dcf3",
+        "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8",
+        "bytes": 1431
+      },
+      {
+        "path": "app/third_party/gzip/COPYING.LIB",
+        "git_blob": "b1e3f5a2638797271cbc9b91b856c05ed6942c8f",
+        "sha256": "a190dc9c8043755d90f8b0a75fa66b9e42d4af4c980bf5ddc633f0124db3cee7",
+        "bytes": 26430
+      },
+      {
+        "path": "app/third_party/pyrrhic/LICENSE",
+        "git_blob": "2692b48a00a3b8a3416276fa9ab94a2022f094ce",
+        "sha256": "f82c38bf86482e75743c1d8e8ad02c82f95c6ccc1ba8744051f8a6a9c6ff85a1",
+        "bytes": 1189
+      },
+      {
+        "path": "gui/src/notice.cpp",
+        "git_blob": "0dc5684d507d790fcb1a69add4d326f845f8d177",
+        "sha256": "949c95946fa93c9560509937a188ac144988177ae5bfeeb561257a49f5ff750c",
+        "bytes": 15538
+      },
+      {
+        "path": "gui/src/notice.hpp",
+        "git_blob": "34c9a20879900e15363546e8c7df698463b52650",
+        "sha256": "849a976f62abb3a8c4817b3720e23781068178c0a3bc25c262e558a402298c95",
+        "bytes": 9650
+      },
+      {
+        "path": "gui/tests/notice_tests.cpp",
+        "git_blob": "2decd9ca5337f6a24cd9727922f34dd268395f8f",
+        "sha256": "6efe40e1111b21a83bec28d8c25f6cd0fc4a65c9117be4a448bd40c4c8c14c76",
+        "bytes": 18355
+      },
+      {
+        "path": "tools/port/shakmaty-ref/Cargo.toml",
+        "git_blob": "f0c4a10aa38a1beb21ed4988c702091e5e323e8a",
+        "sha256": "f4720fd1ae2565209e8bf55340980d9aa984e6d6240a03fd233ddb61b89d8530",
+        "bytes": 104
+      }
+    ],
+    "fixture_paths": [
+      "app/tests/data/ambiguous.pgn",
+      "app/tests/data/comment_first.pgn",
+      "app/tests/data/dfrc.pgn",
+      "app/tests/data/escape_lines.pgn",
+      "app/tests/data/invalid_fen.pgn",
+      "app/tests/data/openings.pgn",
+      "app/tests/data/test.pgn",
+      "app/tests/data/test_invalid.pgn",
+      "fuzz/corpus/app_pgn/chess960.pgn",
+      "fuzz/corpus/app_pgn/comment-first.pgn",
+      "fuzz/corpus/app_pgn/fen-no-king.pgn",
+      "fuzz/corpus/app_pgn/games.pgn",
+      "fuzz/corpus/chessbase/cbtest1.cbv",
+      "fuzz/corpus/chessbase/cbtest2.2cbv",
+      "fuzz/corpus/chessbase_enciphered/cbtest1.cbz",
+      "fuzz/corpus/chessbase_enciphered/cbtest2.2cbz",
+      "fuzz/corpus/chessbase_files/cbtest1",
+      "fuzz/corpus/chessbase_files/cbtest1-without-teams-and-wide-fields",
+      "fuzz/corpus/chessbase_files/cbtest1-without-wide-fields",
+      "fuzz/corpus/edits/a-game-deleted-twice",
+      "fuzz/corpus/edits/as-made",
+      "fuzz/corpus/edits/cut-short",
+      "fuzz/corpus/edits/deleted-count-wrapping",
+      "fuzz/corpus/edits/replaced-count-wrapping",
+      "fuzz/corpus/edits/version-in-a-segment-of-games",
+      "fuzz/corpus/engine_info/big",
+      "fuzz/corpus/engine_info/cp",
+      "fuzz/corpus/engine_info/mate",
+      "fuzz/corpus/engine_info/string",
+      "fuzz/corpus/epd_book/positions.epd",
+      "fuzz/corpus/epd_book/setfen-castling-byte.epd",
+      "fuzz/corpus/epd_book/setfen-squares.epd",
+      "fuzz/corpus/epd_book/suite.epd",
+      "fuzz/corpus/import/games-frames.pgn.zst",
+      "fuzz/corpus/import/games-of-our-own.pgn",
+      "fuzz/corpus/import/games.7z",
+      "fuzz/corpus/import/games.pgn.gz",
+      "fuzz/corpus/import/games.pgn.zst",
+      "fuzz/corpus/import/games.zip",
+      "fuzz/corpus/pgn_book/chess960.pgn",
+      "fuzz/corpus/pgn_book/games.pgn",
+      "fuzz/corpus/pgn_reader/tournament.pgn",
+      "fuzz/corpus/pgn_reader/variations.pgn",
+      "fuzz/corpus/players/a-name-length-made-up",
+      "fuzz/corpus/players/as-made",
+      "fuzz/corpus/players/cut-short",
+      "fuzz/corpus/players/pairs-count-made-up",
+      "fuzz/corpus/players/players-count-made-up",
+      "fuzz/corpus/scid_archive/scidtest4.7z",
+      "fuzz/corpus/scid_archive/scidtest4.zip",
+      "fuzz/corpus/scid_archive/scidtest5.7z",
+      "fuzz/corpus/scid_files/scidtest4",
+      "fuzz/corpus/scid_files/scidtest4-without-games",
+      "fuzz/corpus/scid_files/scidtest5",
+      "fuzz/corpus/scid_files/scidtest5-without-games",
+      "fuzz/corpus/segment/annex-bytes",
+      "fuzz/corpus/segment/annex-offset-backwards",
+      "fuzz/corpus/segment/as-made",
+      "fuzz/corpus/segment/moves-offset-past-the-file",
+      "fuzz/corpus/segment/name-ids-past-the-names",
+      "fuzz/corpus/segment/names-cut-short",
+      "fuzz/corpus/segment/plies-made-up",
+      "fuzz/corpus/segment/signature-bytes",
+      "fuzz/corpus/tlcs_message/ack",
+      "fuzz/corpus/tlcs_message/big_number",
+      "fuzz/corpus/tlcs_message/logoff",
+      "fuzz/corpus/tlcs_message/logon",
+      "fuzz/corpus/tlcs_message/numbered_ping",
+      "fuzz/corpus/tlcs_message/resulttable",
+      "fuzz/corpus/tunnel_text/localhost_run",
+      "fuzz/corpus/tunnel_text/serveo",
+      "fuzz/corpus/tunnel_text/ssh_url",
+      "fuzz/corpus/tunnel_text/trace_failure",
+      "fuzz/corpus/tunnel_text/trace_kexinit",
+      "fuzz/corpus/tunnel_text/utf8",
+      "fuzz/corpus/web_request/bad",
+      "fuzz/corpus/web_request/etag",
+      "fuzz/corpus/web_request/games",
+      "fuzz/corpus/web_request/page",
+      "fuzz/corpus/web_request/post",
+      "fuzz/corpus/web_request/state",
+      "gui/assets/courses/capablanca-chess-fundamentals.pgn",
+      "gui/assets/courses/endgame-lessons.pgn",
+      "gui/assets/courses/lasker-common-sense.pgn",
+      "gui/assets/courses/morphy-lowenthal.pgn",
+      "gui/assets/repertoires/black-beginner.pgn",
+      "gui/assets/repertoires/black-club.pgn",
+      "gui/assets/repertoires/black-tournament.pgn",
+      "gui/assets/repertoires/white-beginner.pgn",
+      "gui/assets/repertoires/white-club.pgn",
+      "gui/assets/repertoires/white-tournament.pgn",
+      "study/tests/data/chessbase/cbtest.pgn",
+      "study/tests/data/ctgbook.pgn",
+      "study/tests/data/games-frames.pgn.zst",
+      "study/tests/data/games.pgn",
+      "study/tests/data/games.pgn.gz",
+      "study/tests/data/games.pgn.zst",
+      "study/tests/data/scid/scidtest.pgn",
+      "study/tests/data/scid/scidtest4-export.pgn",
+      "study/tests/data/scid/scidtest5-export.pgn",
+      "tournament/tests/data/written-by-b602c425/Match/Match-chessbase.pgn",
+      "tournament/tests/data/written-by-b602c425/Match/Match.pgn",
+      "tournament/tests/data/written-by-b602c425/all.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/freeeve/pgn.git",
+    "commit": "0f6e390609683ceab8da7d0dcadc62aa8ffad38b",
+    "tree": "06f2885c8bdc35c4880f526d0b5ae0960c6bcb31",
+    "contributors": [
+      "49\tWes Freeman",
+      "    25\tEve Freeman",
+      "    11\tKevin Gillette",
+      "     5\tandWhatShouldISay",
+      "     4\tChris Young",
+      "     3\tAndrea Ambu",
+      "     2\tJamie Steiner",
+      "     1\tAndrew Albers",
+      "     1\tAutocrit",
+      "     1\tBart Spaans",
+      "     1\tMichael Vetter",
+      "     1\tWeslley Andrade",
+      "     1\tZebbeni",
+      "     1\tfin0",
+      "     1\tfreeeve"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "reader.go",
+        "git_blob": "09a2fb38c1dda8f73bd86fdc5d8b1d723beaca59",
+        "sha256": "9c99ba24fdefca78bb2f5142eabecf1a3a25fb1979c14edf5baa62983fe9b87a",
+        "bytes": 11873,
+        "history": [
+          "1fb14d39349a53942cbae66f87f0130f705007f2|2026-01-04|Eve Freeman|perf: optimize PGN parsing with ReadSlice and expanded tag interning",
+          "309b0fcfaa9abcabd45be05c7dcc516209aee029|2025-12-28|Eve Freeman|feat!: v2.0.0 complete rewrite with bitboard engine"
+        ]
+      },
+      {
+        "path": "scanner.go",
+        "git_blob": "005bcf1154b6f8a9322d27cf814657183575225d",
+        "sha256": "19e8a0a67c4fa53b61a0a89da17d4d3ed0f639c18d581706e9070b9058f65a70",
+        "bytes": 9674,
+        "history": [
+          "1fb14d39349a53942cbae66f87f0130f705007f2|2026-01-04|Eve Freeman|perf: optimize PGN parsing with ReadSlice and expanded tag interning",
+          "309b0fcfaa9abcabd45be05c7dcc516209aee029|2025-12-28|Eve Freeman|feat!: v2.0.0 complete rewrite with bitboard engine"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "LICENSE",
+        "git_blob": "b57691a31870d8badb65e94bc013eafd05d23ca7",
+        "sha256": "edb0c0e2200851dd2abe915b881104db15e9c286340b57aad60f61cec8c830d7",
+        "bytes": 1078
+      },
+      {
+        "path": "go.mod",
+        "git_blob": "a72383a0a4ecc3a983dbf4c4e49e26456857e5c4",
+        "sha256": "268e184731164cefb8033cf69343d74bcc158d3bbd463aa23d620ca47a1119f7",
+        "bytes": 241
+      },
+      {
+        "path": "go.sum",
+        "git_blob": "6b13afed5aa3589e9a5b84d0ac5583fe105335a0",
+        "sha256": "12bdf5058e44b9e6b4cd76c339760f938de369d716cf772cb699cdbd25a96f3b",
+        "bytes": 782
+      }
+    ],
+    "fixture_paths": [
+      "polgar.pgn"
+    ],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/prawnydagrate/rschess.git",
+    "commit": "264eb30e701ddadce91554496640453828f012a6",
+    "tree": "00925e44dd09021e5e4bd3b3654522b2020fcacf",
+    "contributors": [
+      "39\tPranav Balaji Pooruli",
+      "    29\tPranav",
+      "     2\tJake Jasmin",
+      "     1\tMaykeye",
+      "     1\tNico"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "src/pgn.rs",
+        "git_blob": "427eece4c5e21de62c606ab25181c7b6a9b450f3",
+        "sha256": "2ece8e5d1515de0408eeb892aa82ffaa9b2ebd12900333cf52c871bfd2641e20",
+        "bytes": 10315,
+        "history": [
+          "18253907574118399b3694c0d55dc9064cd24abb|2024-06-22|Pranav|added a doc comment for the pgn module",
+          "ed5f801f560addcbb406a56070ef9cb5f8fd98de|2024-06-16|Pranav|applied clippy suggestions",
+          "dd28676a9994728babc1d47e7b7969c6609a33fc|2024-06-13|Pranav|bugfixes + improved readme + ready for v1.0.0",
+          "141d7228dc0645c47236a367ba2a0042f84a11ae|2024-06-05|Pranav Balaji Pooruli|code improvements, bugfixes, thiserror",
+          "4566862f6e8886ae95f9682e3ddd63fa7490e521|2024-06-05|Pranav Balaji Pooruli|lot of refactoring",
+          "177cab0748c2cf9d4ad77388d18140190e99fefc|2024-06-05|Pranav Balaji Pooruli|implemented Pgn::from_board",
+          "0ac8f90206aa92f03c4f8ffd43c82ec9b2d033c9|2024-06-05|Pranav Balaji Pooruli|created Fen struct",
+          "3d99ce2032a369c1b063628db6f986856e455077|2024-06-04|Pranav Balaji Pooruli|implemented pgn generation",
+          "a7dda6ebdf97b6940b89776b76b6f9f44e5e8156|2024-06-04|Pranav Balaji Pooruli|worked on pgn generation",
+          "0b005642d439a2f5da258115581a3781a16b6e20|2024-06-03|Pranav Balaji Pooruli|worked on pgn parser",
+          "c98c060536ed1e1391616276c3ab8d0fcffa5ed5|2024-06-03|Pranav Balaji Pooruli|updated code to use Color internally, updated pgn regexes",
+          "e45c8dfcdff0c41c269367ac5b2949ef03ecb5d6|2024-06-01|Pranav Balaji Pooruli|started working on pgn things, publishing v0.2.0 before pgn"
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "cee1ad3635fc78c7f11535ad76879e1a2030b9d1",
+        "sha256": "acf0650f4a3c5a3e2a6407c40eea7b908b3107658af7759263ddef2b23de08ed",
+        "bytes": 31819
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "7c222545bf7d84fdb3d8c0409be457105e6399f9",
+        "sha256": "cbc1962c5cc8a0696014f958cd379883dab93c903c26d9afbd46d4c60442fce5",
+        "bytes": 617
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "0900d92b3a836c729fa4df4e2775cccf6f7dde69",
+        "sha256": "9d96f4257f71c9d21826958f3e5670261bd47d6b8c43a76f7578fcda43cac48d",
+        "bytes": 1078
+      }
+    ],
+    "fixture_paths": [],
+    "submodules": []
+  },
+  {
+    "repo": "https://github.com/mwo-dk/bragd.git",
+    "commit": "e0f56acaa355b75800ac497a74830402ab5c955a",
+    "tree": "761a61af273663bc819986be63606d7958e322e6",
+    "contributors": [
+      "203\tMichael W. Olesen"
+    ],
+    "reviewed_paths": [
+      {
+        "path": "crates/bragd-gamefiles/src/chess/pgn.rs",
+        "git_blob": "1034a27184be7f367944450bdad157826e370fe2",
+        "sha256": "1a8d1c6d8aedad2dc5f61dcab80ebfd08a5485d143b21bf6f7d182090ebd4128",
+        "bytes": 41869,
+        "history": [
+          "bcf37522153c22f922081d35ba96bbd2d63fdb32|2026-12-12|Michael W. Olesen|Shatranj games read from PGN by their Variant tag, and the update notice names the upgrade command for the BSD packages and the AUR.",
+          "0512b7d9ab35f52dedbbf50b46e29104924907e5|2026-12-11|Michael W. Olesen|Programs using bragd-gamefiles can read and write Senet and Royal Game of Ur games in .senet and .ur files.",
+          "9879feb90c6ef25e023f844283e7b6117ebe1d78|2026-12-06|Michael W. Olesen|Game files are read, listed and indexed by one shared crate, bragd-gamefiles.",
+          "ef81736a415ca572d023bde8d29862b2dcf9011a|2026-11-01|Michael W. Olesen|Chess960 games keep their castling, and chess files are read by Bragd's own chess rules.",
+          "64fc601dad5b6bc0616c5a659339a0e76143413d|2026-10-31|Michael W. Olesen|Bragd's first build: ten Game families, Libraries, engines, the Helper, and every installer and channel."
+        ]
+      },
+      {
+        "path": "crates/bragd-gamefiles/src/chess/lex.rs",
+        "git_blob": "1701e379cc2f6fd470847d1398fdbbd61dd9cda1",
+        "sha256": "f459ebf02917b0ae84da6302078cfba71ba2fd562d9aa35ce0d4fd6af41e0f06",
+        "bytes": 13507,
+        "history": [
+          "9879feb90c6ef25e023f844283e7b6117ebe1d78|2026-12-06|Michael W. Olesen|Game files are read, listed and indexed by one shared crate, bragd-gamefiles.",
+          "64fc601dad5b6bc0616c5a659339a0e76143413d|2026-10-31|Michael W. Olesen|Bragd's first build: ten Game families, Libraries, engines, the Helper, and every installer and channel."
+        ]
+      },
+      {
+        "path": "crates/bragd-gamefiles/src/chess/scan.rs",
+        "git_blob": "4f5c439db21e62c9fe3dfdff8581fff3e317467e",
+        "sha256": "36b7e81dce847190fcce81b03848b4a9ee850ba54cd222f549a6b8af29209a1f",
+        "bytes": 19173,
+        "history": [
+          "64837bd898459cc11eab0bbcfc7242a77acc140e|2026-12-11|Michael W. Olesen|Programs using bragd-gamefiles can read tafl games from OpenTafl's .otg records, with the captures and the position after every move.",
+          "c5e50dda98a89023b5b181b413566b2d06dcc48a|2026-12-11|Michael W. Olesen|Programs using bragd-gamefiles can read backgammon matches from GNU Backgammon's .mat text and SGF, with the dice, the cube and the position after every action.",
+          "0512b7d9ab35f52dedbbf50b46e29104924907e5|2026-12-11|Michael W. Olesen|Programs using bragd-gamefiles can read and write Senet and Royal Game of Ur games in .senet and .ur files.",
+          "9879feb90c6ef25e023f844283e7b6117ebe1d78|2026-12-06|Michael W. Olesen|Game files are read, listed and indexed by one shared crate, bragd-gamefiles."
+        ]
+      }
+    ],
+    "license_and_manifest_hashes": [
+      {
+        "path": "Cargo.lock",
+        "git_blob": "f84d6f4c8065b172020c6697da112fdf4c3eea6f",
+        "sha256": "21e2011487e6358489b15bba2cd178dc4c96194aefae5fb8a202e2bcb3253c13",
+        "bytes": 161226
+      },
+      {
+        "path": "Cargo.toml",
+        "git_blob": "6f57af8b5598856e6a5075bb6b4f054cb6b69be3",
+        "sha256": "a333d806002450d98bf6fe5c375cc1dc6d0ee2f54f1a74f9589319cc7f39c1a9",
+        "bytes": 431
+      },
+      {
+        "path": "LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "assets/pieces/LICENCE.md",
+        "git_blob": "45ac7bad2ab5d173370b8c2ec406caffbc9eb27e",
+        "sha256": "64ab59b5c3c750b074a1f28cc7741fdb6c47c2028469aa7c70ee6ecc52f22a6b",
+        "bytes": 5627
+      },
+      {
+        "path": "assets/pieces/basic/LICENSE",
+        "git_blob": "c2f45d967e12b8aeea00866b5457d248a519a8ff",
+        "sha256": "b03ea7167f225f4b9fa504c016621b005e09a79a866aa60a89dc167ba9cde2f4",
+        "bytes": 1779
+      },
+      {
+        "path": "crates/bragd-boards/Cargo.toml",
+        "git_blob": "d2f4aabdb54e859e10b891ef129eee1846cc9273",
+        "sha256": "fd4fef6ca03f9466dfaa98b4c8db3fe0958ce42470c02b7d926c2891619cda04",
+        "bytes": 1265
+      },
+      {
+        "path": "crates/bragd-boards/LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/bragd-clubs/Cargo.toml",
+        "git_blob": "f21648d10557239478eabfb825699e687c440b78",
+        "sha256": "55812f1e0eee3b356ce82ed14f15e784c3e24c12726274ff5e6d289c6e8fad52",
+        "bytes": 1274
+      },
+      {
+        "path": "crates/bragd-core/Cargo.toml",
+        "git_blob": "fe340630d9730f080068ec69d56fcbb6375e3eae",
+        "sha256": "38255fbbac447366bc4b8803078eb2f9a7b1a300174d92f5069e2207e8bb8b4b",
+        "bytes": 1127
+      },
+      {
+        "path": "crates/bragd-core/src/notices.rs",
+        "git_blob": "266994aca837ee84a64455fe9a27b657403e9095",
+        "sha256": "d909a37b8eeacc5efe2274d5484b2b716ba776ef7371ff9c4b2a2246504caea9",
+        "bytes": 11667
+      },
+      {
+        "path": "crates/bragd-engines/Cargo.toml",
+        "git_blob": "e7f6014afe053d6c3796574c280bafa561c05615",
+        "sha256": "33a0f0fffc1fc40dbdf52108fde02ad4cc281945546aefba5500e06f6ba4e53d",
+        "bytes": 2243
+      },
+      {
+        "path": "crates/bragd-gamefiles/Cargo.toml",
+        "git_blob": "ab7818e6a03037ece8b995e02067e12ca7cbf7a0",
+        "sha256": "736795e162c07181a7dba612a0a475e457b64ab5560268b8cfdde777a876427c",
+        "bytes": 2475
+      },
+      {
+        "path": "crates/bragd-gamefiles/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/bragd-gamefiles/fuzz/Cargo.lock",
+        "git_blob": "80ca3fb25b20a960774f9551e2baceebdee42b11",
+        "sha256": "56de044b1f6b3412e33c5adb048e2fd4c41570eb96b7bf9b6c1d98c916999850",
+        "bytes": 7126
+      },
+      {
+        "path": "crates/bragd-gamefiles/fuzz/Cargo.toml",
+        "git_blob": "28c0055116f47b0f9ba429085efd31c93f048ad3",
+        "sha256": "9b8cde114b3a1fdaa61d76cc9c06e59b313fb1ffa2809611ff1d685ebcb50606",
+        "bytes": 371
+      },
+      {
+        "path": "crates/bragd-games/Cargo.toml",
+        "git_blob": "47307912e42a1166d9b4ae35d20835e5e7ee1f33",
+        "sha256": "4ff0f3001be94de18014231c2c3bcea813e30cc89bf47b4a66f1b838a032b755",
+        "bytes": 818
+      },
+      {
+        "path": "crates/bragd-helper/Cargo.toml",
+        "git_blob": "3ad1efaf4bf2f8ad3b0c034eb8fcfad3cdb92c93",
+        "sha256": "1d68c1a7ce732c595f36d36f48541898af50cdee0cf2eec261cb721759febfb8",
+        "bytes": 2792
+      },
+      {
+        "path": "crates/bragd-library/Cargo.toml",
+        "git_blob": "b7e1222947cb6304b7db546df8ed86cada151fe0",
+        "sha256": "8b6d4f5fb2273ef79ff51ed785d88bccf6d1f750a176750c56f95fe6529d1214",
+        "bytes": 1636
+      },
+      {
+        "path": "crates/bragd-model/Cargo.toml",
+        "git_blob": "188ce3aa17edbe2f4b1df1bbbaf2f164dcf0245c",
+        "sha256": "50d9ce7706dbc736727e5c858a99b6da1249364b39d5f4a94a5806f438b6d999",
+        "bytes": 1967
+      },
+      {
+        "path": "crates/bragd-online/Cargo.toml",
+        "git_blob": "541b3aab3c72b8ae70d21a830b90ce53ad1a4162",
+        "sha256": "3feefbd7ecefb9bb3a6911e4cfe36aecdc5bc772de36b44142440ff34fd9bd42",
+        "bytes": 1792
+      },
+      {
+        "path": "crates/bragd-peers/Cargo.toml",
+        "git_blob": "52428011f71cd94108c7e4d5818a10d5a62a1e88",
+        "sha256": "eada938194e51f06d3675beed620503619299e93e78933571f0544cebc0d3077",
+        "bytes": 1419
+      },
+      {
+        "path": "crates/bragd-positions/Cargo.toml",
+        "git_blob": "7f798093851da68cb64f7b0ea10f2a2136b52308",
+        "sha256": "5e94a6e727970fca85cc99f3f3fdc8ad6577838a78a196a221d9ef8f67dabcaf",
+        "bytes": 749
+      },
+      {
+        "path": "crates/bragd-server/Cargo.toml",
+        "git_blob": "c2d5a17d6dc81cf9e2800f73d29d800602b0a6c6",
+        "sha256": "4b493bbcc71bdebc4f8dcfa455a4734c509410e382964e97d56652973f49b322",
+        "bytes": 1972
+      },
+      {
+        "path": "crates/pairing/Cargo.toml",
+        "git_blob": "3e5a44c96598a1e3340473eda036eb7d5df2bb75",
+        "sha256": "98d8ad43ca529cae6910aa4c4c0b73c56b463d4e3615964adc313abc2ee51901",
+        "bytes": 359
+      },
+      {
+        "path": "crates/rules-backgammon/Cargo.toml",
+        "git_blob": "41d26c062570a40adca4e0d00d153333d6e98a06",
+        "sha256": "d8dba31bf89a21c2a725c9d6f231568278e115eed9ce457d3a504f154f5b6dde",
+        "bytes": 446
+      },
+      {
+        "path": "crates/rules-backgammon/LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-capablanca/Cargo.toml",
+        "git_blob": "8bfdafc571d40567b3a4ba3c049c8df7d395137b",
+        "sha256": "e5f39488dea13de1884ae5805c5015f2200ee209e13161afd6aa55c1e4e1ad9d",
+        "bytes": 330
+      },
+      {
+        "path": "crates/rules-chess/Cargo.toml",
+        "git_blob": "f3c570878766fbfd08c623874e02dcbd4472ce6f",
+        "sha256": "e35c63ccef0ca2a6f71b0983df2fbed57f87ef68dc87188da02b949354b26f30",
+        "bytes": 522
+      },
+      {
+        "path": "crates/rules-chess/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-draughts/Cargo.toml",
+        "git_blob": "26eb6bc4cc7412d82141ae3ef169085362b72fad",
+        "sha256": "c37ea10e01bd3b96761f471498809e6d9fed19991ed40e070f0f884c388f5c1f",
+        "bytes": 469
+      },
+      {
+        "path": "crates/rules-draughts/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-go/Cargo.toml",
+        "git_blob": "6db2040f7bdc1d8a67e17ce7c652989ca269aabf",
+        "sha256": "2804440fd71cd0621496269f156abc9c7f3d5ad400ba1c73bcf4cb54b2074f91",
+        "bytes": 433
+      },
+      {
+        "path": "crates/rules-go/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-senet/Cargo.toml",
+        "git_blob": "81218b9f958b1a7ef80e18151c101437adbb8d66",
+        "sha256": "054e52c05945c197bebf35bf2b08c1e927dcb634c42012fbcf2d78d5f49755b6",
+        "bytes": 467
+      },
+      {
+        "path": "crates/rules-senet/LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-shogi/Cargo.toml",
+        "git_blob": "9ef2042ecd27c5fe8557e5fb16b1492c4e3dd7de",
+        "sha256": "79cb99b14e9806f83e126f8cce9fc1b9769011463c9dac8f930ab333839f88ed",
+        "bytes": 457
+      },
+      {
+        "path": "crates/rules-shogi/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-tafl/Cargo.toml",
+        "git_blob": "dacdc779ee461f89e2ae701317818a98eec2a29a",
+        "sha256": "9952a7813dfbada546008f42719c4be0570de9660e056f23d8f3c78badb967ea",
+        "bytes": 444
+      },
+      {
+        "path": "crates/rules-tafl/LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-ur/Cargo.toml",
+        "git_blob": "2082bbc5639ab0513dd5363ac3babc531fbeef4f",
+        "sha256": "f3b9ff3d1c88888729b92fadf147f591f453c55827f047920152a417487043e1",
+        "bytes": 470
+      },
+      {
+        "path": "crates/rules-ur/LICENSE",
+        "git_blob": "333abe7761548b50f029602aa69aaee55d971921",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "crates/rules-xiangqi/Cargo.toml",
+        "git_blob": "b4dec3ef817ec38175f0a867f31fb08bfe5e80ca",
+        "sha256": "9405705b6c5fd2aeb6aca61698b59af2fe3b99d225399addbe0c1b6b0b9b0e27",
+        "bytes": 429
+      },
+      {
+        "path": "crates/rules-xiangqi/LICENSE",
+        "git_blob": "30cff7403da04711c46979a06f6bf8eb10ee088a",
+        "sha256": "4776aa4377c404954d1cc823cfc95d46c8e21f9f8c1779624462ea56f31fcdfa",
+        "bytes": 1074
+      },
+      {
+        "path": "gui/package.json",
+        "git_blob": "f1319417cef7f0fefe17cd76b0c634f8c1336fda",
+        "sha256": "c63c5a54b72ff84c45130bd673550c2cefce67c8b7125280d6d758a792a48e92",
+        "bytes": 579
+      },
+      {
+        "path": "gui/src-tauri/Cargo.toml",
+        "git_blob": "181c09c51259fcb20c9291a6ef969deb94321c74",
+        "sha256": "52df9f59d6a21c335adab6c5c9021f8c741aae8cfc88418164337838ede8c8e4",
+        "bytes": 3450
+      },
+      {
+        "path": "gui/src/Notices.svelte",
+        "git_blob": "fc9791c6f8ce4972dae669d2931c9a6816981802",
+        "sha256": "4105719c545641bceb0447208afabd1965d5da40cb190a67b4442ca633f8c575",
+        "bytes": 4879
+      },
+      {
+        "path": "tools/bom/licenses.toml",
+        "git_blob": "9b710da24f69de0b2946f9f9784a27709701475f",
+        "sha256": "394d56175b6d53ee7343d83ca51997df5e174e2fbe9ee06b3772b63c0b63d89e",
+        "bytes": 3473
+      }
+    ],
+    "fixture_paths": [
+      "crates/bragd-clubs/tests/fixtures/fca-elo.csv",
+      "crates/bragd-clubs/tests/fixtures/lok_sm_cz.xls",
+      "crates/bragd-gamefiles/src/chess/scid-test/hand.pgn",
+      "crates/bragd-helper/tests/fixtures/fics.pgn.bz2",
+      "crates/bragd-helper/tests/fixtures/lichess.pgn.zst",
+      "crates/bragd-helper/tests/fixtures/lishogi-games.ndjson",
+      "crates/bragd-library/tests/annotated.pgn",
+      "crates/bragd-library/tests/chess-golden/edge.pgn",
+      "crates/bragd-library/tests/family-golden/xiangqi.pgn",
+      "crates/pairing/tests/fixtures/arnhem-group-a-2026.trf",
+      "crates/pairing/tests/fixtures/arnhem-group-b-2026.trf",
+      "crates/pairing/tests/fixtures/berger-c05-annex1.txt",
+      "crates/pairing/tests/fixtures/bjorkstadsschacket-2026.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-haderslev-efteraar-2015.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-midtjysk-emt-2018.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-midtjysk-emt-2019.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-midtjysk-emt-2020.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-midtjysk-emt-2022.trf",
+      "crates/pairing/tests/fixtures/dansk-schweizer-midtjysk-hurtigskak-2019.trf",
+      "crates/pairing/tests/fixtures/frem-lyn-2025.trf",
+      "crates/pairing/tests/fixtures/granada-open-2026.trf",
+      "crates/pairing/tests/fixtures/haustmot-tr-open-2026.trf",
+      "crates/pairing/tests/fixtures/held-2026.trf",
+      "crates/pairing/tests/fixtures/hoogeveen-open-2026.trf",
+      "crates/pairing/tests/fixtures/kangasala-weekend-2026.trf",
+      "crates/pairing/tests/fixtures/maribo-2024.trf",
+      "crates/pairing/tests/fixtures/moravia-silesia-open-2026.trf",
+      "crates/pairing/tests/fixtures/rotterdam-congress-open-2026.trf",
+      "crates/pairing/tests/fixtures/sample.trf",
+      "crates/pairing/tests/fixtures/scheldemond-2026.trf",
+      "crates/pairing/tests/fixtures/sussex-masters-2026.trf",
+      "crates/pairing/tests/fixtures/tammer-weekend-a-2026.trf",
+      "crates/pairing/tests/fixtures/u2000-tr-2026.trf",
+      "crates/pairing/tests/fixtures/vastgota-open-2026.trf",
+      "tests/fixtures/formats/club/v1/data.sql",
+      "tests/fixtures/formats/club/v1/schema.sql",
+      "tests/fixtures/formats/config/v1/config.toml",
+      "tests/fixtures/formats/config/v1/shape.txt",
+      "tests/fixtures/formats/engine-options/v1/engine-options.toml",
+      "tests/fixtures/formats/engine-options/v1/shape.txt",
+      "tests/fixtures/formats/helper-state/v1/shape.txt",
+      "tests/fixtures/formats/helper-state/v1/state.json",
+      "tests/fixtures/formats/library/v1/data.sql",
+      "tests/fixtures/formats/library/v1/schema.sql",
+      "tests/fixtures/formats/library/v2/data.sql",
+      "tests/fixtures/formats/library/v2/schema.sql",
+      "tests/fixtures/formats/peers/v1/id.txt",
+      "tests/fixtures/formats/peers/v1/key.pk8",
+      "tests/fixtures/formats/peers/v1/peers.json",
+      "tests/fixtures/formats/peers/v1/shape.txt",
+      "tests/fixtures/formats/positions-parquet/v1/positions.parquet",
+      "tests/fixtures/formats/positions-parquet/v1/schema.txt",
+      "tests/fixtures/formats/positions/v3/data.sql",
+      "tests/fixtures/formats/positions/v3/schema.sql",
+      "tests/fixtures/formats/rating-lists/v1/data.sql",
+      "tests/fixtures/formats/rating-lists/v1/schema.sql",
+      "tests/fixtures/formats/state/v1/shape.txt",
+      "tests/fixtures/formats/state/v1/state.json",
+      "tests/fixtures/formats/tournament/v1/shape.txt",
+      "tests/fixtures/formats/tournament/v1/tournament.json",
+      "tests/fixtures/formats/translations/v1/data.sql",
+      "tests/fixtures/formats/translations/v1/schema.sql",
+      "tests/fixtures/formats/ur-table/v1/shape.txt",
+      "tools/fixtures/ghcr-prune/fixture.json",
+      "tools/fixtures/ghcr-prune/known/master.rs",
+      "tools/fixtures/ghcr-prune/known/v0.10.0.rs",
+      "tools/fixtures/ghcr-prune/known/v0.2.0.rs",
+      "tools/fixtures/ghcr-prune/known/v0.9.0.rs",
+      "tools/fixtures/workflows/token-bad.yml",
+      "tools/fixtures/workflows/token-good.yml"
+    ],
+    "submodules": []
+  }
+]

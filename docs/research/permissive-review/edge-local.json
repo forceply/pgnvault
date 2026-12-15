@@ -1,0 +1,138 @@
+[
+  {
+    "case": "duplicate-tags",
+    "exit": 0,
+    "expected_exit": 0,
+    "payload_matches": true,
+    "output_bytes": 45,
+    "stderr": ""
+  },
+  {
+    "case": "fen-chess960-lexical",
+    "exit": 0,
+    "expected_exit": 0,
+    "payload_matches": true,
+    "output_bytes": 123,
+    "stderr": ""
+  },
+  {
+    "case": "null-extensions",
+    "exit": 0,
+    "expected_exit": 0,
+    "payload_matches": true,
+    "output_bytes": 20,
+    "stderr": ""
+  },
+  {
+    "case": "escape-line",
+    "exit": 0,
+    "expected_exit": 0,
+    "payload_matches": true,
+    "output_bytes": 26,
+    "stderr": ""
+  },
+  {
+    "case": "tab-whitespace",
+    "exit": 3,
+    "expected_exit": 0,
+    "payload_matches": false,
+    "output_bytes": 7,
+    "stderr": ""
+  },
+  {
+    "case": "bom",
+    "exit": 3,
+    "expected_exit": 0,
+    "payload_matches": false,
+    "output_bytes": 0,
+    "stderr": ""
+  },
+  {
+    "case": "embedded-nul",
+    "exit": 0,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 13,
+    "stderr": ""
+  },
+  {
+    "case": "truncated-comment",
+    "exit": 3,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 7,
+    "stderr": ""
+  },
+  {
+    "case": "truncated-tag",
+    "exit": 3,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 0,
+    "stderr": ""
+  },
+  {
+    "case": "truncated-variation",
+    "exit": 3,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 19,
+    "stderr": ""
+  },
+  {
+    "case": "unmatched-close",
+    "exit": 2,
+    "expected_exit": 2,
+    "payload_matches": null,
+    "output_bytes": 7,
+    "stderr": ""
+  },
+  {
+    "case": "missing-result",
+    "exit": 0,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 14,
+    "stderr": ""
+  },
+  {
+    "case": "nag-out-of-range",
+    "exit": 0,
+    "expected_exit": 3,
+    "payload_matches": null,
+    "output_bytes": 22,
+    "stderr": ""
+  },
+  {
+    "case": "terminal-semicolon",
+    "exit": 3,
+    "expected_exit": 0,
+    "payload_matches": false,
+    "output_bytes": 13,
+    "stderr": ""
+  },
+  {
+    "case": "terminal-escape",
+    "exit": 3,
+    "expected_exit": 0,
+    "payload_matches": false,
+    "output_bytes": 13,
+    "stderr": ""
+  },
+  {
+    "case": "recovery",
+    "exit": 3,
+    "expected_exit": null,
+    "payload_matches": false,
+    "output_bytes": 7,
+    "stderr": ""
+  },
+  {
+    "case": "one-megabyte-comment",
+    "exit": 0,
+    "expected_exit": 0,
+    "payload_matches": true,
+    "output_bytes": 1048596,
+    "stderr": ""
+  }
+]
