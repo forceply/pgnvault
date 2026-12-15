@@ -1,8 +1,8 @@
-name: PGN structural S2 paired research
+name: PGN structural real corpus paired research
 on:
   push:
-    branches: [experiment/pgn-structural-s2]
-    paths: ['experiments/structural/**', '.github/workflows/pgn-structural-s2.yml']
+    branches: [experiment/pgn-structural-real]
+    paths: ['experiments/structural/**', '.github/workflows/pgn-structural-real.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
         run: |
           rustc --edition=2024 --test experiments/structural/check.rs -o /tmp/scanner-tests
           /tmp/scanner-tests
-          python3 experiments/structural/run.py --cbvault cbvault-baseline --output evidence/paired.json
+          python3 experiments/structural/real_corpus.py --cbvault cbvault-baseline --output evidence/real-paired.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

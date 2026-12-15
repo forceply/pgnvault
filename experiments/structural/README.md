@@ -10,3 +10,6 @@ Adds a bulk ordinary-movetext scan to avoid token-by-token overhead while recogn
 
 ## S2 successor
 Original SIMD byte-class experiment: SSSE3 and AArch64 NEON nibble lookups identify structural punctuation and candidate result punctuation; scalar tail/fallback and exact result-token validation. Runtime feature dispatch and bounded 16-byte unaligned loads; no overreads. Tests exhaust every byte at 64 positions and several start offsets, plus prior differential and independent cases. Benchmark five implementations in 15 rotated rounds. Safety review, cross-platform execution, longer corpus and representative data still required; no adoption.
+
+## Real corpus qualification branch
+Official Lichess CC0 exports (2013-01 and 2014-09), publisher counts 121,332 and 1,000,056; downloaded only on CI. Independently verify exact export layout, one Result tag per record, matching final result, and full archive count before generating first 25K/100K/1M range manifests. Record compressed and selected-byte SHA-256 receipts. This oracle is specific to the export layout, not general PGN conformance. No dataset redistribution in Git. No claim until actual receipts.
