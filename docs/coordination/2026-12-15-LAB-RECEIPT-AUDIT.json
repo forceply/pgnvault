@@ -1,0 +1,378 @@
+{
+  "status": "receipt consistency verified; not independent timing/semantic or performance acceptance",
+  "head": "d2ef5708516d356047de507fbe49bb80ff45ebc4",
+  "rows": [
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-arm-rich/2cbh/receipt.json",
+      "sha256": "5da9983d664fe647bda88d29f7825613aa8468dc7a3d3a9bf034b20f53ee766a",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-2cbh",
+      "corpus_sha256": "b46667f863baef0b55e65e58c71dfde2c52fc86522686f38cafb75dc59aa37ac",
+      "expected_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 3192.883593,
+        "A2": 3188.5748275,
+        "B": 913.4221565
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-arm-rich/cbh/receipt.json",
+      "sha256": "a189970ca4df8e79bffc7249ca5470d2dadef721c4015afb082210e05a3b4138",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-cbh",
+      "corpus_sha256": "b46667f863baef0b55e65e58c71dfde2c52fc86522686f38cafb75dc59aa37ac",
+      "expected_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 3300.2828635,
+        "A2": 3302.750678,
+        "B": 939.1943405
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-arm-smoke/2cbh/receipt.json",
+      "sha256": "8c53a02873aae44b539a7f14b3bdc3e21f7a49ce216fd5862b99030132018c06",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-2cbh",
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 198.3736675,
+        "A2": 198.5014045,
+        "B": 74.7391105
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-arm-smoke/cbh/receipt.json",
+      "sha256": "8e6ccc1c55022d272260221902d41685af80f498a359336d80dcff6d07508911",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-cbh",
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 205.388857,
+        "A2": 204.670585,
+        "B": 76.111381
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-rich/2cbh/receipt.json",
+      "sha256": "11c3f954e49e3a549c94a72239eb43bfe091dc76ac4f2b0a1a2414eb461008fc",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-2cbh",
+      "corpus_sha256": "b46667f863baef0b55e65e58c71dfde2c52fc86522686f38cafb75dc59aa37ac",
+      "expected_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 2874.5290205,
+        "A2": 2874.3588035,
+        "B": 1116.1490295
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-rich/cbh/receipt.json",
+      "sha256": "dd88ef75366a1e3b4a3fef697169c8f522b4fdb94ae17dbdf69c32184a7b52c4",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-cbh",
+      "corpus_sha256": "b46667f863baef0b55e65e58c71dfde2c52fc86522686f38cafb75dc59aa37ac",
+      "expected_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 3022.741639,
+        "A2": 3020.9679275,
+        "B": 1193.001689
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-smoke/2cbh/receipt.json",
+      "sha256": "adbf867b743b9ca1bf6150fd0c27a9b21a7137bdf7b2da1a4e9316c4b499ebca",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-2cbh",
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 154.8909185,
+        "A2": 156.6490445,
+        "B": 77.7761275
+      }
+    },
+    {
+      "run": 49551416210,
+      "receipt": "writer-ubuntu-24.04-smoke/cbh/receipt.json",
+      "sha256": "00ab5996b44fae77e54936ccfa37043aae555b02aba2c7066adb8389058dfb41",
+      "epoch": "blocking-wait-v2",
+      "profile": "P6-P8-native-export-cbh",
+      "corpus_sha256": "b7ad2c02706dfad2cb4ca1c51c43e5ac1b5cfe6d2a2c8e3bbe601bbc1dfe6d4d",
+      "expected_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "executions": 18,
+      "median_wall_ms": {
+        "A": 164.763696,
+        "A2": 161.975347,
+        "B": 83.606162
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P2/receipt.json",
+      "sha256": "e90cad7a0c1b5f511462188e50b46b27ca5dca8b3afb2147cdea26a8f6b4dcd8",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "6a7d184ff1843cdbcf6b6bb4e084afd12fa8e9d3478bc625ba015a31ef8be84a",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1207.4434345,
+        "A2": 1209.428013
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P3/receipt.json",
+      "sha256": "5212485a0620bf7f95007b24b0dd1947e05e23f0a84e2f2301053a3ccd025a6b",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "5eed700ec16f637ef59850ddd6913e521265e64148729c92aed7bd470e19c1da",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1827.609509,
+        "A2": 1830.421276
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-extreme/range/receipt.json",
+      "sha256": "3477df865222c146537fc78da01ff25e57d198f52c658e8a2b4317fadf635379",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "f69f7de0042ad36b01e06136874bc1ff092b43a24a6728d8c00249a47c8791b8",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 512.6812395,
+        "A2": 515.8642
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-rich/lexical/P2/receipt.json",
+      "sha256": "e699ce0b5af29cb75c4a507cf2d9406355bcf9511a9302413502aae36f541428",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "bbfe88ae80db79e469985d9776185d7994352b36fe9f6cedff55a0fb72ee951b",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 525.8665045,
+        "A2": 521.9863095
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-rich/lexical/P3/receipt.json",
+      "sha256": "f3cf78ef085cef4dd244cce5d6666da0211c61e5ce220586625be8d8e3a52cfc",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "ed8948089811e6147088ced607b57af35720a8b754e8515ed17a7b61a34ca973",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1143.691576,
+        "A2": 1141.3329315
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-cbvault-rich/range/receipt.json",
+      "sha256": "55ac2f92ee16e27ea1bf568cd06c25b7e4a35289e583ad9b10ad889af0ec799f",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "b3d1e3c5f55a0a1b1aa659fc247d406083077da30592c7afcd4d72fe964cf184",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 180.6980085,
+        "A2": 181.0236345
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-lichess-1m/lexical/P2/receipt.json",
+      "sha256": "8dc12f2feb6ee0a84c9e49c112474486c29a61c69d5823a8f1af897f88fa6c8b",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "dccc546ddb52bfc6d702339c6c800ce4b290304475c52d543462291561e83b74",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 2286.780299,
+        "A2": 2292.0768135
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-lichess-1m/lexical/P3/receipt.json",
+      "sha256": "7a0123c8102a5e670bd0a4d4cfc0a5724e7a153da12214ffbfa93639efcdc82e",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "be196a3fea78df1f8f42c08abbd08950b82ac248207b4e1a79614eeb0eaa58d2",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 5246.5812105,
+        "A2": 5230.772181
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-arm-lichess-1m/range/receipt.json",
+      "sha256": "bc73bd5323366f0395f9006ba8fadb352bdb03b15e2b570b0e293548c9053da3",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "07f136cfabe5e6abbd836c75d5dfda70a76dce8d1e894c0607005584e315ce22",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1112.748897,
+        "A2": 1110.491489
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-extreme/lexical/P2/receipt.json",
+      "sha256": "a86300e7e960a15aa7db534f9e727bdeffcfc39571b85ce19678f35e94c3d8ee",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "6a7d184ff1843cdbcf6b6bb4e084afd12fa8e9d3478bc625ba015a31ef8be84a",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 738.3373255,
+        "A2": 739.4756915
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-extreme/lexical/P3/receipt.json",
+      "sha256": "c5852a72f2e6efecf4253d747e649e6b3a6783ec0b363773df49b437fb904421",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "5eed700ec16f637ef59850ddd6913e521265e64148729c92aed7bd470e19c1da",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1294.5519175,
+        "A2": 1296.454345
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-extreme/range/receipt.json",
+      "sha256": "5cd2630a83d6b50ae55aeec3da0934923d889e9a1e3aef9595b3d2fa57137160",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "expected_sha256": "f69f7de0042ad36b01e06136874bc1ff092b43a24a6728d8c00249a47c8791b8",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 581.2478145,
+        "A2": 584.5974535
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-rich/lexical/P2/receipt.json",
+      "sha256": "f9fc9f340b4ba14138802c704a3c3ae5159a1c0f35c9fabe28a1b3b745546bb2",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "bbfe88ae80db79e469985d9776185d7994352b36fe9f6cedff55a0fb72ee951b",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 669.2850535,
+        "A2": 673.078692
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-rich/lexical/P3/receipt.json",
+      "sha256": "92cc12a9e28338ec535a57b09196b60e989d396697690139444b93a08c675e1a",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "ed8948089811e6147088ced607b57af35720a8b754e8515ed17a7b61a34ca973",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1567.2041375,
+        "A2": 1560.941381
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-cbvault-rich/range/receipt.json",
+      "sha256": "42db18c06f3ea7cddf8c073ad76a200f28498647dd50b6faf6d879ccb08105fb",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "expected_sha256": "b3d1e3c5f55a0a1b1aa659fc247d406083077da30592c7afcd4d72fe964cf184",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 290.791552,
+        "A2": 289.321248
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-lichess-1m/lexical/P2/receipt.json",
+      "sha256": "0b3bea10019af1933538fff530b8364c9d43b9eeac792f0c7c5f28d5bcfbbe68",
+      "epoch": "blocking-wait-v2",
+      "profile": "P2-canonical-resident",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "dccc546ddb52bfc6d702339c6c800ce4b290304475c52d543462291561e83b74",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 2058.3127245,
+        "A2": 2053.0463415
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-lichess-1m/lexical/P3/receipt.json",
+      "sha256": "1088064d308e07d22a05ed5d5c5d3e9653d8754ea10437273d64ed1028b971c6",
+      "epoch": "blocking-wait-v2",
+      "profile": "P3-canonical-resident",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "be196a3fea78df1f8f42c08abbd08950b82ac248207b4e1a79614eeb0eaa58d2",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 4545.120766,
+        "A2": 4544.3232995
+      }
+    },
+    {
+      "run": 49551410658,
+      "receipt": "scale-ubuntu-24.04-lichess-1m/range/receipt.json",
+      "sha256": "31d713fd1e412ee71f0db064f6c1c40873d945f42375c9a3453ad08d88cc6e59",
+      "epoch": "blocking-wait-v2",
+      "profile": "P0-canonical-range-u64le",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "07f136cfabe5e6abbd836c75d5dfda70a76dce8d1e894c0607005584e315ce22",
+      "executions": 12,
+      "median_wall_ms": {
+        "A": 1377.1348285,
+        "A2": 1388.991108
+      }
+    }
+  ]
+}
