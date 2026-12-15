@@ -38,7 +38,7 @@ def build(name):
  elif name=='iron' or name=='binding':
   v=p/'venv';run([sys.executable,'-m','venv',str(v)])
   run([str(v/'bin/pip'),'install',str(u)])
-  run([str(v/'bin/pip'),'freeze'])
+  (e/(name+'-pip-freeze.txt')).write_text(subprocess.check_output([str(v/'bin/pip'),'freeze'],text=True))
  elif name=='rustychess':
   run(['cargo','build','--release','-p','rustychess-core','--example','pgn_check'],u)
   shutil.copy(u/'target/release/examples/pgn_check',d/(name+'-bin'))

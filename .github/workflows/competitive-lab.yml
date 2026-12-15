@@ -1,7 +1,7 @@
-name: Competitive PGN lab obscure candidates
+name: Competitive PGN lab obscure application and binding candidates
 on:
   push:
-    branches: [research/competitive-lab-obscure]
+    branches: [research/competitive-lab-obscure-apps]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-25k, lichess-100k, cbvault-rich]
+        corpus: [lichess-25k, cbvault-smoke]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -34,7 +34,7 @@ jobs:
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
           LAB_ONLY=pgn-reader,pgn-reader-dev python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
           cp "$RUNNER_TEMP/adapters/build.json" evidence/
-          OBSCURE_ONLY=ultrachess,shahmat,rookt,minipgn,winapi,pgn-lexer python3 lab/obscure/build.py "$RUNNER_TEMP/obscure" evidence
+          OBSCURE_ONLY=iron,binding,rustychess,chal python3 lab/obscure/build.py "$RUNNER_TEMP/obscure" evidence
           for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock history09-Cargo.lock history26-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do
             if test -f "$RUNNER_TEMP/adapters/$f"; then cp "$RUNNER_TEMP/adapters/$f" evidence/; fi
           done

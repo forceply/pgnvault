@@ -6,7 +6,7 @@ cases=[
  ('ultrachess','owning-full-tree',['tree']),('ultrachess','owning-tree-plus-mainline-replay',['legal']),
  ('shahmat','owning-legal',[]),('rookt','metadata-stream-file',[]),('minipgn','full-lexical',[]),
  ('winapi','upstream-statistics-cli',[]),('pgn-lexer','upstream-count-cli',[]),
- ('rustychess','upstream-check-cli',[]),('chal','upstream-import-cli',[])]
+ ('rustychess','upstream-check-cli',[]),('chal','upstream-import-cli',[]),('binding','pre-split-owning-1-worker',['1']),('binding','pre-split-owning-4-workers',['4']),('iron','unchecked-python-visitor',[])]
 out=dict(corpus=m,build=build,cases=[],protocol='resident adapter timers or separately labeled upstream CLI wall; count parity screening, full tree/visitor/metadata/CLI outputs not interchangeable')
 def save():(e/'obscure-results.json').write_text(json.dumps(out,indent=2)+'\n')
 for name,mode,args in cases:
@@ -25,9 +25,12 @@ for r in range(5):
   name=v['name'];mode=v['mode'];exe=ref/name if name.startswith('pgn-reader') else d/(name+'-bin')
   # Upstream examples may require different arguments: inspect help/receipts, no false success.
   if mode.startswith('upstream-') and r>0:continue
+  if name in ('binding','iron') and r>=3:continue
   t=time.monotonic_ns();tf=e/'resource.txt'
   try:
-   x=subprocess.run(['/usr/bin/time','-f','%U %S %M','-o',str(tf),str(exe),p,*v['args']],capture_output=True,text=True,timeout=120)
+   cmd=[str(exe),p,*v['args']]
+   if name in ('binding','iron'):cmd=[str(d/name/'venv/bin/python'),str(pathlib.Path(__file__).with_name(name+'.py')),p,*v['args']]
+   x=subprocess.run(['/usr/bin/time','-f','%U %S %M','-o',str(tf),*cmd],capture_output=True,text=True,timeout=180)
    wall=time.monotonic_ns()-t
    if x.returncode:raise RuntimeError(f'exit {x.returncode}; stderr length {len(x.stderr)}')
    u,s,rss=tf.read_text().split()
@@ -47,4 +50,5 @@ for r in range(5):
 for v in out['cases']:
  if v['status']=='measured':
   v['median_ns']=statistics.median(a['ns'] for a in v['raw']);v['mb_s']=m['bytes']/v['median_ns']*1000
+  if v['name']=='binding':v['median_prepare_ns']=statistics.median(a['prepare_ns'] for a in v['raw']);v['median_enumerate_ns']=statistics.median(a['enumerate_ns'] for a in v['raw'])
 save()
