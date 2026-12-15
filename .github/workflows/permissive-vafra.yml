@@ -1,0 +1,53 @@
+name: Independent Vafra range and raw text screen
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/vafra/**', '.github/workflows/permissive-vafra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        corpus: [lichess-25k, cbvault-rich]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: RJurjevic/VafraChessDB
+          ref: bcb0577692a484b5f9d906347f1c1a44b796627e
+          path: upstream-vafra
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Build and observe metadata-only path
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence review-build
+          { uname -a; lscpu; dotnet --info; git rev-parse HEAD; git -C upstream-vafra rev-parse HEAD HEAD^{tree}; } > evidence/environment.txt
+          cp lab/permissive-review/vafra/{Program.cs,Review.csproj} review-build/
+          dotnet build review-build/Review.csproj -c Release -o "$RUNNER_TEMP/review"
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            rustup toolchain install 1.97.1 --profile minimal
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          python3 lab/permissive-review/vafra/check.py "$RUNNER_TEMP/corpus" evidence "$RUNNER_TEMP/review/Review.dll"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vafra-${{ matrix.corpus }}
+          path: evidence/
