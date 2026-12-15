@@ -1,0 +1,16 @@
+{
+  "name": "cbvault-extreme",
+  "source": {
+    "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/extreme-10000-native-v1.tar.zst",
+    "archive_sha256": "f7582c0262f0b35fc7d8282edaeea929eedaf20a3d65766dc3677160f1b4df44",
+    "publisher_games": 10000,
+    "manifest_mainline": 651314,
+    "manifest_all": 10807926
+  },
+  "sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+  "bytes": 509582178,
+  "games": 10000,
+  "plies": 651314,
+  "all_plies": 10807926,
+  "fingerprint": 14012946569409307999
+}

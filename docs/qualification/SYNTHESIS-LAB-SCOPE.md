@@ -14,8 +14,10 @@ moves2, file/zstd mainline SAN projections, and historical native CBH/2CBH
 export. CORE-MATRIX-AUDIT.json enumerates each exact receipt, comparator pin,
 tier and architecture; PERFORMANCE-AUDIT.json retains the complete numerical
 ledger. The initial lab is a calibrated comparison foundation, not a complete
-parser equivalence proof. Newly added fixture/projection checks require hosted
-results before inclusion in the admitted scope.
+parser equivalence proof. Newly added fixture/projection checks passed hosted qualification on both
+Linux architectures and are included in the proposed scope. The fixed gate
+now checks each semantic fixture, the full-corpus tagged-to-legacy projection,
+and cross-architecture tagged digests. This is a proposed scope, not admission.
 
 ## Decisions requested from reviewer and owner
 
@@ -29,8 +31,9 @@ results before inclusion in the admitted scope.
 - Approve exact first-party dependencies and feature/notice closure separately.
   Historical CBVault and GigaChess pins are benchmark pins, not production
   dependency approvals.
-- Determine platform acceptance based on actual completed jobs. macOS gate
-  cancellation is not a waived requirement. Cross-OS performance remains open.
+- Determine platform acceptance based on completed jobs. Gate tests passed on
+  Linux x64/ARM64, Windows and macOS; Rust scaffold passed on Linux, Windows
+  and macOS, at 81387d5. Cross-OS performance remains open.
 
 ## Successor obligations (not deferred without explicit approval)
 

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "corpus_sha256": "d569552c8310e43203eb842b762f72676fcd69d987ec0d7a4b7e87900973f07f",
+      "expected_sha256": "8e0837e659afeab88d65039b82265aef270035322a8de069346e2706eff70043",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "comparator": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "corpus_sha256": "d569552c8310e43203eb842b762f72676fcd69d987ec0d7a4b7e87900973f07f",
+      "expected_sha256": "8e0837e659afeab88d65039b82265aef270035322a8de069346e2706eff70043",
+      "rounds": 6
+    }
+  ]
+}

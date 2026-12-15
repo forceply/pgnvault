@@ -12,7 +12,7 @@ and explicit uncovered obligations. No restricted rebuild is authorized here.
 | P2 | Seven exact counters on canonical corpus | Restricted panel, malformed/edge policies |
 | P3 | Ordered lexical payloads, canonical corpus and fixtures | All diagnostic/chunk boundaries, restricted panel |
 | P4 | Pretokenized standard moves2, five FEN/Chess960 fixtures | Fused PGN-to-legal moves2, full-position parity, current internal pin |
-| P5 | Pretokenized variation words and branch-restoration fixtures | Annotation attachment, arbitrary roots, tagged framing at scale |
+| P5 | Pretokenized variation words and branch-restoration fixtures | Annotation attachment, arbitrary roots beyond curated fixtures |
 | P6 | Native CBH/2CBH exact export | Native PGN round-trip and canonical writer |
 | P7 | File and compressed-pipe ordered SAN projection | Arbitrary chunking, diagnostic equivalence, bounded memory proof |
 | P8 | Native parallel export | Native parallel parse scheduling, preparation/merge/aggregate RSS |
@@ -24,8 +24,8 @@ and explicit uncovered obligations. No restricted rebuild is authorized here.
 
 Cross-cutting outstanding requirements: current ForcePly version approval,
 restricted oracle admission and matched panel, reviewer-approved thresholds,
-portable hosted performance runners (macOS gate jobs repeatedly cancelled;
-Windows gate tests alone do not qualify benchmarks), complete build provenance,
+portable hosted performance runners (all four gate-test platforms now passed;
+performance runners still Linux-only), complete build provenance,
 allocation/first-result timing, aggregate memory, required tier matrix,
 independent acceptance and release gating. No OpenSpec task is claimed closed.
 
@@ -67,3 +67,16 @@ requires hosted results. P7 refill-capacity challenge passed 28 of 42 checks;
 Arbitrary chunk/diagnostic coverage remains open. macOS gate runner label
 changed to macos-latest, which has succeeded for scaffold jobs, not yet for
 the new gate test run. No platform requirement waived.
+
+## Hosted core fixture closure
+
+Exact head 81387d5b5ed3e5923c94ae45eecddfe13363d1fc: runs 49594039479
+(P5), 49594039508 (P4), 49594039544 (P1/P7), 49594039522 (gate tests)
+and 49594039528 (scaffold) completed 23/23 jobs successfully. All 120
+semantic/tree fixture observations and all 12 tagged-stream projections
+passed. Each corpus's framed digest agrees across rebuilds and architectures.
+The fixed 62-group gate now binds these observations to the independent
+historical gold digests and fixture expectations. The macOS test-gate
+blocker is resolved; cross-OS performance is not qualified. Across retained
+paired receipts: 220 groups, 2,808 executions, no receipt validation failures.
+No restricted oracle or production dependency has been admitted.

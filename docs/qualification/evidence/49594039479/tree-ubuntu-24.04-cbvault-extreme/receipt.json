@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "timing_epoch": "blocking-wait-v2",
+  "environment": {
+    "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "cpu": "x86_64",
+    "affinity": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "plan_sha256": "233e1e26888144eab4490f0fb4eb63f5d30231c074e7eb599899e256504d4bbe",
+  "cells": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "corpus_sha256": "94eb25044adac69b39907ca8b116455d06b960a47e0238dd03dcaf13699f02d7",
+      "expected_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "rounds": 6,
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 870986089,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49612
+        },
+        {
+          "round": 1,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 862354140,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49604
+        },
+        {
+          "round": 2,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 865299974,
+          "user_s": 0.79,
+          "system_s": 0.07,
+          "rss_kib": 49612
+        },
+        {
+          "round": 3,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 858349926,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49540
+        },
+        {
+          "round": 4,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 861527516,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49428
+        },
+        {
+          "round": 5,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 860064627,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49612
+        }
+      ],
+      "executable_sha256": "e91ea40ee81ad5369128555bed61848fdcf3578d06e4322d4d05121a0022ae20",
+      "exit": 0,
+      "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4"
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "corpus_sha256": "94eb25044adac69b39907ca8b116455d06b960a47e0238dd03dcaf13699f02d7",
+      "expected_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "rounds": 6,
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 888127559,
+          "user_s": 0.82,
+          "system_s": 0.05,
+          "rss_kib": 49608
+        },
+        {
+          "round": 1,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 866633180,
+          "user_s": 0.8,
+          "system_s": 0.06,
+          "rss_kib": 49608
+        },
+        {
+          "round": 2,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 865765556,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49524
+        },
+        {
+          "round": 3,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 865564141,
+          "user_s": 0.79,
+          "system_s": 0.07,
+          "rss_kib": 49520
+        },
+        {
+          "round": 4,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 863372389,
+          "user_s": 0.78,
+          "system_s": 0.07,
+          "rss_kib": 49572
+        },
+        {
+          "round": 5,
+          "exit": 0,
+          "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+          "wall_ns": 866595742,
+          "user_s": 0.79,
+          "system_s": 0.06,
+          "rss_kib": 49592
+        }
+      ],
+      "executable_sha256": "e91ea40ee81ad5369128555bed61848fdcf3578d06e4322d4d05121a0022ae20",
+      "exit": 0,
+      "actual_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4"
+    }
+  ],
+  "order": [
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A2",
+      "A"
+    ],
+    [
+      "A2",
+      "A"
+    ],
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A2",
+      "A"
+    ]
+  ],
+  "scope": "whole process wall including input, output and GNU timeout/time supervision; blocking wait; GNU time per-process peak RSS; not process-tree aggregate",
+  "repeatability": {
+    "a2_over_a": [
+      1.019680532463705,
+      1.0049620449436238,
+      1.0005380584929962,
+      1.008404748205221,
+      1.002141397652121,
+      1.0075937491148557
+    ],
+    "median": 1.0062778970292396,
+    "max_abs_log_ratio": 0.019489374770774236,
+    "disposition": "descriptive; independent calibration required"
+  },
+  "errors": []
+}

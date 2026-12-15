@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "corpus_sha256": "ceac778120e7fb20b83a3251fcbf5f0cb3be1bb71d304c0141a0a8c979a55cc4",
+      "expected_sha256": "49eb0f184921f207a7304af40b90dd8f84e0f3632a52464155c55dab8e125a4a",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "comparator": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "corpus_sha256": "ceac778120e7fb20b83a3251fcbf5f0cb3be1bb71d304c0141a0a8c979a55cc4",
+      "expected_sha256": "49eb0f184921f207a7304af40b90dd8f84e0f3632a52464155c55dab8e125a4a",
+      "rounds": 6
+    }
+  ]
+}

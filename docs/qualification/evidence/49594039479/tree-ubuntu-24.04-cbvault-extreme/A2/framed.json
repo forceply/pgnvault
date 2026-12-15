@@ -1,0 +1,18 @@
+{
+  "exit": 0,
+  "observed": {
+    "legacy_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+    "games": 10000,
+    "plies": 10807926,
+    "branches": 1356489
+  },
+  "expected": {
+    "legacy_sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+    "games": 10000,
+    "plies": 10807926,
+    "branches": 1356489
+  },
+  "framed_sha256": "25219865d0db3c75b8e580eb0ed8592fcd0275e93b8659e1dba4dc739a7b8b4b",
+  "framed_bytes": 35146756,
+  "exact": true
+}
