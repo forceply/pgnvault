@@ -134,3 +134,21 @@ CBH only. This is partial Q1/Q2 qualification: fragments are not exact full
 positions, and transposition, variations, alternative/mirrored pieces,
 FEN roots and broader material/pawn semantics remain open. The oracle is not
 production code. No external library is vendored.
+
+## Q3 root explorer and preliminary prepared lifecycle
+The original adapter calls the published ChessDB opening count, statistics
+and rows interfaces through the frozen CBVault checkout. A/A2 are ordinary
+execution and B uses the same A binary with a prepared handle. All return
+the same root continuation count and score buckets, and the first two
+25-row ID-sorted pages (ID, ply, continuation). An independent standard-root
+oracle derives the moves2 first move from the 20 legal initial moves, and
+scores from verified canonical PGN tags. It does not use the candidate engine.
+Both preparation and subsequent use are inside the measured B process;
+preflight records preparation time and retained bytes separately. This is
+not full Q3/Q4 coverage: rating aggregates, sparse/transposed targets,
+ranked non-ID pages, cache invalidation, disk persistence, reopening and
+amortization require additional profiles.
+
+The e90cf90 query runs failed before measurement due to local variable
+shadowing in the harness. c7a7563 fixes the error and adds a regression test;
+the earlier passing Q0 receipts remain valid only for their original revision.
