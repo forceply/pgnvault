@@ -67,3 +67,14 @@ this framing to null-enabled workloads. The five original final-FEN fixtures
 exercise standard replay, promotion, en passant, ordinary castling and Chess960.
 They do not establish full-corpus final-position parity or general SAN validation.
 No restricted comparator is rebuilt in this workflow.
+
+## P5 pretokenized variation replay
+The historical cross-engine run 49497072618 supplies exact move/branch digests
+for 100K, rich and extreme. Both runner architectures must agree. The
+historical marker format excludes null moves; a separate tagged framing
+(0 + little-endian u16 move, 1 open, 2 close, 3 game end) is verified by an
+original null-move fixture. This new framing is not yet qualified at scale.
+A nested/sibling fixture checks full FEN after moves and each restoration.
+Neither profile verifies annotation attachment, arbitrary FEN-rooted trees,
+full-corpus position identity, or end-to-end parsing. Only numeric historical
+receipts and dependency lock metadata are recovered, not restricted source.

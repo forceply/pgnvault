@@ -1,0 +1,172 @@
+{
+  "corpus": {
+    "name": "cbvault-extreme",
+    "source": {
+      "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/extreme-10000-native-v1.tar.zst",
+      "archive_sha256": "f7582c0262f0b35fc7d8282edaeea929eedaf20a3d65766dc3677160f1b4df44",
+      "publisher_games": 10000,
+      "manifest_mainline": 651314,
+      "manifest_all": 10807926
+    },
+    "sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+    "bytes": 509582178,
+    "games": 10000,
+    "plies": 651314,
+    "all_plies": 10807926,
+    "fingerprint": 14012946569409307999
+  },
+  "token_sha256": "94eb25044adac69b39907ca8b116455d06b960a47e0238dd03dcaf13699f02d7",
+  "branches": 1356489,
+  "scope": "pretokenized SAN and variation markers to canonical little-endian moves2 words plus fffd/fffe variation markers and ffff game separators; legal resolution and forward transition; output write and input tokenization excluded",
+  "raw": [
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 591058805,
+      "name": "gigachess",
+      "round": 0,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308384,
+      "user_s": 0.71,
+      "system_s": 0.13
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 618705791,
+      "name": "shakmaty",
+      "round": 0,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308180,
+      "user_s": 0.75,
+      "system_s": 0.11
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 618456920,
+      "name": "shakmaty",
+      "round": 1,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308188,
+      "user_s": 0.74,
+      "system_s": 0.12
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 586666286,
+      "name": "gigachess",
+      "round": 1,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308388,
+      "user_s": 0.71,
+      "system_s": 0.12
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 592061820,
+      "name": "gigachess",
+      "round": 2,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308388,
+      "user_s": 0.71,
+      "system_s": 0.14
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 620354203,
+      "name": "shakmaty",
+      "round": 2,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308188,
+      "user_s": 0.75,
+      "system_s": 0.12
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 617255723,
+      "name": "shakmaty",
+      "round": 3,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308188,
+      "user_s": 0.75,
+      "system_s": 0.11
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 592202659,
+      "name": "gigachess",
+      "round": 3,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308452,
+      "user_s": 0.73,
+      "system_s": 0.11
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 588904407,
+      "name": "gigachess",
+      "round": 4,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308448,
+      "user_s": 0.73,
+      "system_s": 0.11
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 619400769,
+      "name": "shakmaty",
+      "round": 4,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308188,
+      "user_s": 0.74,
+      "system_s": 0.12
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 619976355,
+      "name": "shakmaty",
+      "round": 5,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308188,
+      "user_s": 0.75,
+      "system_s": 0.12
+    },
+    {
+      "games": 10000,
+      "plies": 10807926,
+      "branches": 1356489,
+      "ns": 588673198,
+      "name": "gigachess",
+      "round": 5,
+      "sha256": "7f439e1e2ee3ea1799aa4a750a5241abc3ab65c898f9e9cf3968c51ac90374c4",
+      "peak_rss_kib": 308388,
+      "user_s": 0.71,
+      "system_s": 0.13
+    }
+  ],
+  "status": "exact-move-stream-parity",
+  "median_ns": {
+    "gigachess": 589981606.0,
+    "shakmaty": 619053280.0
+  }
+}
