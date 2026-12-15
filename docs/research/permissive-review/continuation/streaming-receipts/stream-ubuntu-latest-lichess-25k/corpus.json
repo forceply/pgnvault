@@ -1,0 +1,14 @@
+{
+  "name": "lichess-25k",
+  "source": {
+    "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+    "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+    "publisher_games": 121332
+  },
+  "sha256": "faedd63d0ab81187c32216e5095e1d9f448fdd4af98931d76db8c7e2b3ad16ea",
+  "bytes": 19039121,
+  "games": 25000,
+  "plies": 1658987,
+  "all_plies": 1658987,
+  "fingerprint": 17314564014667052818
+}

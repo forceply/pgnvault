@@ -1,0 +1,14 @@
+[
+  {
+    "candidate": "simd",
+    "parity": true,
+    "median_wall_MB_s": 293.03106230998037,
+    "median_rss_kib": 5496
+  },
+  {
+    "candidate": "scalar",
+    "parity": true,
+    "median_wall_MB_s": 272.76955153807626,
+    "median_rss_kib": 5480
+  }
+]

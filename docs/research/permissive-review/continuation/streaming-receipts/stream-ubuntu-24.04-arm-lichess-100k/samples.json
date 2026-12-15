@@ -1,0 +1,152 @@
+[
+  {
+    "candidate": "bragd",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 465521185
+    },
+    "wall_ns": 477942906,
+    "rss_kib": "1764",
+    "stderr": ""
+  },
+  {
+    "candidate": "disservin",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 236393881
+    },
+    "wall_ns": 239825342,
+    "rss_kib": "5056",
+    "stderr": ""
+  },
+  {
+    "candidate": "disservin",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 237102014
+    },
+    "wall_ns": 240755378,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "bragd",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 450661701
+    },
+    "wall_ns": 452623946,
+    "rss_kib": "1828",
+    "stderr": ""
+  },
+  {
+    "candidate": "bragd",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 451130458
+    },
+    "wall_ns": 452941287,
+    "rss_kib": "1828",
+    "stderr": ""
+  },
+  {
+    "candidate": "disservin",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 236747144
+    },
+    "wall_ns": 240233942,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "disservin",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 237497402
+    },
+    "wall_ns": 242076045,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "bragd",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 450784783
+    },
+    "wall_ns": 452772817,
+    "rss_kib": "1752",
+    "stderr": ""
+  },
+  {
+    "candidate": "bragd",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 455699954
+    },
+    "wall_ns": 457619079,
+    "rss_kib": "1828",
+    "stderr": ""
+  },
+  {
+    "candidate": "disservin",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 236317427
+    },
+    "wall_ns": 239982774,
+    "rss_kib": "5064",
+    "stderr": ""
+  }
+]

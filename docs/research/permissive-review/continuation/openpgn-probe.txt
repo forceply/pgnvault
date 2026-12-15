@@ -1,0 +1,5 @@
+decisive tag_status=0 move_status=0 tags=1 returned_items=3 consumed=25
+unknown tag_status=0 move_status=10 tags=1 returned_items=2 consumed=22
+variation tag_status=0 move_status=10 tags=1 returned_items=1 consumed=19
+brace-comment tag_status=0 move_status=0 tags=1 returned_items=3 consumed=35
+nag tag_status=0 move_status=0 tags=1 returned_items=3 consumed=28

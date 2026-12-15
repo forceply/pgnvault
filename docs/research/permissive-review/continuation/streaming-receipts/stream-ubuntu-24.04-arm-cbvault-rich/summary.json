@@ -1,0 +1,14 @@
+[
+  {
+    "candidate": "bragd",
+    "parity": true,
+    "median_wall_MB_s": 231.08075043597123,
+    "median_rss_kib": 1828
+  },
+  {
+    "candidate": "disservin",
+    "parity": true,
+    "median_wall_MB_s": 317.82280759503664,
+    "median_rss_kib": 5064
+  }
+]

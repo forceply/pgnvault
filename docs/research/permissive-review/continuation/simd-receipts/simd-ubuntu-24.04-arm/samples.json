@@ -1,0 +1,152 @@
+[
+  {
+    "candidate": "simd",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 247750306
+    },
+    "wall_ns": 264334015,
+    "rss_kib": "5060",
+    "stderr": ""
+  },
+  {
+    "candidate": "scalar",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 249259500
+    },
+    "wall_ns": 253578861,
+    "rss_kib": "5052",
+    "stderr": ""
+  },
+  {
+    "candidate": "scalar",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 248558267
+    },
+    "wall_ns": 253114056,
+    "rss_kib": "5060",
+    "stderr": ""
+  },
+  {
+    "candidate": "simd",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 247273813
+    },
+    "wall_ns": 251666019,
+    "rss_kib": "5048",
+    "stderr": ""
+  },
+  {
+    "candidate": "simd",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 246805784
+    },
+    "wall_ns": 251417153,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "scalar",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 249394501
+    },
+    "wall_ns": 253730485,
+    "rss_kib": "5060",
+    "stderr": ""
+  },
+  {
+    "candidate": "scalar",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 248215624
+    },
+    "wall_ns": 252693319,
+    "rss_kib": "5060",
+    "stderr": ""
+  },
+  {
+    "candidate": "simd",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 248162666
+    },
+    "wall_ns": 252772515,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "simd",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 246563693
+    },
+    "wall_ns": 250966395,
+    "rss_kib": "5064",
+    "stderr": ""
+  },
+  {
+    "candidate": "scalar",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 100000,
+      "plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "ns": 248348464
+    },
+    "wall_ns": 252811073,
+    "rss_kib": "5060",
+    "stderr": ""
+  }
+]

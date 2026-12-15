@@ -1,0 +1,4 @@
+5036:#if defined(__SSE2__) && (defined(__GNUC__) || defined(__clang__))
+5038:#elif (defined(__ARM_NEON) || defined(__ARM_NEON__)) && (defined(__GNUC__) || defined(__clang__))
+5287:#if defined(__SSE2__) && (defined(__GNUC__) || defined(__clang__))
+5314:#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && (defined(__GNUC__) || defined(__clang__))
