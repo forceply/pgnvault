@@ -1,0 +1,167 @@
+[
+  {
+    "candidate": "pgn-stats",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "comments": 9395,
+      "nags": 2474,
+      "variations": 0,
+      "ns": 294183250
+    },
+    "wall_ns": 309574722,
+    "rss_kib": "3128",
+    "stderr": ""
+  },
+  {
+    "candidate": "ailed",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 133261701
+    },
+    "wall_ns": 134524453,
+    "rss_kib": "1792",
+    "stderr": ""
+  },
+  {
+    "candidate": "ailed",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 130995887
+    },
+    "wall_ns": 132364128,
+    "rss_kib": "1804",
+    "stderr": ""
+  },
+  {
+    "candidate": "pgn-stats",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "comments": 9395,
+      "nags": 2474,
+      "variations": 0,
+      "ns": 288929536
+    },
+    "wall_ns": 290729269,
+    "rss_kib": "3128",
+    "stderr": ""
+  },
+  {
+    "candidate": "pgn-stats",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "comments": 9395,
+      "nags": 2474,
+      "variations": 0,
+      "ns": 288303731
+    },
+    "wall_ns": 290109521,
+    "rss_kib": "3128",
+    "stderr": ""
+  },
+  {
+    "candidate": "ailed",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 133567684
+    },
+    "wall_ns": 134988690,
+    "rss_kib": "1700",
+    "stderr": ""
+  },
+  {
+    "candidate": "ailed",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 133402518
+    },
+    "wall_ns": 134779863,
+    "rss_kib": "1804",
+    "stderr": ""
+  },
+  {
+    "candidate": "pgn-stats",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "comments": 9395,
+      "nags": 2474,
+      "variations": 0,
+      "ns": 287736831
+    },
+    "wall_ns": 289410513,
+    "rss_kib": "3124",
+    "stderr": ""
+  },
+  {
+    "candidate": "pgn-stats",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "comments": 9395,
+      "nags": 2474,
+      "variations": 0,
+      "ns": 285161256
+    },
+    "wall_ns": 286922116,
+    "rss_kib": "3128",
+    "stderr": ""
+  },
+  {
+    "candidate": "ailed",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 132006822
+    },
+    "wall_ns": 133265235,
+    "rss_kib": "1804",
+    "stderr": ""
+  }
+]

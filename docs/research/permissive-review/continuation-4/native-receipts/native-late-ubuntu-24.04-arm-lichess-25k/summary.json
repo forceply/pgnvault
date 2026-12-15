@@ -1,0 +1,14 @@
+[
+  {
+    "candidate": "pgn-stats",
+    "parity": true,
+    "median_wall_MB_s": 65.6273566423213,
+    "median_rss_kib": 3128
+  },
+  {
+    "candidate": "ailed",
+    "parity": true,
+    "median_wall_MB_s": 141.52907204164583,
+    "median_rss_kib": 1804
+  }
+]

@@ -78,3 +78,5 @@ Read in order (later decisions supersede earlier checkpoint language for the sam
 - [Continuation 3](continuation-3/README.md): separate Go lexical screen, Echecs adapter repair, exact narrowed eligible line ranges and consolidated disposition.
 
 Current recommendation: independent native Rust foundation, with only the explicitly scoped minipgn and Disservin reuse proposals eligible for later owner-authorized comparison. Whole-parser adoption not justified. This does not close competitive or provenance gates for the project. No implementation or source import authorized.
+
+- [Continuation 4](continuation-4/README.md): pgn-stats/Ailed native screens, additional native lead triage and 56-entry original discovery coverage index. Sopel97 remains a high-priority unqualified lead.

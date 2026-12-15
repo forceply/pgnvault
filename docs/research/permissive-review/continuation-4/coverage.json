@@ -1,0 +1,562 @@
+[
+  {
+    "repository": "freeeve/pgn",
+    "commit": "0f6e390609683ceab8da7d0dcadc62aa8ffad38b",
+    "tree": "06f2885c8bdc35c4880f526d0b5ae0960c6bcb31",
+    "reported_license": "MIT",
+    "status": "first-wave adapter configured; no copying approval",
+    "review_status": "measured-limited",
+    "review_evidence": "49427481764;49431007153",
+    "review_note": "owning/parallel legal profile, provenance HOLD"
+  },
+  {
+    "repository": "openpgn/openpgn",
+    "commit": "c732eec3a16dfedc45b8982e1a6d3e2f8b6acad5",
+    "tree": "db8c70161c627ec16873d2fb5215398e0b973f89",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "rejected-architecture",
+    "review_evidence": "continuation",
+    "review_note": "OpenPGN correctness failures"
+  },
+  {
+    "repository": "Disservin/chess-library",
+    "commit": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+    "tree": "f374aa654f7abc2ff8c98f75a3a24c6ff8f989d6",
+    "reported_license": "MIT",
+    "status": "first-wave adapter configured; no copying approval",
+    "review_status": "scoped-eligible",
+    "review_evidence": "continuation;49490367550;49490904176",
+    "review_note": "delimiterIndex only"
+  },
+  {
+    "repository": "PogSmok/pgn-reader",
+    "commit": "a14683c6c9af057adb5b5d026f0abb0e1bf6aee8",
+    "tree": "2a7ea934ebbd1a1f4ffb021b803b4c5804143235",
+    "reported_license": "Apache-2.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "excluded-full-parser",
+    "review_evidence": "continuation-4",
+    "review_note": "fixed 256 KiB viewer"
+  },
+  {
+    "repository": "Hyvok/chessparser",
+    "commit": "21ccccb3940eb576af01e715c636c4b0b3545c60",
+    "tree": "212f227223d1e0cff15c49ad35b67519736564bd",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "rejected-architecture",
+    "review_evidence": "49430513025;49491962323",
+    "review_note": "upstream correctness failures"
+  },
+  {
+    "repository": "fwttnnn/libpgn",
+    "commit": "502bc02905161d54f2705ac1be05d8f4466004e1",
+    "tree": "8fb799089a820a2cea58c4163e014c286201a816",
+    "reported_license": "ISC",
+    "status": "adapter required; no copying approval",
+    "review_status": "failed-hold",
+    "review_evidence": "49428933405;continuation-2",
+    "review_note": "crashes, relicensing unresolved"
+  },
+  {
+    "repository": "YashBhalodi/chessnote",
+    "commit": "1c40214a24a6788e9e2fb619d7185a79cafb8405",
+    "tree": "6b57e5aebf69acfe99f4e5f5d6dca9845e3aaa14",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-limited",
+    "review_evidence": "49427856924",
+    "review_note": "owning count screen, some failures"
+  },
+  {
+    "repository": "LucCPP/PhiltGeN",
+    "commit": "f08a3d338b45ba0a3de64dfc57a6357c7f802ee9",
+    "tree": "003c470a2633d0522b1eba6d96b6d0e33e5106fb",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-range",
+    "review_evidence": "continuation-4",
+    "review_note": "metadata filter/copy only"
+  },
+  {
+    "repository": "SamruddhBorker/pgn-stats",
+    "commit": "88066ee2ec0cbbd73a81bce07ecc1341996d0176",
+    "tree": "8202bc36bd46df05d5f3016c8bebcf43db0a43e7",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49494445053",
+    "review_note": "correct limited counters, slow"
+  },
+  {
+    "repository": "AnglerfishChess/esca",
+    "commit": "ab01bfc3705d3d01e5f8316e70e1880c6f3dce08",
+    "tree": "80b8ddf1ed096b520933b898f6094c2e10656f20",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-limited",
+    "review_evidence": "49428701236",
+    "review_note": "owning tree, provenance HOLD"
+  },
+  {
+    "repository": "snowdrop4/spooky-chess",
+    "commit": "7eba6c1dd744c222325d25defc6b83990a9e6a40",
+    "tree": "6919b4318aa10fad2687ecd864a25a8f9ddd344f",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "wrapper",
+    "review_evidence": "continuation-4",
+    "review_note": "tree-sitter grammar dependency, grammar screen pending"
+  },
+  {
+    "repository": "dotneB/duckdb-chess",
+    "commit": "0aadec5bf1c4cd747965f18555396940506ba4d2",
+    "tree": "b0c60a8eeff819a8ac763ba40f0d5af48906e52b",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "wrapper",
+    "review_evidence": "continuation-4",
+    "review_note": "pgn-reader/shakmaty dependent application"
+  },
+  {
+    "repository": "luisfer-cli/pgnix",
+    "commit": "56a7010588ba6f18e41e9c285a7087bc3ec00ef5",
+    "tree": "bd8b8367bf2c2f2e831dd7ddfb443d1aa09582aa",
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "external only, verify rights before source"
+  },
+  {
+    "repository": "echecsjs/pgn",
+    "commit": "a7ce1adde4cfd9764512e0d1106347dbdccfea03",
+    "tree": "0badf44f07d7a0699d7180c793997acdb82f267f",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49493616966",
+    "review_note": "owning count only"
+  },
+  {
+    "repository": "gflohr/streaming-pgn-parser",
+    "commit": "5f18231b1b9dcbf772fc3d391edae48f391201a4",
+    "tree": "e03edf3aac773816b924d93ff8aa43991a760fa2",
+    "reported_license": "NOASSERTION",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "external only"
+  },
+  {
+    "repository": "JeffML/chessPGN",
+    "commit": "b68a39a964116d57d75c4c14ca01ff6541244685",
+    "tree": "af0b746ff83fce86b25680ec775f85440fa9a31f",
+    "reported_license": "NOASSERTION",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-or-unclear",
+    "review_evidence": "",
+    "review_note": "route separate research; no source reuse"
+  },
+  {
+    "repository": "mliebelt/pgn-parser",
+    "commit": "17427aa04aa82c962c91794aa7bbf2c16a01980c",
+    "tree": "eb0e8b209851a706a5b06560a31f4e51806dd9fb",
+    "reported_license": "Apache-2.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-limited",
+    "review_evidence": "49427856924",
+    "review_note": "JS owning count screen, failures"
+  },
+  {
+    "repository": "mcoria/gardel",
+    "commit": "8bd5363848d8b43044d72493706b651962b8340c",
+    "tree": "c86347777cafd312d1dbb782827c7ca7a3d7cec3",
+    "reported_license": "BSD-3-Clause",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Java codec, scope and benchmarks unresolved"
+  },
+  {
+    "repository": "bhlangonijr/chesslib",
+    "commit": "12dac82e072696c209143f3b10a440044da9531b",
+    "tree": "6c3714d25bafa0f1643e3f9f55b342a6aa80857e",
+    "reported_license": "Apache-2.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Java legal model and PGN, separate workloads"
+  },
+  {
+    "repository": "walia6/chesslib",
+    "commit": "eebe758d496a663da5909db9a586726b134cc177",
+    "tree": "9f711dc5fa4518f011a89b9d0003d706af2f04be",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Java engine claim, isolate PGN"
+  },
+  {
+    "repository": "Dev-Siri/jpgn-parser",
+    "commit": "c3cfe20f23c9da1a4b6cbd88f5933d5903f76bd7",
+    "tree": "d741efbd0c0bb4ac29dbebc6462389cdc831c180",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Java parser"
+  },
+  {
+    "repository": "RJurjevic/VafraChessDB",
+    "commit": "bcb0577692a484b5f9d906347f1c1a44b796627e",
+    "tree": "c25c07135892fa0965600657561f0833345d6efd",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-range",
+    "review_evidence": "continuation-4",
+    "review_note": "streaming metadata/SQLite app"
+  },
+  {
+    "repository": "TimHanewich/TimHanewich.Chess",
+    "commit": "7c482d925a7f892e05bae6a11349b908edf94bfb",
+    "tree": "7b94b8f76efa93f301252e6c1e744dca5ef4027e",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "C# codec"
+  },
+  {
+    "repository": "fianchettochess/ChessCore",
+    "commit": "694c81d62e9b25a5b0222776199bd6b615e230b5",
+    "tree": "560890a25c2b52d2896631f194ab7ca928088b3e",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49492093584",
+    "review_note": "Swift owning count screen"
+  },
+  {
+    "repository": "tigerpixel/PGNParser",
+    "commit": "fb05e0d0af9387a1a5af756e779f8a20e25f37b0",
+    "tree": "b5a35d15a79018e64a17e185946223e43854c580",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Swift PGN/PDN"
+  },
+  {
+    "repository": "neroist/pgn",
+    "commit": "6210bd75487bcaf010e7e6d0b7fb6799f1a9dab4",
+    "tree": "13a7c1ad111bb2508880e4ab1f7aed7ac792ed94",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Odin parser"
+  },
+  {
+    "repository": "niklasf/rust-pgn-reader",
+    "commit": "fdc2ebc102566fd011122c9e807975fd68b5e0d9",
+    "tree": "38680340d65136aba2320f9812655b74f3ec1ac2",
+    "reported_license": "GPL-3.0",
+    "status": "first-wave adapter configured; no copying approval",
+    "review_status": "restricted-measured",
+    "review_evidence": "49433660723;49431007153",
+    "review_note": "external only, later restricted review separate"
+  },
+  {
+    "repository": "niklasf/shakmaty",
+    "commit": "a5e14dd26c20d95bf41be0bb5e9165400e345fe6",
+    "tree": "9076a00d2c77cae9fc924574b8c00b46650ae9f0",
+    "reported_license": "GPL-3.0",
+    "status": "first-wave adapter configured; no copying approval",
+    "review_status": "restricted-measured",
+    "review_evidence": "49429740501",
+    "review_note": "external pretokenized semantic comparison"
+  },
+  {
+    "repository": "niklasf/python-chess",
+    "commit": "0ae24c0791c05276a67fa1f54b8170f051168ce3",
+    "tree": "66aad740e34fa7a5cc937f1f5dfefdce3cbe60fe",
+    "reported_license": "GPL-3.0",
+    "status": "first-wave adapter configured; no copying approval",
+    "review_status": "restricted-measured",
+    "review_evidence": "49427481764",
+    "review_note": "external only"
+  },
+  {
+    "repository": "moritzmyrz/ply",
+    "commit": "771d751329f2843ce6933bf001a0a4f88dc7d6e9",
+    "tree": "295f61eb42c105c6863f93d6d41ac531c0b0927a",
+    "reported_license": "GPL-3.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-pending",
+    "review_evidence": "",
+    "review_note": "external only, no source reuse"
+  },
+  {
+    "repository": "polpena/chess_parser",
+    "commit": "d7c667708c40582c3c875bb12b7225e01455c57b",
+    "tree": "daa00c7da6913e55cfcc7f61af70335fb033089d",
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "no verified license, external only"
+  },
+  {
+    "repository": "lucasgiumarra/pgn_parser",
+    "commit": "9a2a205e28f92dbdbed786e8c8ab0b68160b9551",
+    "tree": "e03534125c3899026b2f8e7c51fe4ed06c9f67ed",
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "no verified license, external only"
+  },
+  {
+    "repository": "CorentinGS/chess",
+    "commit": "f99b6df178dcd37b97553cd9f131c3029caac515",
+    "tree": "228d35488b1adcd16a5e0241834392be5185e0bf",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49492093584;49493058893;49493327779",
+    "review_note": "owning and lexical screens"
+  },
+  {
+    "repository": "iigorr/pgn.net",
+    "commit": "ce04637dc9279569783e8b6202208e0af1e03f0f",
+    "tree": "b5952df2ff9c9cd68e2d86fa527cd24634c5bcfa",
+    "reported_license": "NOASSERTION",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "no verified license, external only"
+  },
+  {
+    "repository": "Anant-Siwach/zbase",
+    "commit": "439586d42be33b7fbe24bc43c5d5812207457901",
+    "tree": "56bc34d435c6a44bbf5ddb7b00c3f72c8cd07526",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-range",
+    "review_evidence": "continuation-4",
+    "review_note": "Swift app range/writer"
+  },
+  {
+    "repository": "KorieDrakeChaney/w-pgn",
+    "commit": "58e8007793225728cfecf038507f00e43d7b3aff",
+    "tree": "e63335f1bb782fbfa256ba7de06c80a0986c292e",
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "no verified license, external only"
+  },
+  {
+    "repository": "lakinwecker/pgn-lexer",
+    "commit": "8971ecdd5a53e2e72caa24abcdc2164f61e80da9",
+    "tree": "21633b6c540fbd28ad68b6d3106b077c5f80c5ba",
+    "reported_license": "GPL-3.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-measured",
+    "review_evidence": "49432730362",
+    "review_note": "external CLI, limited count profile"
+  },
+  {
+    "repository": "hwiechers/chess_pgn_parser",
+    "commit": null,
+    "tree": null,
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "no verified license, external only"
+  },
+  {
+    "repository": "BlueZeeKing/pgn-rs",
+    "commit": null,
+    "tree": null,
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "pin missing, external only"
+  },
+  {
+    "repository": "hyperchessbot/pgnparse",
+    "commit": "474af79df53dbed11a02e7e77bdba504a64692c0",
+    "tree": "d457ec58de4f92fd4fba0a282a95cc1663dd79a7",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "wrapper",
+    "review_evidence": "continuation-3",
+    "review_note": "pgn-reader/shakmaty"
+  },
+  {
+    "repository": "Ailed-AI/ailed-soulsteal",
+    "commit": "9f5f1793757872bfe5ca4f740360561155ab4dd1",
+    "tree": "e2ffcef488be47dea899a1bde31550530a59ad01",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49494445053",
+    "review_note": "rich count failure, restricted dependency"
+  },
+  {
+    "repository": "tigerros/rpgn",
+    "commit": "a9fe01e4ec8b5fd2a716232715368cab86cd07c1",
+    "tree": "281c9fa1acd77d53323b33f3e199a4197148e540",
+    "reported_license": "GPL-3.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-pending",
+    "review_evidence": "",
+    "review_note": "external only"
+  },
+  {
+    "repository": "rolandwalker/tree-sitter-pgn",
+    "commit": "85fb5a2f09dbd70b0028c04c4177d2e20979211e",
+    "tree": "59736736ed4cfb576209c2d854c1ade95d40d7cc",
+    "reported_license": null,
+    "status": "adapter required; no copying approval",
+    "review_status": "pending-no-license",
+    "review_evidence": "",
+    "review_note": "grammar, license unresolved"
+  },
+  {
+    "repository": "prawnydagrate/rschess",
+    "commit": "264eb30e701ddadce91554496640453828f012a6",
+    "tree": "00925e44dd09021e5e4bd3b3654522b2020fcacf",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "initial review",
+    "review_note": "Rust own board, no matched benchmark"
+  },
+  {
+    "repository": "mwo-dk/bragd",
+    "commit": "e0f56acaa355b75800ac497a74830402ab5c955a",
+    "tree": "761a61af273663bc819986be63606d7958e322e6",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "measured-rejected",
+    "review_evidence": "49490367550;continuation",
+    "review_note": "Bragd"
+  },
+  {
+    "repository": "MortenLohne/pgn-traits",
+    "commit": "54708cc028552ef80678623beb81226c48b17ae4",
+    "tree": "ec35831b312785ec21d6ed355f504feffbc1d1b0",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "excluded-not-parser",
+    "review_evidence": "continuation-4",
+    "review_note": "traits only"
+  },
+  {
+    "repository": "kevinludwig/pgn-parser",
+    "commit": "0b325294993c7a8b731d29943e0e0961928d56c3",
+    "tree": "53d3e09eb71ddeca88daad6cd9ebaf2d4653d06b",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "PEG JS parser"
+  },
+  {
+    "repository": "dv16sen/chess-pgn",
+    "commit": "fda01d07449a372d6f431d20d10ab9f3219d63d2",
+    "tree": "dec930d6d6a255a598fd77d07d078420635d2489",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "TS parser, metadata rename noted"
+  },
+  {
+    "repository": "jhlywa/chess.js",
+    "commit": "d43e6683efeefbd07f8c53e8e7a47c62cf612439",
+    "tree": "a57bd2845c539a3f6f588bc16955ed55531c7e36",
+    "reported_license": "BSD-2-Clause",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "JS legal model/codec"
+  },
+  {
+    "repository": "shaack/cm-pgn",
+    "commit": "cef45d3f2d5ce674133f73c9dbeaf1eab1685324",
+    "tree": "b0f366f86b763d5378478b287da043507ecc7964",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "JS parser/writer"
+  },
+  {
+    "repository": "jackstenglein/pgn-parser",
+    "commit": "03eb080e7680c8be3d7dd0801050376a5ae1ef09",
+    "tree": "05bb052b3ce02c11a81f13475b1d0d8a2626692c",
+    "reported_license": "Apache-2.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "fork-pending",
+    "review_evidence": "continuation-4",
+    "review_note": "fork of mliebelt, distinguish changes"
+  },
+  {
+    "repository": "RchrdHndrcks/gochess",
+    "commit": "132d0702a08d3dd68a900be253908e22d42f5e88",
+    "tree": "0d2f844c6ae239815deb221c06e1df6283ddeaaf",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "pending",
+    "review_evidence": "",
+    "review_note": "Go engine/variants"
+  },
+  {
+    "repository": "OhMyDitzzy/LazyChess",
+    "commit": "b74f359b100125aed82fc0788312bbc60e0a1c2c",
+    "tree": "255afadfec71847c29c148730736764fd0971fa5",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "excluded-full-parser",
+    "review_evidence": "continuation-4",
+    "review_note": "one-game line parser, not database stream"
+  },
+  {
+    "repository": "Sopel97/chess_pos_db",
+    "commit": "ceaa001725c6206830bbe116c5d1bbb13743736d",
+    "tree": "f2dee77dda197809347c6b94f0dae294f258e1c9",
+    "reported_license": "MIT",
+    "status": "adapter required; no copying approval",
+    "review_status": "priority-pending",
+    "review_evidence": "continuation-4",
+    "review_note": "Sopel high-speed Windows reader"
+  },
+  {
+    "repository": "Isarhamster/chessx",
+    "commit": "c7d815796e977c1ededef515d6db00bff326bd8d",
+    "tree": "b8d92681b2c8eb3b3df7e70654bee86da0d0a7a7",
+    "reported_license": "GPL-2.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-pending",
+    "review_evidence": "",
+    "review_note": "external only"
+  },
+  {
+    "repository": "franciscoBSalgueiro/en-croissant",
+    "commit": "df84b61576dc50d7c3a37ab102f83dfe146bb10f",
+    "tree": "6bc5a7ebc6fee82b00b99dfc8b5aead453b7f92c",
+    "reported_license": "GPL-3.0",
+    "status": "adapter required; no copying approval",
+    "review_status": "restricted-pending",
+    "review_evidence": "",
+    "review_note": "external only"
+  }
+]
