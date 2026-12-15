@@ -40,8 +40,8 @@ def build(name):
   run([str(v/'bin/pip'),'install',str(u)])
   (e/(name+'-pip-freeze.txt')).write_text(subprocess.check_output([str(v/'bin/pip'),'freeze'],text=True))
  elif name=='rustychess':
-  run(['cargo','build','--release','-p','rustychess-core','--example','pgn_check'],u)
-  shutil.copy(u/'target/release/examples/pgn_check',d/(name+'-bin'))
+  run(['cargo','build','--release','--target-dir',str(p/'target'),'-p','rustychess-core','--example','pgn_check'],u)
+  shutil.copy(p/'target/release/examples/pgn_check',d/(name+'-bin'))
  elif name=='chal':
   run(['cargo','build','--release','-p','chal-db','--example','import_bench'],u)
   shutil.copy(u/'target/release/examples/import_bench',d/(name+'-bin'))
@@ -51,6 +51,6 @@ for name in os.environ.get('OBSCURE_ONLY',','.join(pins)).split(','):
  try:
   build(name);out[name]=dict(status='built',repository=pins[name][0],revision=pins[name][1])
  except Exception as exc:
-  out[name]=dict(status='build-failed',repository=pins[name][0],revision=pins[name][1],error=str(exc),diagnostic=getattr(exc,'stderr','')[-1800:])
+  out[name]=dict(status='build-failed',repository=pins[name][0],revision=pins[name][1],error=str(exc),diagnostic=getattr(exc,'stderr','')[-12000:])
  print(name,out[name]['status'],flush=True)
  (e/'obscure-build.json').write_text(json.dumps(out,indent=2)+'\n')
