@@ -1,16 +1,128 @@
 {
   "schema": 1,
   "comparators": [
-    {"id":"winapi","pin":"75edbbe048bd99c2fc2609dc4a7e60a0a3985779","lane":"isolated-oracle","profiles":["P2"],"status":"pending"},
-    {"id":"reader-release","pin":"pgn-reader=0.29.2;shakmaty=0.30.3","lane":"isolated-oracle","profiles":["P1","P2","P3","P4","P5","P7"],"status":"pending"},
-    {"id":"reader-dev","pin":"a5e14dd26c20d95bf41be0bb5e9165400e345fe6","lane":"isolated-oracle","profiles":["P1","P2","P3","P4","P5","P7"],"status":"pending"},
-    {"id":"minipgn","pin":"aee93c2a915abb5446178aba3a3ee338b5196336","lane":"permissive-benchmark","profiles":["P2","P3"],"status":"pending"},
-    {"id":"disservin","pin":"e6ef6b7a54a38534864f4cdafe8354162cd3e23e","lane":"permissive-benchmark","profiles":["P3","P4"],"status":"pending"},
-    {"id":"cbvault-historical","pin":"1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9","lane":"internal","profiles":["P0","P6"],"status":"pending"},
-    {"id":"cbvault-current","pin":null,"lane":"internal","profiles":["P0","P6"],"status":"pin-required"},
-    {"id":"gigachess","pin":null,"historical_release":"0.5.1","lane":"internal","profiles":["P4","P5"],"status":"pin-required"},
-    {"id":"chessdb-exec","pin":null,"lane":"internal","profiles":["Q0","Q1","Q2","Q3","Q4"],"status":"pin-required"}
+    {
+      "id": "winapi",
+      "pin": "75edbbe048bd99c2fc2609dc4a7e60a0a3985779",
+      "lane": "isolated-oracle",
+      "profiles": [
+        "P2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "reader-release",
+      "pin": "pgn-reader=0.29.2;shakmaty=0.30.3",
+      "lane": "isolated-oracle",
+      "profiles": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P7"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "reader-dev",
+      "pin": "a5e14dd26c20d95bf41be0bb5e9165400e345fe6",
+      "lane": "isolated-oracle",
+      "profiles": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P7"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "lane": "permissive-benchmark",
+      "profiles": [
+        "P2",
+        "P3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "disservin",
+      "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+      "lane": "permissive-benchmark",
+      "profiles": [
+        "P3",
+        "P4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "lane": "internal",
+      "profiles": [
+        "P0",
+        "P6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "cbvault-current",
+      "pin": null,
+      "lane": "internal",
+      "profiles": [
+        "P0",
+        "P6"
+      ],
+      "status": "pin-required"
+    },
+    {
+      "id": "gigachess",
+      "pin": null,
+      "historical_release": "0.5.1",
+      "lane": "internal",
+      "profiles": [
+        "P4",
+        "P5"
+      ],
+      "status": "pin-required"
+    },
+    {
+      "id": "chessdb-exec",
+      "pin": null,
+      "lane": "internal",
+      "profiles": [
+        "Q0",
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4"
+      ],
+      "status": "pin-required"
+    },
+    {
+      "id": "gigachess-historical",
+      "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "source_tag_commit": "76dab009047e4e852b204f230fa4eb25ac49e82c",
+      "lane": "internal",
+      "profiles": [
+        "P4-pretokenized-standard-moves2"
+      ],
+      "status": "historical-requalification"
+    }
   ],
-  "challenge": ["pgn-reader-0.9.0","pgn-reader-0.26.0","pgn-lexer","Rookt","Sopel97","pgn-extract-26-08","CQL","libscid","Bragd"],
+  "challenge": [
+    "pgn-reader-0.9.0",
+    "pgn-reader-0.26.0",
+    "pgn-lexer",
+    "Rookt",
+    "Sopel97",
+    "pgn-extract-26-08",
+    "CQL",
+    "libscid",
+    "Bragd"
+  ],
   "note": "Profiles are intended admission targets, not assertions of equivalence. Every row requires an independent adapter qualification. No source import authorized."
 }

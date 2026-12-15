@@ -53,3 +53,17 @@ Known failures (including silent embedded NUL truncation) disqualify general
 lossless/diagnostic claims. Exact numeric diagnostic exit codes are adapter
 conventions, not a mandated production interface. Recovery behavior is not yet
 specified. These observations must not be used to promote a parser.
+
+## P4 pretokenized replay
+The historical released GigaChess 0.5.1 crate and exact previously recorded Cargo
+lock are used, not a current development head. Existing cross-engine receipts
+from 49429740501 supply the expected standard mainline move-word digest for
+25K/100K/rich. Both historical runner classes must agree before a digest is used.
+Token extraction is independently reproduced and hash checked; preparation is
+reported separately. The new whole-process profile includes reading tokens and
+writing little-endian words, unlike historical internal-only timing. The legacy
+ffff separator is valid here only because null moves are excluded. Do not extend
+this framing to null-enabled workloads. The five original final-FEN fixtures
+exercise standard replay, promotion, en passant, ordinary castling and Chess960.
+They do not establish full-corpus final-position parity or general SAN validation.
+No restricted comparator is rebuilt in this workflow.

@@ -1,0 +1,62 @@
+name: Permanent P4 semantic baseline
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['lab/permanent/semantic/**', 'lab/permanent/semantic_*.py', 'lab/permanent/semantic_fixtures.json', '.github/workflows/permanent-semantic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        corpus: [lichess-25k, lichess-100k, cbvault-rich]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Prepare immutable corpus
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+      - name: Replay independent rebuilds
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          cp lab/permanent/semantic/Cargo.lock evidence/
+          lscpu > evidence/cpu.txt
+          python3 -B lab/permanent/semantic_baseline.py "$CORPUS" "$RUNNER_TEMP/corpus/input.pgn" "$RUNNER_TEMP/semantic"
+      - name: Collect sanitized receipts
+        if: always()
+        run: |
+          for file in plan.json build.json receipt.json A/fixtures.json A2/fixtures.json; do
+            if test -f "$RUNNER_TEMP/semantic/$file"; then
+              mkdir -p "evidence/$(dirname "$file")"
+              cp "$RUNNER_TEMP/semantic/$file" "evidence/$file"
+            fi
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: semantic-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: evidence/
+          if-no-files-found: error
