@@ -1,7 +1,7 @@
-name: Competitive SAN semantic scale lab
+name: Competitive SAN semantic tree lab
 on:
   push:
-    branches: [research/oracle-semantic-scale-20261215]
+    branches: [research/oracle-semantic-tree-20261215]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-1m, cbvault-standard, cbvault-extreme]
+        corpus: [lichess-100k, cbvault-rich, cbvault-extreme]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
