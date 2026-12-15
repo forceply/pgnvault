@@ -21,7 +21,7 @@ def main():
     p.add_argument('--cbvault',required=True,type=pathlib.Path)
     p.add_argument('--output',required=True,type=pathlib.Path)
     p.add_argument('--sizes',nargs='+',type=int,default=[25000,100000,1000000])
-    p.add_argument('--repeats',type=int,default=9)
+    p.add_argument('--repeats',type=int,default=12)
     a=p.parse_args()
     here=pathlib.Path(__file__).resolve().parent
     blob=subprocess.check_output(['git','-C',str(a.cbvault),'show',REV+':'+PATH])
@@ -39,7 +39,7 @@ def main():
 fn main(){for path in std::env::args_os().skip(1){
  let b=std::fs::read(path).unwrap();
  let a=scanner::ranges::<false>(&b).unwrap(); let w=scanner::ranges::<true>(&b).unwrap();
- assert_eq!(a,w); for (i,r) in a.iter().enumerate(){if i>0{print!(",")} print!("[{},{}]",r.start,r.end);}println!();
+ assert_eq!(a,w); assert_eq!(a,scanner::ranges_bulk(&b).unwrap()); for (i,r) in a.iter().enumerate(){if i>0{print!(",")} print!("[{},{}]",r.start,r.end);}println!();
 }}
 ''')
         probe=d/'probe';subprocess.run(['rustc',*out['flags'],str(d/'probe.rs'),'-o',str(probe)],check=True)
@@ -60,9 +60,9 @@ fn main(){for path in std::env::args_os().skip(1){
                 rounds={}
                 for line in raw.splitlines():
                     r,k,ns=line.split('\t');rounds.setdefault(int(r),{})[k]=int(ns)
-                assert len(rounds)==a.repeats and all(len(x)==3 for x in rounds.values())
-                med={k:statistics.median(x[k] for x in rounds.values()) for k in ['cbvault','scalar','word']}
-                ratios={k:statistics.median(x['cbvault']/x[k] for x in rounds.values()) for k in ['scalar','word']}
+                assert len(rounds)==a.repeats and all(len(x)==4 for x in rounds.values())
+                med={k:statistics.median(x[k] for x in rounds.values()) for k in ['cbvault','scalar','word','bulk']}
+                ratios={k:statistics.median(x['cbvault']/x[k] for x in rounds.values()) for k in ['scalar','word','bulk']}
                 out['cases'].append(dict(mode=mode,corpus=c,raw_rounds=rounds,median_ns=med,paired_speedup=ratios,exact_output_validation=True))
                 print(n,mode,med,ratios,flush=True)
                 a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(out,indent=2)+'\n')

@@ -4,3 +4,6 @@ Original implementation based on public PGN import grammar and independent gener
 Compare against exact CBVault 0.6.0 splitter only on common-domain synthetic inputs with identical ordered ranges. New grammar cases are a separate correctness probe and not included in comparative timings. The paired harness rotates order, includes allocation and drop, excludes file read and untimed exact validation. One worker; 25K/100K/1M short plain/annotated plus 25K/100K synthetic 80-ply workloads. No claim of full PGN parser speed or production representativeness. Long inputs are synthetic repetitive legal moves and are not game-termination/draw adjudication evidence.
 
 S0 is an experiment, not selection. No dependencies, production change, package release or code import. All OpenSpec gates remain open. Continue independently qualified provenance/competitive work.
+
+## S1 successor
+Adds a bulk ordinary-movetext scan to avoid token-by-token overhead while recognizing result tokens only at exact boundaries and returning to the shared structural state machine at special characters. Differential test against S0 on 20,000 deterministic mixed-token byte sequences plus all prior independent fixtures. The paired harness now rotates four implementations over twelve repetitions. S1 is experimental; no streaming, conformance, or adoption claim.
