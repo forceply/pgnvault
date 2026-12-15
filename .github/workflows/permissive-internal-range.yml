@@ -1,0 +1,49 @@
+name: Independent CBVault range baseline
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/internal-range/**', '.github/workflows/permissive-internal-range.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        corpus: [lichess-25k, cbvault-rich]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Measure existing range splitter
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/adapter"
+          rustup toolchain install 1.97.1 --profile minimal
+          { uname -a; lscpu; rustc --version; git rev-parse HEAD; git -C cbvault-src rev-parse HEAD HEAD^{tree}; sha256sum cbvault-src/crates/cbvault/src/pgn/split.rs; } > evidence/environment.txt
+          cp cbvault-src/crates/cbvault/src/pgn/split.rs "$RUNNER_TEMP/adapter/split.rs"
+          cp lab/permissive-review/internal-range/main.rs "$RUNNER_TEMP/adapter/main.rs"
+          rustc --edition=2024 -O "$RUNNER_TEMP/adapter/main.rs" -o "$RUNNER_TEMP/candidate"
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          python3 lab/permissive-review/internal-range/check.py "$RUNNER_TEMP/corpus" evidence "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: internal-range-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: evidence/
