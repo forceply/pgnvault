@@ -43,3 +43,21 @@ Raw-copy and canonical writer SHALL have separate contracts.
 - **GIVEN** exact paired benchmarks and independent correctness evidence
 - **WHEN** a component or public performance claim is proposed
 - **THEN** measured comparable outputs, uncertainty, pins and attribution are retained and applicable reviewer/owner approval obtained before reuse, migration or release.
+
+## Requirement: ForcePly-native performance-first execution
+The independently usable core SHALL permit direct use of qualified GigaChess and native moves2/Board96 processing. Modularity SHALL NOT require generic token/SAN objects, alternate move encoding, intermediate owning trees, or dynamic dispatch on native hot paths. Raw event APIs SHALL be explicit selectable outputs, not mandatory internal boundaries.
+### Scenario: Native semantic consumption
+- **GIVEN** a caller requests canonical moves2, native replay or query results
+- **WHEN** processing a lawful corpus
+- **THEN** the implementation may fuse lexical recognition and native semantics, avoids unnecessary materialization/conversions, and retains exact applicable output and validation obligations.
+### Scenario: Architectural candidate comparison
+- **GIVEN** alternative direct and staged paths with equivalent work
+- **WHEN** choosing the production path
+- **THEN** independent paired throughput, latency, allocation and resource measurements justify the selected design; no generic abstraction is preferred solely for portability to other chess engines.
+
+## Requirement: Competitive performance leadership
+Stable release SHALL require measured parity with the best credible qualified external reference irrespective of license and measured leadership among qualified permissive references on principal comparable workloads, subject only to explicit owner-approved scoped exceptions.
+### Scenario: Qualification and claims
+- **GIVEN** matched outputs, fair compiler settings, exact source/corpus pins, paired runs and a predeclared measurement uncertainty rule
+- **WHEN** comparing performance across principal profiles and platforms
+- **THEN** parity and leadership are assessed per comparable profile, no material regression is hidden by aggregation, and claims describe only demonstrated results; ties or failures are disclosed. Additional query capabilities do not waive parser gates.

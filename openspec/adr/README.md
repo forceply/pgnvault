@@ -5,3 +5,5 @@
 - [0003: PGN source authority and optional acceleration](0003-source-authority.md)
 
 These are guardrails, not a frozen implementation or public API.
+
+- [0004: ForcePly-native performance-first core](0004-native-performance-first.md)
