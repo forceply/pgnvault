@@ -35,8 +35,13 @@ public:
         else std::cout.put('\n');
     }
 };
+template<std::size_t N>
+static int parse(std::istream& input, Visitor& visitor) {
+    chess::pgn::StreamParser<N> parser(input);
+    return parser.readGames(visitor) ? 2 : 0;
+}
 int main(int argc,char**argv) {
-    if(argc!=3) return 3;
+    if(argc!=3 && argc!=4) return 3;
     std::ios::sync_with_stdio(false);
     std::string_view mode=argv[1];
     if(mode!="headers" && mode!="san") return 3;
@@ -48,8 +53,18 @@ int main(int argc,char**argv) {
         input=&file;
     }
     Visitor v(mode=="headers");
-    chess::pgn::StreamParser parser(*input);
-    if(parser.readGames(v)) return 2;
+    int rc=0;
+    if(argc==3) {
+        chess::pgn::StreamParser parser(*input);
+        rc=parser.readGames(v) ? 2 : 0;
+    } else {
+        std::string_view size=argv[3];
+        if(size=="256") rc=parse<256>(*input,v);
+        else if(size=="1024") rc=parse<1024>(*input,v);
+        else if(size=="4096") rc=parse<4096>(*input,v);
+        else return 3;
+    }
+    if(rc) return rc;
     std::cout.flush();
     return std::cout ? 0:4;
 }

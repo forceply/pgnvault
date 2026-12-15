@@ -57,3 +57,13 @@ qualification, or approval to defer any remaining workload.
 
 Scaffold run 49551411911 failed overall: Linux and Windows passed, macOS
 cancelled. No macOS performance claim or cross-platform gate closure.
+
+## Core fixture extension
+
+P5 FEN-rooted promotion, en-passant and Chess960 branch restoration fixtures
+pass locally. Full-corpus tagged-stream validation has been implemented but
+requires hosted results. P7 refill-capacity challenge passed 28 of 42 checks;
+4096-capacity configuration failed and its support status is unverified.
+Arbitrary chunk/diagnostic coverage remains open. macOS gate runner label
+changed to macos-latest, which has succeeded for scaffold jobs, not yet for
+the new gate test run. No platform requirement waived.

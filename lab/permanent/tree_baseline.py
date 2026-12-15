@@ -1,5 +1,6 @@
 """Pretokenized branch replay; frozen independent historical cross-engine digests."""
 import argparse
+import hashlib
 import json
 import pathlib
 import subprocess
@@ -41,7 +42,7 @@ def fixtures(exe,work):
     cases=json.loads((ROOT/'tree_fixtures.json').read_text())
     observations=[]
     for c in cases:
-        p=work/'fixture.txt';p.write_text(c['san']+'\n')
+        p=work/'fixture.txt';p.write_text(('\t'.join(c[k] for k in ('variant','fen','san')) if c['mode']=='tree-fen-fixture' else c['san'])+'\n')
         x=subprocess.run([str(exe),c['mode'],str(p)],capture_output=True,timeout=15)
         if 'expected_hex' in c:
             actual=x.stdout.hex();expected=c['expected_hex']
@@ -50,6 +51,41 @@ def fixtures(exe,work):
         observations.append(dict(name=c['name'],exit=x.returncode,actual=actual,expected=expected,exact=x.returncode==0 and actual==expected))
     write(work/'fixtures.json',observations)
     return all(x['exact'] for x in observations)
+
+def framed_identity(path):
+    """Decode tagged output and project to the frozen null-free historical stream."""
+    h=hashlib.sha256();games=plies=branches=depth=0;last=None
+    with path.open('rb') as f:
+        while tag:=f.read(1):
+            last=tag
+            if tag==b'\x00':
+                word=f.read(2)
+                if len(word)!=2 or word in (b'\xfd\xff',b'\xfe\xff',b'\xff\xff'):
+                    raise ValueError('invalid historical-profile move word')
+                h.update(word);plies+=1
+            elif tag==b'\x01':
+                h.update(b'\xfd\xff');branches+=1;depth+=1
+            elif tag==b'\x02':
+                depth-=1
+                if depth<0:raise ValueError('unmatched branch close')
+                h.update(b'\xfe\xff')
+            elif tag==b'\x03':
+                if depth:raise ValueError('game ended within branch')
+                h.update(b'\xff\xff');games+=1
+            else:raise ValueError('unknown event tag')
+        if depth or last not in (None,b'\x03'):raise ValueError('unterminated game')
+    return dict(legacy_sha256=h.hexdigest(),games=games,plies=plies,branches=branches)
+
+def framed_check(exe,tokens,work,gold,games,plies,branches):
+    dest=work/'framed.bin'
+    with dest.open('wb') as f:
+        x=subprocess.run([str(exe),'tree-framed',str(tokens)],stdout=f,timeout=300)
+    observed=framed_identity(dest)
+    expected=dict(legacy_sha256=gold,games=games,plies=plies,branches=branches)
+    result=dict(exit=x.returncode,observed=observed,expected=expected,framed_sha256=sha(dest),framed_bytes=dest.stat().st_size,exact=x.returncode==0 and observed==expected and dest.stat().st_size==3*plies+2*branches+games)
+    write(work/'framed.json',result)
+    dest.unlink()
+    return result['exact']
 
 def main():
     p=argparse.ArgumentParser()
@@ -67,6 +103,7 @@ def main():
         subprocess.run(['cargo','build','--release','--locked','--manifest-path',str(ROOT/'semantic/Cargo.toml'),'--target-dir',str(d/'target')],check=True)
         exe=d/'target/release/gigachess-san-lab'
         ok=fixtures(exe,d) and ok
+        ok=framed_check(exe,tokens,d,gold,games,plies,branches) and ok
         cmds[role]=[str(exe),'tree']
         plan['required'].append(dict(id=role,role=role,profile='P5-pretokenized-standard-variation-moves2',comparator='gigachess-historical',pin=PIN,corpus_sha256=token_hash,expected_sha256=gold,rounds=6))
         builds.append(dict(role=role,executable_sha256=sha(exe)))

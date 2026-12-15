@@ -7,7 +7,7 @@ fn main() -> io::Result<()> {
     let mut out = io::BufWriter::new(io::stdout().lock());
     let mode = args[1].as_str();
     for line in input.lines() {
-        let (mut board, san) = if args[1] == "fixture" {
+        let (mut board, san) = if mode == "fixture" || mode == "tree-fen-fixture" {
             let mut fields = line.splitn(3, '\t');
             let variant = match fields.next().unwrap() {
                 "standard" => Variant::Standard,
@@ -22,7 +22,11 @@ fn main() -> io::Result<()> {
         let mut previous = None;
         let mut stack = Vec::new();
         for token in san.split_ascii_whitespace() {
-            if mode == "tree" || mode == "tree-fixture" || mode == "tree-framed" {
+            if mode == "tree"
+                || mode == "tree-fixture"
+                || mode == "tree-fen-fixture"
+                || mode == "tree-framed"
+            {
                 match token {
                     "(" => {
                         let prior: Board =
@@ -61,7 +65,7 @@ fn main() -> io::Result<()> {
                 "null move excluded from this profile"
             );
             board.make_move_unchecked(mv);
-            if mode == "tree-fixture" {
+            if mode == "tree-fixture" || mode == "tree-fen-fixture" {
                 writeln!(out, "{}|{}", mv.to_uci_string(), board.to_fen())?;
             } else if args[1] == "fixture" {
                 write!(out, "{} ", mv.to_uci_string())?;
@@ -73,7 +77,7 @@ fn main() -> io::Result<()> {
             }
         }
         assert!(stack.is_empty(), "unclosed variation");
-        if mode == "tree-fixture" {
+        if mode == "tree-fixture" || mode == "tree-fen-fixture" {
             writeln!(out, "end|{}", board.to_fen())?;
         } else if args[1] == "fixture" {
             writeln!(out, "|{}", board.to_fen())?;

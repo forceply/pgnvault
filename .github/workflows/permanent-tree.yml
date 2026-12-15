@@ -48,7 +48,7 @@ jobs:
       - name: Collect sanitized receipts
         if: always()
         run: |
-          for file in plan.json build.json receipt.json A/fixtures.json A2/fixtures.json; do
+          for file in plan.json build.json receipt.json A/fixtures.json A2/fixtures.json A/framed.json A2/framed.json; do
             if test -f "$RUNNER_TEMP/semantic/$file"; then
               mkdir -p "evidence/$(dirname "$file")"
               cp "$RUNNER_TEMP/semantic/$file" "evidence/$file"

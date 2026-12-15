@@ -1,9 +1,9 @@
 [
   {
-    "name":"nested-and-sibling-restoration",
-    "mode":"tree-fixture",
-    "san":"e4 ( d4 ( c4 ) d5 ) ( Nf3 ) e5",
-    "expected":[
+    "name": "nested-and-sibling-restoration",
+    "mode": "tree-fixture",
+    "san": "e4 ( d4 ( c4 ) d5 ) ( Nf3 ) e5",
+    "expected": [
       "e2e4|rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
       "open|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
       "d2d4|rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
@@ -19,5 +19,53 @@
       "end|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2"
     ]
   },
-  {"name":"framed-null-not-end","mode":"tree-framed","san":"-- ( e4 ) e5","expected_hex":"00ffff01000c070200340903"}
+  {
+    "name": "framed-null-not-end",
+    "mode": "tree-framed",
+    "san": "-- ( e4 ) e5",
+    "expected_hex": "00ffff01000c070200340903"
+  },
+  {
+    "name": "promotion-root-variation",
+    "mode": "tree-fen-fixture",
+    "variant": "standard",
+    "fen": "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+    "san": "a8=Q+ ( a8=N ) Kd7",
+    "expected": [
+      "a7a8q|Q3k3/8/8/8/8/8/8/4K3 b - - 0 1",
+      "open|4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+      "a7a8n|N3k3/8/8/8/8/8/8/4K3 b - - 0 1",
+      "close|Q3k3/8/8/8/8/8/8/4K3 b - - 0 1",
+      "e8d7|Q7/3k4/8/8/8/8/8/4K3 w - - 1 2",
+      "end|Q7/3k4/8/8/8/8/8/4K3 w - - 1 2"
+    ]
+  },
+  {
+    "name": "en-passant-root-variation",
+    "mode": "tree-fen-fixture",
+    "variant": "standard",
+    "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+    "san": "exd6 ( e6 )",
+    "expected": [
+      "e5d6|4k3/8/3P4/8/8/8/8/4K3 b - - 0 2",
+      "open|4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+      "e5e6|4k3/8/4P3/3p4/8/8/8/4K3 b - - 0 2",
+      "close|4k3/8/3P4/8/8/8/8/4K3 b - - 0 2",
+      "end|4k3/8/3P4/8/8/8/8/4K3 b - - 0 2"
+    ]
+  },
+  {
+    "name": "chess960-root-castling-variation",
+    "mode": "tree-fen-fixture",
+    "variant": "chess960",
+    "fen": "4k3/8/8/8/8/8/8/R1K4R w HA - 0 1",
+    "san": "O-O ( O-O-O )",
+    "expected": [
+      "c1h1|4k3/8/8/8/8/8/8/R4RK1 b - - 1 1",
+      "open|4k3/8/8/8/8/8/8/R1K4R w KQ - 0 1",
+      "c1a1|4k3/8/8/8/8/8/8/2KR3R b - - 1 1",
+      "close|4k3/8/8/8/8/8/8/R4RK1 b - - 1 1",
+      "end|4k3/8/8/8/8/8/8/R4RK1 b - - 1 1"
+    ]
+  }
 ]

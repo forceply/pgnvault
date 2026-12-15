@@ -1,0 +1,436 @@
+{
+  "executable_sha256": "f3dcabc978b4fe70253f7a934fb6b5a37cd63310f5b4b3b0c7fa17ebbc80f033",
+  "scope": "templated parser refill capacities, stdin input; not arbitrary push-chunk API",
+  "cases": [
+    {
+      "capacity": 256,
+      "offset": -3,
+      "mode": "headers",
+      "input_sha256": "b5ea29666efe40229a9e6c416ae6290e72d53c761b415e48e00b1a850ad45ef7",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": -3,
+      "mode": "san",
+      "input_sha256": "b5ea29666efe40229a9e6c416ae6290e72d53c761b415e48e00b1a850ad45ef7",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": -2,
+      "mode": "headers",
+      "input_sha256": "51d61f7f08d35de0d06c7e4f27f2ad1ca52dbebd013488e6ec7d9ad91fcff06a",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": -2,
+      "mode": "san",
+      "input_sha256": "51d61f7f08d35de0d06c7e4f27f2ad1ca52dbebd013488e6ec7d9ad91fcff06a",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": -1,
+      "mode": "headers",
+      "input_sha256": "b5aa31f70e9cd431b3947b0f2de53734f8b0e5ce01244dff42ff2ac90210eca0",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": -1,
+      "mode": "san",
+      "input_sha256": "b5aa31f70e9cd431b3947b0f2de53734f8b0e5ce01244dff42ff2ac90210eca0",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 0,
+      "mode": "headers",
+      "input_sha256": "0fff80828908cd91f105154e2c1e096bebf9e316665434703c7aeed612355194",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 0,
+      "mode": "san",
+      "input_sha256": "0fff80828908cd91f105154e2c1e096bebf9e316665434703c7aeed612355194",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 1,
+      "mode": "headers",
+      "input_sha256": "124aa02c730f11732172b9363bf16040f0920ec6d48b2242af6462bfcdab50d7",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 1,
+      "mode": "san",
+      "input_sha256": "124aa02c730f11732172b9363bf16040f0920ec6d48b2242af6462bfcdab50d7",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 2,
+      "mode": "headers",
+      "input_sha256": "46f11f138df36a37729201f890e69215c4ceb185953fd314ae0f7a9c2fe251cd",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 2,
+      "mode": "san",
+      "input_sha256": "46f11f138df36a37729201f890e69215c4ceb185953fd314ae0f7a9c2fe251cd",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 3,
+      "mode": "headers",
+      "input_sha256": "5055165b3401aba18971fe7f164a68379725018e4bc4dc7357030a732a1f3849",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 256,
+      "offset": 3,
+      "mode": "san",
+      "input_sha256": "5055165b3401aba18971fe7f164a68379725018e4bc4dc7357030a732a1f3849",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -3,
+      "mode": "headers",
+      "input_sha256": "82214908684ea00e695d8652c1b23bc16d385229f7af23a4a76401d74053b94b",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -3,
+      "mode": "san",
+      "input_sha256": "82214908684ea00e695d8652c1b23bc16d385229f7af23a4a76401d74053b94b",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -2,
+      "mode": "headers",
+      "input_sha256": "06ed260c8aa5c740c8cd65a43d1a43d7ac61d2ce515f4646da9e0b31cfbb86c9",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -2,
+      "mode": "san",
+      "input_sha256": "06ed260c8aa5c740c8cd65a43d1a43d7ac61d2ce515f4646da9e0b31cfbb86c9",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -1,
+      "mode": "headers",
+      "input_sha256": "ca6b2fec58813328653aec303247246e4ee4adaced43e66cb493bee3f21a9dc5",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": -1,
+      "mode": "san",
+      "input_sha256": "ca6b2fec58813328653aec303247246e4ee4adaced43e66cb493bee3f21a9dc5",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 0,
+      "mode": "headers",
+      "input_sha256": "8afd88d28cb8a45e2a9b1e62d08a4f9763b1356fc7241b83981ce892f92b096e",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 0,
+      "mode": "san",
+      "input_sha256": "8afd88d28cb8a45e2a9b1e62d08a4f9763b1356fc7241b83981ce892f92b096e",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 1,
+      "mode": "headers",
+      "input_sha256": "39c291d26de99ba0382d80512b98632ec09f74bfe250ad488fb45cd211be41bc",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 1,
+      "mode": "san",
+      "input_sha256": "39c291d26de99ba0382d80512b98632ec09f74bfe250ad488fb45cd211be41bc",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 2,
+      "mode": "headers",
+      "input_sha256": "358c450b8792be31f74baedf985b3817c49b5394f3498106d56745b72f5daa4f",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 2,
+      "mode": "san",
+      "input_sha256": "358c450b8792be31f74baedf985b3817c49b5394f3498106d56745b72f5daa4f",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 3,
+      "mode": "headers",
+      "input_sha256": "9bc074aff6c62aa5138352011499de8584fdcd9b505eb0c43f23d302d2719d93",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 1024,
+      "offset": 3,
+      "mode": "san",
+      "input_sha256": "9bc074aff6c62aa5138352011499de8584fdcd9b505eb0c43f23d302d2719d93",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "exit": 0,
+      "exact": true
+    },
+    {
+      "capacity": 4096,
+      "offset": -3,
+      "mode": "headers",
+      "input_sha256": "181d34bad5840d23c46defa86d3504bc792c9f5954a4ad77fa87aca94e5a25e0",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": -3,
+      "mode": "san",
+      "input_sha256": "181d34bad5840d23c46defa86d3504bc792c9f5954a4ad77fa87aca94e5a25e0",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": -2,
+      "mode": "headers",
+      "input_sha256": "4cc965c9a88f842c3a6cdb3f62799eb1f9bd82dbf5a371e9a966b216d2c006d1",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": -2,
+      "mode": "san",
+      "input_sha256": "4cc965c9a88f842c3a6cdb3f62799eb1f9bd82dbf5a371e9a966b216d2c006d1",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": -1,
+      "mode": "headers",
+      "input_sha256": "68df5880f7189c411965e907bf04c9852f4a1638134c60ce1a7a9f6196fa6b62",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": -1,
+      "mode": "san",
+      "input_sha256": "68df5880f7189c411965e907bf04c9852f4a1638134c60ce1a7a9f6196fa6b62",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 0,
+      "mode": "headers",
+      "input_sha256": "4fe0763b553566579111457183440cbe19ca9c775862d4ca7243a688b2de1773",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 0,
+      "mode": "san",
+      "input_sha256": "4fe0763b553566579111457183440cbe19ca9c775862d4ca7243a688b2de1773",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 1,
+      "mode": "headers",
+      "input_sha256": "33f90f718486bd1b578fbf77e938dbbc7db2ca1354d6145eca9d7f004636da0b",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 1,
+      "mode": "san",
+      "input_sha256": "33f90f718486bd1b578fbf77e938dbbc7db2ca1354d6145eca9d7f004636da0b",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 2,
+      "mode": "headers",
+      "input_sha256": "f266ffd78fe75c02c91af44ca775036dffe9630b81b48057ad9ceec4b7a00f0d",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 2,
+      "mode": "san",
+      "input_sha256": "f266ffd78fe75c02c91af44ca775036dffe9630b81b48057ad9ceec4b7a00f0d",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 3,
+      "mode": "headers",
+      "input_sha256": "2d5fec089778e21c1415dc686e0be055a2a053ed46531c5a0011e48589ee1b53",
+      "expected_sha256": "e7af0598a402babc458ec2caec67c1d27e040842d48e91c95cd2df98ed2c0977",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    },
+    {
+      "capacity": 4096,
+      "offset": 3,
+      "mode": "san",
+      "input_sha256": "2d5fec089778e21c1415dc686e0be055a2a053ed46531c5a0011e48589ee1b53",
+      "expected_sha256": "edcaef53b078d6bdfd3679890c519c0e002eb0af02539ea1a1bf968bcb9c780e",
+      "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exit": -11,
+      "exact": false
+    }
+  ],
+  "passed": false,
+  "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+  "header_sha256": "de387ae9e154a46d05416fbb147a05028ac33473d35514dca38a121e25bec6aa",
+  "adapter_sha256": "07e43bde01cd0e4af560331b7a1bcc92fec4debf11f037b4eb0e737882cf1bbc",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "flags": [
+    "-O3",
+    "-std=c++20"
+  ],
+  "disposition": "challenge-only; failed full matrix; capacity 4096 not established as supported"
+}

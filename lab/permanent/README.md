@@ -200,3 +200,22 @@ deliberately conservative; differing binary hashes also require investigation.
 The gate is scoped to this wrapper-based prepared opening profile, not a
 general promotion or release authorization. The coverage ledger records all
 outstanding workload families and cross-cutting requirements.
+
+## Additional core correctness checks
+The tagged variation stream now has an untimed full-corpus projection check
+against the independent historical null-free move/branch digest, with exact
+counts and frame-size validation. Both independent rebuilds must pass.
+Three original FEN-rooted tree fixtures check promotion alternatives,
+en-passant restoration and both Chess960 castling sides. The Chess960
+fixture uses HA input rights and checks the historical API's KQ normalized
+output for the specific a/h-rook position, not general lossless FEN spelling.
+Null framing has a separate hand-authored fixture. No annotation attachment
+or unrestricted FEN-root corpus coverage is claimed.
+
+The Disservin refill-capacity challenge varies nominal buffer capacities and
+closing-comment offsets, comparing selected-header and SAN projections on
+stdin. Local 28/42 checks passed; all 14 failures were in the 4096-capacity
+configuration (process terminated). That configuration's supported status is
+unverified. Preserve all observations as challenge evidence, not a ranked
+profile or a proof of arbitrary incremental chunk boundaries. Default parser
+capacity remains unchanged. The full challenge intentionally returns failure.
