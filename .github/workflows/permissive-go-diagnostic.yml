@@ -1,0 +1,54 @@
+name: Independent Go undefined-token diagnostic
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/go-diagnostic/**', '.github/workflows/permissive-go-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest]
+        corpus: [lichess-25k]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: CorentinGS/chess
+          ref: f99b6df178dcd37b97553cd9f131c3029caac515
+          path: upstream-go
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Build and prepare pinned corpora
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence upstream-go/cmd/pgnreviewlexical
+          cp lab/permissive-review/go-diagnostic/main.go upstream-go/cmd/pgnreviewlexical/main.go
+          { uname -a; lscpu; git rev-parse HEAD; git -C upstream-go rev-parse HEAD HEAD^{tree}; } > evidence/environment.txt
+          (cd upstream-go; go version; go build -mod=readonly -o "$RUNNER_TEMP/candidate" ./cmd/pgnreviewlexical) >> evidence/environment.txt
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            rustup toolchain install 1.97.1 --profile minimal
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/corpus/input.pgn" | tee evidence/diagnostic.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: go-diagnostic-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: evidence/
