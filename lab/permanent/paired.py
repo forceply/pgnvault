@@ -23,8 +23,8 @@ def write(path,obj):
     tmp.replace(path)
 
 def run(plan,commands,corpus,receipt,timeout=180):
-    if platform.system()!='Linux' or not pathlib.Path('/usr/bin/time').is_file():
-        raise ValueError('GNU time runner requires Linux and /usr/bin/time')
+    if platform.system()!='Linux' or not all(pathlib.Path(p).is_file() for p in ('/usr/bin/time','/usr/bin/timeout')):
+        raise ValueError('GNU time runner requires Linux, GNU time and GNU timeout')
     cells=plan['required']
     ids=[c['id'] for c in cells]
     if len(ids)!=len(set(ids)) or set(ids)!=set(commands): raise ValueError('command coverage mismatch')
@@ -40,7 +40,7 @@ def run(plan,commands,corpus,receipt,timeout=180):
     executables={k:pathlib.Path(v[0]).resolve(strict=True) for k,v in commands.items()}
     if len(set(executables.values()))!=len(ids): raise ValueError('distinct executable paths required')
     rows={c['id']:dict(c,status='pending',raw=[],executable_sha256=sha(executables[c['id']])) for c in cells}
-    out=dict(schema=1,environment=dict(os=platform.platform(),cpu=platform.machine(),affinity=sorted(os.sched_getaffinity(0))),plan_sha256=hashlib.sha256(json.dumps(plan,sort_keys=True).encode()).hexdigest(),cells=list(rows.values()),order=[],scope='whole process wall including input and output; GNU time per-process peak RSS; not process-tree aggregate')
+    out=dict(schema=1,timing_epoch='blocking-wait-v2',environment=dict(os=platform.platform(),cpu=platform.machine(),affinity=sorted(os.sched_getaffinity(0))),plan_sha256=hashlib.sha256(json.dumps(plan,sort_keys=True).encode()).hexdigest(),cells=list(rows.values()),order=[],scope='whole process wall including input, output and GNU timeout/time supervision; blocking wait; GNU time per-process peak RSS; not process-tree aggregate')
     write(receipt,out)
     with tempfile.TemporaryDirectory() as d:
         d=pathlib.Path(d)
@@ -54,7 +54,7 @@ def run(plan,commands,corpus,receipt,timeout=180):
                 try:
                     with output.open('wb') as f:
                         start=time.perf_counter_ns()
-                        proc=subprocess.run(['/usr/bin/time','-f','%U %S %M','-o',str(metrics),str(executables[key]),*commands[key][1:],str(corpus)],stdout=f,stderr=subprocess.DEVNULL,timeout=timeout)
+                        proc=subprocess.run(['/usr/bin/timeout','--kill-after=2s',str(timeout)+'s','/usr/bin/time','-f','%U %S %M','-o',str(metrics),str(executables[key]),*commands[key][1:],str(corpus)],stdout=f,stderr=subprocess.DEVNULL)
                         elapsed=time.perf_counter_ns()-start
                     u,s,rss=metrics.read_text().split()
                     actual=sha(output)

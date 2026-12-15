@@ -103,3 +103,23 @@ Archive acquisition and verified extraction are separately timed once;
 they are not part of warm export latency. This is native parallel *writing*,
 not native parallel PGN parsing. P8 parser scheduling remains unqualified.
 No private or commercial native files are used.
+
+## Timing epoch correction
+Receipts without `timing_epoch` used CPython's timeout-enabled POSIX wait loop,
+which backs off to 50 ms polling intervals. Exact output and exit observations
+remain valid, but these wall timings are descriptive historical observations,
+not admissible regression thresholds or speedup claims. The blocking-wait-v2
+runner delegates deadline enforcement to GNU timeout and uses blocking wait.
+It includes supervisor startup overhead. Fresh calibration is mandatory for all
+performance claims, including native writer scaling. Never mix timing epochs.
+
+## Q0 classic query baseline
+The pinned historical CBVault CLI executes ChessDB expressions through its
+native query session. An independently written canonical PGN tag scan computes
+exact ordered dense classic CBH IDs, checked against the frozen public export
+digest. Profiles cover all three result classes, compound year/result, first
+32 IDs and byte-exact retrieval of the first 16 games. Page output checks IDs
+only, not total count diagnostics. Whole-process timings include database open.
+No inference of 2CBH slot mapping, warm native session latency, current
+dependency approval, position/material queries, opening explorer or cache
+qualification is made.

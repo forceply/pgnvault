@@ -1,0 +1,55 @@
+name: Permanent Q0 metadata and retrieval baseline
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['lab/permanent/query_baseline.py', '.github/workflows/permanent-query.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  query:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        tier: [smoke, rich]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Run exact Q0 baseline
+        env:
+          TIER: ${{ matrix.tier }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          mkdir -p evidence
+          lscpu > evidence/cpu.txt
+          python3 -B lab/permanent/query_baseline.py "$TIER" cbvault-src "$RUNNER_TEMP/query"
+      - name: Collect receipts
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/query"; then
+            cd "$RUNNER_TEMP/query"
+            for f in input.json expected.json build.json status.json */plan.json */receipt.json; do
+              if test -f "$f"; then
+                mkdir -p "$GITHUB_WORKSPACE/evidence/$(dirname "$f")"
+                cp "$f" "$GITHUB_WORKSPACE/evidence/$f"
+              fi
+            done
+          fi
+          cp "$GITHUB_WORKSPACE/cbvault-src/Cargo.lock" "$GITHUB_WORKSPACE/evidence/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: query-${{ matrix.runner }}-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error
