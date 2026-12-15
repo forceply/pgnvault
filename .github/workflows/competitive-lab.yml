@@ -1,7 +1,7 @@
-name: Competitive PGN lab historical and streaming
+name: Competitive PGN lab historical scale extension
 on:
   push:
-    branches: [research/competitive-lab-history]
+    branches: [research/restricted-oracle-history-scale-20261215]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-25k, lichess-100k, cbvault-rich]
+        corpus: [lichess-1m, cbvault-standard, cbvault-extreme]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
