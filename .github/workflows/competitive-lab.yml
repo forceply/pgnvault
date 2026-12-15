@@ -1,7 +1,7 @@
-name: Competitive PGN lab historical and streaming
+name: Competitive PGN lab obscure candidates
 on:
   push:
-    branches: [research/competitive-lab-history]
+    branches: [research/competitive-lab-obscure]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -32,11 +32,9 @@ jobs:
           mkdir -p evidence
           rustup toolchain install 1.99.0 --profile minimal
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
-          sudo apt-get update -qq
-          sudo apt-get install -y libspdlog-dev libfmt-dev
-          dpkg-query -W libspdlog-dev libfmt-dev >> evidence/environment.txt
-          LAB_ONLY=cbvault,pgn-reader,pgn-reader-dev,history09,history26,hyvok python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
+          LAB_ONLY=pgn-reader,pgn-reader-dev python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
           cp "$RUNNER_TEMP/adapters/build.json" evidence/
+          OBSCURE_ONLY=ultrachess,shahmat,rookt,minipgn,winapi,pgn-lexer python3 lab/obscure/build.py "$RUNNER_TEMP/obscure" evidence
           for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock history09-Cargo.lock history26-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do
             if test -f "$RUNNER_TEMP/adapters/$f"; then cp "$RUNNER_TEMP/adapters/$f" evidence/; fi
           done
@@ -51,7 +49,7 @@ jobs:
           python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
           cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
       - name: Run matched competitive workloads
-        run: python3 lab/bench.py "$RUNNER_TEMP/adapters" "$RUNNER_TEMP/corpus" evidence/results.json
+        run: python3 lab/obscure/run.py "$RUNNER_TEMP/obscure" "$RUNNER_TEMP/corpus" evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
