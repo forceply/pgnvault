@@ -2,9 +2,9 @@ name: Permanent lab gate tests
 on:
   push:
     branches: [engineering/permanent-competitive-lab]
-    paths: ['lab/permanent/gate.py', 'lab/permanent/test*.py', 'lab/permanent/paired.py', '.github/workflows/permanent-lab.yml']
+    paths: ['lab/permanent/**', 'docs/qualification/**', '.github/workflows/permanent-lab.yml']
   pull_request:
-    paths: ['lab/permanent/gate.py', 'lab/permanent/test*.py', 'lab/permanent/paired.py', '.github/workflows/permanent-lab.yml']
+    paths: ['lab/permanent/**', 'docs/qualification/**', '.github/workflows/permanent-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,4 +19,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 -B -m unittest discover -s lab/permanent -v
+      - name: Require Linux measurement tools
+        if: runner.os == 'Linux'
+        run: |
+          test -x /usr/bin/time
+          test -x /usr/bin/timeout
+      - run: python3 -B lab/permanent/lab.py check

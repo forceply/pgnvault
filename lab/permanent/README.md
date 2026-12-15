@@ -1,4 +1,4 @@
-# Permanent laboratory (development, not qualified)
+# Permanent laboratory (operational baseline; full admission pending)
 The panel is a proposed workload-specific admission matrix, not a ranking.
 The historical branch inventory records source locations, not provenance approval.
 The gate consumes a frozen required-cell plan and normalized receipts. Exact output
@@ -73,7 +73,7 @@ The historical cross-engine run 49497072618 supplies exact move/branch digests
 for 100K, rich and extreme. Both runner architectures must agree. The
 historical marker format excludes null moves; a separate tagged framing
 (0 + little-endian u16 move, 1 open, 2 close, 3 game end) is verified by an
-original null-move fixture. This new framing is not yet qualified at scale.
+original null-move fixture. The tagged projection now passes full-corpus checks on both Linux architectures; see the current core matrix.
 A nested/sibling fixture checks full FEN after moves and each restoration.
 Neither profile verifies annotation attachment, arbitrary FEN-rooted trees,
 full-corpus position identity, or end-to-end parsing. Only numeric historical
@@ -173,8 +173,7 @@ group never establishes a promoted performance result. Independent repeat on
 the same frozen workload, environment class and build policy is mandatory,
 as are reviewer approval and mandatory correctness, RSS and coverage gates.
 These thresholds are proposed engineering choices, not statistically calibrated
-confidence bounds or owner-approved policy. No independent-repeat gate is
-implemented yet. Process-level RSS is not aggregate pipeline memory.
+confidence bounds or owner-approved policy. An opening-specific independent-repeat gate is implemented below; general candidate repeat admission remains open. Process-level RSS is not aggregate pipeline memory.
 
 PERFORMANCE-AUDIT.json is a snapshot applying this proposed policy to all
 permanent receipt groups retained at this checkpoint. Historical cross-engine
@@ -219,3 +218,53 @@ configuration (process terminated). That configuration's supported status is
 unverified. Preserve all observations as challenge evidence, not a ranked
 profile or a proof of arbitrary incremental chunk boundaries. Default parser
 capacity remains unchanged. The full challenge intentionally returns failure.
+
+## Operator quick start (permanent entry point)
+
+From the repository root, Python 3 with the standard library is sufficient
+for retained evidence validation on Linux, Windows and macOS.
+
+    python3 -B lab/permanent/lab.py check
+    python3 -B lab/permanent/lab.py list
+    python3 -B lab/permanent/lab.py audit --out /tmp/core-audit.json
+
+The check command runs the test suite and independently enumerated frozen
+62-group evidence matrix. Missing/invalid records fail CI. The list command
+prints stable group numbers for this checkpoint, not a competitive ranking.
+
+To prepare a native candidate comparison once independently authorized:
+
+    python3 -B lab/permanent/lab.py candidate-plan 1 pgnvault-native EXACT_COMMIT plan.json
+
+The plan inherits the independent corpus and expected output hashes. Group
+1 is the canonical 25K P0 x64 baseline. Choose another group for a different
+profile. The plan does not build or approve source. Build A and A2 independently
+from the selected pinned baseline and B from the authorized candidate revision,
+using the same intended build policy. Preserve compiler/lock/flags/source
+and executable digests. Provide a JSON commands map, e.g.
+{"A":["/absolute/path/to/A"],"A2":["/absolute/path/to/A2"],"B":["/absolute/path/to/B"]}.
+The runner appends the input path; supply any profile-specific arguments in
+the arrays. Commands must be reviewed and point to trusted local executables.
+Use separate executable paths, the exact frozen corpus (or token/archive
+input for the selected profile), and a fresh output directory. Do not use
+this entry point to access restricted source or private research.
+
+    python3 -B lab/permanent/lab.py compare plan.json commands.json input.pgn receipt.json
+    python3 -B lab/permanent/lab.py review plan.json receipt.json
+
+Comparison requires Linux with GNU time and timeout. The CI self-tests
+exercise actual subprocess success, wrong output, nonzero exit and deadline
+failure; other operating systems execute the portable validation tests.
+Do not treat a directional single-run report as acceptance. Independent
+repeat, build attestation, resource gates, equivalent work and independent
+review remain necessary. The generic compare command does not independently
+attest that the supplied binaries came from the declared source pins.
+
+For reproducible historical baselines use the permanent range, lexical,
+stream, semantic, tree, rich, writer, query, predicates and opening workflows
+via Actions workflow dispatch at an immutable lab revision; the workflow
+files specify exact checkouts and toolchains. Retain raw JSON and CPU/build
+receipts. The frozen checkpoint matrix is not a substitute for running a
+new candidate or a new release head. The old broad discovery workflow
+must not be used for promotion. See SYNTHESIS-LAB-SCOPE.md and the coverage
+ledger for outstanding admission/implementation obligations.
