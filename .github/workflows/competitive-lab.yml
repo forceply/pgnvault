@@ -1,20 +1,20 @@
-name: Competitive PGN lab native candidates
+name: Competitive SAN semantic lab
 on:
   push:
-    branches: [research/competitive-lab-native]
+    branches: [research/competitive-lab-semantic]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  lab:
+  semantic:
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-25k, cbvault-smoke, cbvault-rich]
+        corpus: [lichess-25k, lichess-100k, cbvault-rich]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,33 +25,22 @@ jobs:
           ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
           path: cbvault-src
           persist-credentials: false
-      - name: Environment and build
+      - name: Prepare corpus and exact semantic comparison
         env:
           RUSTUP_TOOLCHAIN: 1.99.0
+          CORPUS: ${{ matrix.corpus }}
         run: |
           mkdir -p evidence
           rustup toolchain install 1.99.0 --profile minimal
-          { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
-          LAB_ONLY=cbvault,pgn-reader,pgn-reader-dev,esca,hyvok,libpgn python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
-          cp "$RUNNER_TEMP/adapters/build.json" evidence/
-          for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do
-            if test -f "$RUNNER_TEMP/adapters/$f"; then cp "$RUNNER_TEMP/adapters/$f" evidence/; fi
-          done
-      - name: Prepare immutable corpus
-        env:
-          CORPUS: ${{ matrix.corpus }}
-          RUSTUP_TOOLCHAIN: 1.99.0
-        run: |
+          { uname -a; lscpu; rustc --version; git rev-parse HEAD; } > evidence/environment.txt
           if [[ "$CORPUS" == cbvault-* ]]; then
             cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
           fi
           python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
-          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
-      - name: Run matched competitive workloads
-        run: python3 lab/bench.py "$RUNNER_TEMP/adapters" "$RUNNER_TEMP/corpus" evidence/results.json
+          python3 lab/semantic/run.py "$RUNNER_TEMP/corpus" evidence/semantic.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: lab-${{ matrix.runner }}-${{ matrix.corpus }}
+          name: semantic-${{ matrix.runner }}-${{ matrix.corpus }}
           path: evidence/
           if-no-files-found: error
