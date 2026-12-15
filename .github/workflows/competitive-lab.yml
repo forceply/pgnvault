@@ -1,7 +1,7 @@
-name: Competitive PGN lab matched statistics
+name: Competitive PGN lab exact event payloads
 on:
   push:
-    branches: [research/competitive-lab-statistics]
+    branches: [research/competitive-lab-event-parity]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-100k, cbvault-rich, cbvault-extreme]
+        corpus: [lichess-25k, cbvault-rich]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -32,7 +32,9 @@ jobs:
           mkdir -p evidence
           rustup toolchain install 1.99.0 --profile minimal
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
-          python3 lab/statistics/build.py "$RUNNER_TEMP/stats" evidence
+          git clone --quiet https://github.com/churchianity/minipgn.git "$RUNNER_TEMP/minipgn"
+          git -C "$RUNNER_TEMP/minipgn" checkout --quiet aee93c2a915abb5446178aba3a3ee338b5196336
+          gcc -O3 -std=c11 -I"$RUNNER_TEMP/minipgn" lab/events/minipgn.c -o "$RUNNER_TEMP/minipgn-events"
       - name: Prepare immutable corpus
         env:
           CORPUS: ${{ matrix.corpus }}
@@ -44,7 +46,7 @@ jobs:
           python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
           cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
       - name: Run matched competitive workloads
-        run: python3 lab/statistics/run.py "$RUNNER_TEMP/stats" "$RUNNER_TEMP/corpus" evidence
+        run: python3 lab/events/check.py "$RUNNER_TEMP/minipgn-events" "$RUNNER_TEMP/corpus" evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
