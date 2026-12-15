@@ -27,6 +27,14 @@ configs=[
  ('hyvok','B2-owning-stream-file',[str(d/'hyvok'),p]),
  ('libpgn','B4-owning-tree',[str(d/'libpgn'),p]),
  ('esca','B4-owning-tree',[str(d/'esca'),p]),
+ ('history09','B1-lexical',[str(d/'history09'),p,'lexical']),
+ ('history09','B3-full-lexical',[str(d/'history09'),p,'full']),
+ ('history26','B1-lexical',[str(d/'history26'),p,'lexical']),
+ ('history26','B3-full-lexical',[str(d/'history26'),p,'full']),
+ ('pgn-reader','B1-stream-file',[str(d/'pgn-reader'),p,'lexical','stream']),
+ ('pgn-reader-dev','B1-stream-file',[str(d/'pgn-reader-dev'),p,'lexical','stream']),
+ ('pgn-reader','B3-full-lexical-chunk64',[str(d/'pgn-reader'),p,'full','chunk64']),
+ ('pgn-reader-dev','B3-full-lexical-chunk64',[str(d/'pgn-reader-dev'),p,'full','chunk64']),
  ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','--quiet','--summary',p]),
 ]
 out=dict(corpus=m,environment=platform.uname()._asdict(),build=build,workers=1,protocol='count/fingerprint screening; not full semantic equivalence; adapter resident timers and whole process separately',cases=[])
@@ -59,7 +67,9 @@ for round in range(5):
     # CLI does not return canonical fingerprint: no equivalence or ranking.
     sample['validation']='exit-only; no count/semantic fingerprint'
    else:
-    v=json.loads(proc.stdout);sample.update(v)
+    lines=[line for line in proc.stdout.splitlines() if line.startswith('{"games":')]
+    assert len(lines)==1, 'missing or multiple adapter result records'
+    v=json.loads(lines[0]);sample.update(v)
     good=v['games']==m['games'] and v['errors']==0
     if not mode.startswith('B0'):good=good and v['plies']==m['plies'] and v['fingerprint']==m['fingerprint']
     if mode.startswith(('B3','B4')):good=good and v['all_plies']==m['all_plies']

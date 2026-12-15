@@ -94,7 +94,12 @@ def libpgn():
  run(['git','checkout','--quiet','502bc02905161d54f2705ac1be05d8f4466004e1'],p)
  sources=sorted(p.glob('*.c'))+sorted((p/'utils').glob('*.c'))
  run(['gcc','-std=c99','-O3','-DNDEBUG','-D_POSIX_C_SOURCE=200809L','-I'+str(p),str(root/'lab/adapters/libpgn.c'),*[str(x) for x in sources],'-o',str(d/'libpgn')])
-for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js),('esca',esca),('hyvok',hyvok),('libpgn',libpgn)]:
+def history(name):
+ p=root/'lab/oracles'/name
+ run(['cargo','build','--release','--manifest-path',str(p/'Cargo.toml')])
+ shutil.copy(p/'target/release'/name,d/name)
+ shutil.copy(p/'Cargo.lock',d/(name+'-Cargo.lock'))
+for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js),('esca',esca),('hyvok',hyvok),('libpgn',libpgn),('history09',lambda:history('history09')),('history26',lambda:history('history26'))]:
  if not os.environ.get('LAB_ONLY') or name in os.environ['LAB_ONLY'].split(','):build(name,f)
  else:out[name]={'status':'not-in-wave'}
 (d/'build.json').write_text(json.dumps(out,indent=2)+'\n')

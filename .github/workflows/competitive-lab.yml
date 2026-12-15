@@ -1,7 +1,7 @@
-name: Competitive PGN lab native candidates
+name: Competitive PGN lab historical and streaming
 on:
   push:
-    branches: [research/competitive-lab-native]
+    branches: [research/competitive-lab-history]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-25k, cbvault-smoke, cbvault-rich]
+        corpus: [lichess-25k, lichess-100k, cbvault-rich]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -35,9 +35,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libspdlog-dev libfmt-dev
           dpkg-query -W libspdlog-dev libfmt-dev >> evidence/environment.txt
-          LAB_ONLY=cbvault,pgn-reader,pgn-reader-dev,esca,hyvok,libpgn python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
+          LAB_ONLY=cbvault,pgn-reader,pgn-reader-dev,history09,history26,hyvok python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
           cp "$RUNNER_TEMP/adapters/build.json" evidence/
-          for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do
+          for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json esca-Cargo.lock history09-Cargo.lock history26-Cargo.lock pgn-extract-sha256.txt pgn-extract-version.txt; do
             if test -f "$RUNNER_TEMP/adapters/$f"; then cp "$RUNNER_TEMP/adapters/$f" evidence/; fi
           done
       - name: Prepare immutable corpus
