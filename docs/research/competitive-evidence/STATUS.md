@@ -24,3 +24,9 @@ New semantic lane research/competitive-lab-semantic at e95744cf0b3b75a1034fa90d5
 - Hyvok repair run 49429744563 completed 6/6. Builds now pass; JSON decoding of mixed stdout still fails. Result-line isolation submitted in history lane. libpgn remains crash/unresolved. No source clearance.
 - Wave 3 ARM64 CBVault standard 1M full lexical/legal count parity received; x64 and extreme receipts pending at capture.
 - All further implementation remains frozen pending competitive lab completion, independent provenance review and owner approval. No copying or publication.
+
+## Obscure competitor checkpoint
+- Initial run 49432428929 (4e35763db13d685e0c99a1c763a8953c82b3205a), six core candidates, four Lichess receipts captured. minipgn full lexical count/fingerprint parity passed: ARM64 25K 470.61 vs pgn-reader 442.33 MB/s, 100K 470.42 vs 437.18; x64 25K 504.11 vs 530.21, 100K 506.48 vs 578.75. No exact event/annotation equivalence or source eligibility established. Candidate remains promising, not universally faster.
+- SHAHMAT owning resolved moves passes count screening but slower than visitor profiles; Rookt game counts match, reported half_move_count zero, metadata only. UltraChess build workspace error; repaired upstream example adapter submitted.
+- winapi AGPL statistics and pgn-lexer GPL count upstream CLI observations received, first timing only. Repeated explicit count validation and UltraChess retry run 49432730362 (a968d86304d2660f7e6eee8a330d1eceb4388e35). No GPL/AGPL source copied.
+- Application lane 49432572213 (e9af6edbc2f07c2e4e169bcd098af5ad82d3c894): Iron, Python binding, RustyChess, Chal. All submitted; no completed measurements at capture. Other discovered applications (RookStudio, PGNIX, compressed extractors, forks) still need adapters or justified disposition. Prioritize equivalent-output measures; no adoption before exact path provenance and owner approval.

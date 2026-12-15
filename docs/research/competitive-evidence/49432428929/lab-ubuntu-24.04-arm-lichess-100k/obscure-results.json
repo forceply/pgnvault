@@ -1,0 +1,856 @@
+{
+  "corpus": {
+    "name": "lichess-100k",
+    "source": {
+      "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+      "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+      "publisher_games": 121332
+    },
+    "sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+    "bytes": 76427242,
+    "games": 100000,
+    "plies": 6717385,
+    "all_plies": 6717385,
+    "fingerprint": 14859471912084667124
+  },
+  "build": {
+    "ultrachess": {
+      "status": "build-failed",
+      "repository": "yahorbarkouski/ultrachess",
+      "revision": "ddc2e95cbf9c401ef9e25534b00481a82fda0448",
+      "error": "Command '['cargo', 'build', '--release']' returned non-zero exit status 101.",
+      "diagnostic": "error: failed to load manifest for dependency `ultrachess-core`\n\nCaused by:\n  failed to parse manifest at `/home/runner/work/_temp/obscure/ultrachess/upstream/rust/core/Cargo.toml`\n\nCaused by:\n  error inheriting `edition` from workspace root manifest's `workspace.package.edition`\n\nCaused by:\n  `workspace.package.edition` was not defined\n"
+    },
+    "shahmat": {
+      "status": "built",
+      "repository": "HEKPYTO/SHAHMAT",
+      "revision": "b20b51a7fd32364dc30ba23dbd2e27a5731d50de"
+    },
+    "rookt": {
+      "status": "built",
+      "repository": "andrewyernau/Rookt",
+      "revision": "70bd483c7fc9ceedc317f55b0d40c1e6f0463e8a"
+    },
+    "minipgn": {
+      "status": "built",
+      "repository": "churchianity/minipgn",
+      "revision": "aee93c2a915abb5446178aba3a3ee338b5196336"
+    },
+    "winapi": {
+      "status": "built",
+      "repository": "winapiadmin/pgnparser",
+      "revision": "75edbbe048bd99c2fc2609dc4a7e60a0a3985779"
+    },
+    "pgn-lexer": {
+      "status": "built",
+      "repository": "lakinwecker/pgn-lexer",
+      "revision": "8971ecdd5a53e2e72caa24abcdc2164f61e80da9"
+    }
+  },
+  "cases": [
+    {
+      "name": "ultrachess",
+      "mode": "owning-full-tree",
+      "args": [
+        "tree"
+      ],
+      "status": "build-failed",
+      "raw": []
+    },
+    {
+      "name": "ultrachess",
+      "mode": "owning-tree-plus-mainline-replay",
+      "args": [
+        "legal"
+      ],
+      "status": "build-failed",
+      "raw": []
+    },
+    {
+      "name": "shahmat",
+      "mode": "owning-legal",
+      "args": [],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 2369871242,
+          "user_s": 2.2,
+          "system_s": 0.14,
+          "rss_kib": 303716,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 2282954386
+        },
+        {
+          "round": 1,
+          "wall_ns": 2336339019,
+          "user_s": 2.21,
+          "system_s": 0.12,
+          "rss_kib": 303780,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 2277896374
+        },
+        {
+          "round": 2,
+          "wall_ns": 2341589695,
+          "user_s": 2.21,
+          "system_s": 0.12,
+          "rss_kib": 303716,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 2283692709
+        },
+        {
+          "round": 3,
+          "wall_ns": 2337776074,
+          "user_s": 2.22,
+          "system_s": 0.11,
+          "rss_kib": 303700,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 2279192526
+        },
+        {
+          "round": 4,
+          "wall_ns": 2339698368,
+          "user_s": 2.21,
+          "system_s": 0.12,
+          "rss_kib": 303716,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 2278195998
+        }
+      ],
+      "median_ns": 2279192526,
+      "mb_s": 33.532595920771286
+    },
+    {
+      "name": "rookt",
+      "mode": "metadata-stream-file",
+      "args": [],
+      "status": "parity-failed",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 130816299,
+          "user_s": 0.11,
+          "system_s": 0.01,
+          "rss_kib": 1828,
+          "games": 100000,
+          "plies": 0,
+          "errors": 0,
+          "fingerprint": 7041729967939270565,
+          "ns": 128524497
+        }
+      ]
+    },
+    {
+      "name": "minipgn",
+      "mode": "full-lexical",
+      "args": [],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 202317906,
+          "user_s": 0.16,
+          "system_s": 0.03,
+          "rss_kib": 76020,
+          "games": 100000,
+          "plies": 6717385,
+          "all_plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 162451079
+        },
+        {
+          "round": 1,
+          "wall_ns": 202262439,
+          "user_s": 0.16,
+          "system_s": 0.03,
+          "rss_kib": 76008,
+          "games": 100000,
+          "plies": 6717385,
+          "all_plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 162453407
+        },
+        {
+          "round": 2,
+          "wall_ns": 205207008,
+          "user_s": 0.16,
+          "system_s": 0.04,
+          "rss_kib": 76020,
+          "games": 100000,
+          "plies": 6717385,
+          "all_plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 162466182
+        },
+        {
+          "round": 3,
+          "wall_ns": 204292982,
+          "user_s": 0.16,
+          "system_s": 0.03,
+          "rss_kib": 75892,
+          "games": 100000,
+          "plies": 6717385,
+          "all_plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 162746294
+        },
+        {
+          "round": 4,
+          "wall_ns": 203306958,
+          "user_s": 0.16,
+          "system_s": 0.03,
+          "rss_kib": 76020,
+          "games": 100000,
+          "plies": 6717385,
+          "all_plies": 6717385,
+          "errors": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 162728416
+        }
+      ],
+      "median_ns": 162466182,
+      "mb_s": 470.41938857158596
+    },
+    {
+      "name": "winapi",
+      "mode": "upstream-statistics-cli",
+      "args": [],
+      "status": "cli-observed",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 122577869,
+          "user_s": 0.11,
+          "system_s": 0.0,
+          "rss_kib": 77640,
+          "summary": [
+            "Stats: { games: 100000, tags: 1499653, sans: 6717385, nags: 6764, comments: 26648, variations: 0, outcomes: 100000}",
+            "Time = 0.112309",
+            "Speed = 890400.052113 games/s, or 648.983195 MB/s"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pgn-lexer",
+      "mode": "upstream-count-cli",
+      "args": [],
+      "status": "cli-observed",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 207556484,
+          "user_s": 0.2,
+          "system_s": 0.0,
+          "rss_kib": 76516,
+          "summary": [
+            "Games: 100000"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pgn-reader",
+      "mode": "lexical",
+      "args": [
+        "lexical"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 213823410,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 174989548
+        },
+        {
+          "round": 1,
+          "wall_ns": 215014027,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175250703
+        },
+        {
+          "round": 2,
+          "wall_ns": 224569039,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175163710
+        },
+        {
+          "round": 3,
+          "wall_ns": 215376227,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175767052
+        },
+        {
+          "round": 4,
+          "wall_ns": 215610628,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76512,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 174952506
+        }
+      ],
+      "median_ns": 175163710,
+      "mb_s": 436.31892701975767
+    },
+    {
+      "name": "pgn-reader",
+      "mode": "full",
+      "args": [
+        "full"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 218768462,
+          "user_s": 0.17,
+          "system_s": 0.04,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 174613565
+        },
+        {
+          "round": 1,
+          "wall_ns": 215835997,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 175135183
+        },
+        {
+          "round": 2,
+          "wall_ns": 213861662,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 174820060
+        },
+        {
+          "round": 3,
+          "wall_ns": 214739484,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76508,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 174475713
+        },
+        {
+          "round": 4,
+          "wall_ns": 217840089,
+          "user_s": 0.17,
+          "system_s": 0.04,
+          "rss_kib": 76512,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 175286652
+        }
+      ],
+      "median_ns": 174820060,
+      "mb_s": 437.1766146287789
+    },
+    {
+      "name": "pgn-reader",
+      "mode": "legal",
+      "args": [
+        "legal"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 527254486,
+          "user_s": 0.48,
+          "system_s": 0.03,
+          "rss_kib": 77220,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 485535733
+        },
+        {
+          "round": 1,
+          "wall_ns": 525329106,
+          "user_s": 0.48,
+          "system_s": 0.03,
+          "rss_kib": 77220,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 486248828
+        },
+        {
+          "round": 2,
+          "wall_ns": 526342769,
+          "user_s": 0.48,
+          "system_s": 0.03,
+          "rss_kib": 77156,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 486403978
+        },
+        {
+          "round": 3,
+          "wall_ns": 526396368,
+          "user_s": 0.48,
+          "system_s": 0.04,
+          "rss_kib": 77156,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 483696694
+        },
+        {
+          "round": 4,
+          "wall_ns": 526685854,
+          "user_s": 0.48,
+          "system_s": 0.04,
+          "rss_kib": 77220,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 484077404
+        }
+      ],
+      "median_ns": 485535733,
+      "mb_s": 157.40806866628702
+    },
+    {
+      "name": "pgn-reader-dev",
+      "mode": "lexical",
+      "args": [
+        "lexical"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 214015629,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175148777
+        },
+        {
+          "round": 1,
+          "wall_ns": 216691334,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175381439
+        },
+        {
+          "round": 2,
+          "wall_ns": 216811190,
+          "user_s": 0.17,
+          "system_s": 0.04,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 174809253
+        },
+        {
+          "round": 3,
+          "wall_ns": 214593623,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76504,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 175287980
+        },
+        {
+          "round": 4,
+          "wall_ns": 212730001,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 174884031
+        }
+      ],
+      "median_ns": 175148777,
+      "mb_s": 436.3561271112958
+    },
+    {
+      "name": "pgn-reader-dev",
+      "mode": "full",
+      "args": [
+        "full"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 213396478,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76580,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 175215229
+        },
+        {
+          "round": 1,
+          "wall_ns": 212986694,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 174959427
+        },
+        {
+          "round": 2,
+          "wall_ns": 215689175,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 175678044
+        },
+        {
+          "round": 3,
+          "wall_ns": 217088138,
+          "user_s": 0.17,
+          "system_s": 0.03,
+          "rss_kib": 76500,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 177250987
+        },
+        {
+          "round": 4,
+          "wall_ns": 217257207,
+          "user_s": 0.17,
+          "system_s": 0.04,
+          "rss_kib": 76516,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 26648,
+          "comment_bytes": 379564,
+          "nags": 6764,
+          "fingerprint": 14859471912084667124,
+          "ns": 175277388
+        }
+      ],
+      "median_ns": 175277388,
+      "mb_s": 436.0359477743929
+    },
+    {
+      "name": "pgn-reader-dev",
+      "mode": "legal",
+      "args": [
+        "legal"
+      ],
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 482740523,
+          "user_s": 0.43,
+          "system_s": 0.04,
+          "rss_kib": 77156,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 439809321
+        },
+        {
+          "round": 1,
+          "wall_ns": 480209892,
+          "user_s": 0.44,
+          "system_s": 0.03,
+          "rss_kib": 77156,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 440903683
+        },
+        {
+          "round": 2,
+          "wall_ns": 482517596,
+          "user_s": 0.43,
+          "system_s": 0.04,
+          "rss_kib": 77156,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 439584054
+        },
+        {
+          "round": 3,
+          "wall_ns": 482853086,
+          "user_s": 0.44,
+          "system_s": 0.04,
+          "rss_kib": 77220,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 440455703
+        },
+        {
+          "round": 4,
+          "wall_ns": 481225576,
+          "user_s": 0.44,
+          "system_s": 0.03,
+          "rss_kib": 77152,
+          "games": 100000,
+          "plies": 6717385,
+          "errors": 0,
+          "all_plies": 6717385,
+          "variations": 0,
+          "comments": 0,
+          "comment_bytes": 0,
+          "nags": 0,
+          "fingerprint": 14859471912084667124,
+          "ns": 442233834
+        }
+      ],
+      "median_ns": 440455703,
+      "mb_s": 173.51856606565497
+    }
+  ],
+  "protocol": "resident adapter timers or separately labeled upstream CLI wall; count parity screening, full tree/visitor/metadata/CLI outputs not interchangeable"
+}
