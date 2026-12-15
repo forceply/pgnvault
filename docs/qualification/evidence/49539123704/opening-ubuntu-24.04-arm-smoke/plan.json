@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "mode": "ordinary",
+      "corpus_sha256": "904a278f351c7b6373064391f483f29b76020727825f335d8efbbbe84bb0b806",
+      "expected_sha256": "84d57d932023a75ddcddc159ba6382437b89e91f862b1fd20f95f4b454708ea3",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "mode": "ordinary",
+      "corpus_sha256": "904a278f351c7b6373064391f483f29b76020727825f335d8efbbbe84bb0b806",
+      "expected_sha256": "84d57d932023a75ddcddc159ba6382437b89e91f862b1fd20f95f4b454708ea3",
+      "rounds": 6
+    },
+    {
+      "id": "B",
+      "role": "B",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "mode": "prepared",
+      "corpus_sha256": "904a278f351c7b6373064391f483f29b76020727825f335d8efbbbe84bb0b806",
+      "expected_sha256": "84d57d932023a75ddcddc159ba6382437b89e91f862b1fd20f95f4b454708ea3",
+      "rounds": 6
+    }
+  ]
+}

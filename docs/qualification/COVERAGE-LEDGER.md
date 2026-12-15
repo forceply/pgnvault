@@ -28,3 +28,13 @@ portable hosted performance runners (macOS gate jobs repeatedly cancelled;
 Windows gate tests alone do not qualify benchmarks), complete build provenance,
 allocation/first-result timing, aggregate memory, required tier matrix,
 independent acceptance and release gating. No OpenSpec task is claimed closed.
+
+## Repeat checkpoint
+
+Two independent Q3 opening runs (49539123704 and 49539200885) passed
+correctness and build/input-integrity gates. Three pairs are incompatible
+under the proposed strict hardware-class rule; the matched ARM64 rich pair
+is inconclusive because of A/A2 noise. No speedup is promoted.
+Corrected-epoch P4 and P5 runs (49539206598 and 49539211048) passed all
+12 hosted jobs and all 144 measured executions. Exact-position membership
+and transposition profiles remain open.

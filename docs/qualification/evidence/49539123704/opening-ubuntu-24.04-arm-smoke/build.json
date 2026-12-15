@@ -1,0 +1,31 @@
+{
+  "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+  "lock_sha256": "86c16ce21d5e1fa174a9d8c32804294a5a1c8a71f4b8f1b7ecdd74ea8bb6acea",
+  "adapter_sha256": "58f22cc6e4cc18a47b03a18a0c970a9b90f634951c4364b2c32854efa3ca01e0",
+  "binary_sha256": {
+    "A": "006ea5a27e22d63a70a4b6f6972fc54dee8e8eb784304e41e91a3e8b73ba8ce2",
+    "A2": "006ea5a27e22d63a70a4b6f6972fc54dee8e8eb784304e41e91a3e8b73ba8ce2"
+  },
+  "wrapper_sha256": {
+    "A": "6299f608d932fded4c8bce94471a6b927e77bed42a2072976a48d5dfd481172b",
+    "A2": "c56b35bf55a632bfb2ad338d90a3607cef01cd3130254289640cbd2aa84dd9c2",
+    "B": "dcb44e609b4769deba246ba6e263018651924b9312b6e710f090905912fb7c9f"
+  },
+  "invocations": {
+    "A": {
+      "binary_role": "A",
+      "mode": "ordinary"
+    },
+    "A2": {
+      "binary_role": "A2",
+      "mode": "ordinary"
+    },
+    "B": {
+      "binary_role": "A",
+      "mode": "prepared"
+    }
+  },
+  "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: aarch64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6\n",
+  "oracle_pgn_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+  "token_sha256": "ded1782867147061e528ab9e84fa21cb815722f81385d73a6b055523edcffc9c"
+}
