@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "corpora": {
+    "lichess-25k": {
+      "name": "lichess-25k",
+      "source": {
+        "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+        "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+        "publisher_games": 121332
+      },
+      "sha256": "faedd63d0ab81187c32216e5095e1d9f448fdd4af98931d76db8c7e2b3ad16ea",
+      "bytes": 19039121,
+      "games": 25000,
+      "plies": 1658987,
+      "all_plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "receipt_path": "docs/research/competitive-evidence/49427481764/ubuntu-24.04-arm-lichess-25k/corpus.json"
+    },
+    "lichess-100k": {
+      "name": "lichess-100k",
+      "source": {
+        "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+        "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+        "publisher_games": 121332
+      },
+      "sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+      "bytes": 76427242,
+      "games": 100000,
+      "plies": 6717385,
+      "all_plies": 6717385,
+      "fingerprint": 14859471912084667124,
+      "receipt_path": "docs/research/competitive-evidence/49430513025/lab-ubuntu-24.04-arm-lichess-100k/corpus.json"
+    },
+    "lichess-1m": {
+      "name": "lichess-1m",
+      "source": {
+        "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2014-09.pgn.zst",
+        "archive_sha256": "238085acf009cff4d3c31a2e3bfd4f5a544edd8b1b5dd247a974943c0168176b",
+        "publisher_games": 1000056
+      },
+      "sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "bytes": 931772215,
+      "games": 1000000,
+      "plies": 67507026,
+      "all_plies": 67507026,
+      "fingerprint": 8397583443309907971,
+      "receipt_path": "docs/research/competitive-evidence/49427481764/ubuntu-24.04-arm-lichess-1m/corpus.json"
+    },
+    "cbvault-smoke": {
+      "name": "cbvault-smoke",
+      "source": {
+        "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/realistic-25000-native-v1.tar.zst",
+        "archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+        "publisher_games": 25000,
+        "manifest_mainline": 1648722,
+        "manifest_all": 1710550
+      },
+      "sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "bytes": 15515493,
+      "games": 25000,
+      "plies": 1648722,
+      "all_plies": 1710550,
+      "fingerprint": 16064662497887721953,
+      "receipt_path": "docs/research/competitive-evidence/49427481764/ubuntu-24.04-arm-cbvault-smoke/corpus.json"
+    },
+    "cbvault-rich": {
+      "name": "cbvault-rich",
+      "source": {
+        "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/rich-100000-native-v1.tar.zst",
+        "archive_sha256": "35bc45ad9f22dd7a0324895578f86ca2f3fd2453e96c0a1c0860384bd4c311ed",
+        "publisher_games": 100000,
+        "manifest_mainline": 6717385,
+        "manifest_all": 17353987
+      },
+      "sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+      "bytes": 167245397,
+      "games": 100000,
+      "plies": 6717385,
+      "all_plies": 17353987,
+      "fingerprint": 14859471912084667124,
+      "receipt_path": "docs/research/competitive-evidence/49427481764/ubuntu-24.04-arm-cbvault-rich/corpus.json"
+    },
+    "cbvault-extreme": {
+      "name": "cbvault-extreme",
+      "source": {
+        "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/extreme-10000-native-v1.tar.zst",
+        "archive_sha256": "f7582c0262f0b35fc7d8282edaeea929eedaf20a3d65766dc3677160f1b4df44",
+        "publisher_games": 10000,
+        "manifest_mainline": 651314,
+        "manifest_all": 10807926
+      },
+      "sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+      "bytes": 509582178,
+      "games": 10000,
+      "plies": 651314,
+      "all_plies": 10807926,
+      "fingerprint": 14012946569409307999,
+      "receipt_path": "docs/research/competitive-evidence/49427856924/aarch64-cbvault-extreme/corpus.json"
+    },
+    "cbvault-standard": {
+      "name": "cbvault-standard",
+      "source": {
+        "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/realistic-1000000-native-v1.tar.zst",
+        "archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+        "publisher_games": 1000000,
+        "manifest_mainline": 66636922,
+        "manifest_all": 69329076
+      },
+      "sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a",
+      "bytes": 625728560,
+      "games": 1000000,
+      "plies": 66636922,
+      "all_plies": 69329076,
+      "fingerprint": 18210054148823844849,
+      "receipt_path": "docs/research/competitive-evidence/49428701236/aarch64-cbvault-standard/corpus.json"
+    }
+  }
+}

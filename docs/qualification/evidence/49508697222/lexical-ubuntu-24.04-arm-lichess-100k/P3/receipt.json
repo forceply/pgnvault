@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "environment": {
+    "os": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+    "cpu": "aarch64",
+    "affinity": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "plan_sha256": "a9bfe456eed2b0b92527e95a69352e85d570bb362eb530f67c48df5a3418e220",
+  "cells": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "corpus_sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+      "expected_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+      "rounds": 6,
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364055531,
+          "user_s": 0.3,
+          "system_s": 0.05,
+          "rss_kib": 75628
+        },
+        {
+          "round": 1,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364588382,
+          "user_s": 0.3,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        },
+        {
+          "round": 2,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364669004,
+          "user_s": 0.29,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        },
+        {
+          "round": 3,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364791235,
+          "user_s": 0.3,
+          "system_s": 0.04,
+          "rss_kib": 75636
+        },
+        {
+          "round": 4,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364364397,
+          "user_s": 0.3,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        },
+        {
+          "round": 5,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 366793012,
+          "user_s": 0.29,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        }
+      ],
+      "executable_sha256": "70e15e72f305b9e60d37b49a01d4b30af7f9451f9d40d62af793c12b4de12f07",
+      "exit": 0,
+      "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3"
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P3-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "corpus_sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+      "expected_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+      "rounds": 6,
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364460572,
+          "user_s": 0.29,
+          "system_s": 0.06,
+          "rss_kib": 75636
+        },
+        {
+          "round": 1,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364487067,
+          "user_s": 0.29,
+          "system_s": 0.06,
+          "rss_kib": 75636
+        },
+        {
+          "round": 2,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364814168,
+          "user_s": 0.29,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        },
+        {
+          "round": 3,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 365442537,
+          "user_s": 0.29,
+          "system_s": 0.06,
+          "rss_kib": 75636
+        },
+        {
+          "round": 4,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364245592,
+          "user_s": 0.29,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        },
+        {
+          "round": 5,
+          "exit": 0,
+          "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3",
+          "wall_ns": 364766363,
+          "user_s": 0.3,
+          "system_s": 0.05,
+          "rss_kib": 75636
+        }
+      ],
+      "executable_sha256": "70e15e72f305b9e60d37b49a01d4b30af7f9451f9d40d62af793c12b4de12f07",
+      "exit": 0,
+      "actual_sha256": "6f272492d1f1b8edcaa07f9a92ed04c5e4eb0a9d1c8ab2b80db1f7f0437225b3"
+    }
+  ],
+  "order": [
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A2",
+      "A"
+    ],
+    [
+      "A2",
+      "A"
+    ],
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A",
+      "A2"
+    ],
+    [
+      "A2",
+      "A"
+    ]
+  ],
+  "scope": "whole process wall including input and output; GNU time per-process peak RSS; not process-tree aggregate",
+  "repeatability": {
+    "a2_over_a": [
+      1.001112580267322,
+      0.999722111276711,
+      1.0003980705747066,
+      1.00178541022237,
+      0.9996739390539301,
+      0.9944746793594857
+    ],
+    "median": 1.0000600909257087,
+    "max_abs_log_ratio": 0.0055406416864611065,
+    "disposition": "descriptive; independent calibration required"
+  },
+  "errors": []
+}

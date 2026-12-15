@@ -1,4 +1,4 @@
-"""P0 canonical Lichess-only baseline; exact half-open offsets, no arbitrary PGN claim."""
+"""P0 canonical export-only baseline; exact half-open offsets, no arbitrary PGN claim."""
 import argparse
 import json
 import pathlib
@@ -7,7 +7,7 @@ import subprocess
 import sys
 from paired import sha,write,run
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
-from corpus import SOURCES
+CORPORA=json.loads(pathlib.Path(__file__).with_name("corpora.json").read_text())["corpora"]
 
 PIN='1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9'
 def expected(path):
@@ -28,13 +28,13 @@ def expected(path):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('name',choices=SOURCES)
+    p.add_argument('name',choices=CORPORA)
     for name in ('corpus','cbvault','work'): p.add_argument(name,type=pathlib.Path)
     a=p.parse_args(); work=a.work.resolve(); work.mkdir(parents=True,exist_ok=True)
     corpus=a.corpus.resolve()
-    if sha(corpus)!=SOURCES[a.name][-1]: raise ValueError('unrecognized corpus bytes')
+    if sha(corpus)!=CORPORA[a.name]["sha256"]: raise ValueError('unrecognized corpus bytes')
     ranges=expected(corpus)
-    if len(ranges)!=SOURCES[a.name][1]: raise ValueError('wrong expected count')
+    if len(ranges)!=CORPORA[a.name]["games"]: raise ValueError('wrong expected count')
     gold=work/'expected.ranges'
     with gold.open('wb') as f:
         for start,end in ranges: f.write(struct.pack('<QQ',start,end))

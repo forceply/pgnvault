@@ -6,20 +6,20 @@ import pathlib
 import subprocess
 from paired import sha,write,run
 from lexical_oracle import canonical,records,statistics,fixtures,frame
-from corpus import SOURCES
+CORPORA=json.loads(pathlib.Path(__file__).with_name("corpora.json").read_text())["corpora"]
 
 PIN='aee93c2a915abb5446178aba3a3ee338b5196336'
 HEADER='95e96a05463c30d7326d6594ce730a6c6942a9d9c576645cc1d2aece14908982'
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('name',choices=SOURCES)
+    p.add_argument('name',choices=CORPORA)
     for name in ('corpus','minipgn','work'): p.add_argument(name,type=pathlib.Path)
     a=p.parse_args(); corpus=a.corpus.resolve(); work=a.work.resolve(); work.mkdir(parents=True,exist_ok=True)
-    if sha(corpus)!=SOURCES[a.name][-1]: raise ValueError('corpus mismatch')
+    if sha(corpus)!=CORPORA[a.name]["sha256"]: raise ValueError('corpus mismatch')
     if subprocess.check_output(['git','-C',str(a.minipgn),'rev-parse','HEAD'],text=True).strip()!=PIN or sha(a.minipgn/'mpgn.h')!=HEADER:
         raise ValueError('comparator pin mismatch')
     counters=statistics(corpus)
-    if counters['games']!=SOURCES[a.name][1]: raise ValueError('wrong expected count')
+    if counters['games']!=CORPORA[a.name]['games'] or counters['sans']!=CORPORA[a.name]['all_plies']: raise ValueError('wrong expected count')
     expected_stats=(json.dumps(counters,separators=(',',':'))+'\n').encode()
     h=hashlib.sha256()
     with corpus.open('rb') as f:

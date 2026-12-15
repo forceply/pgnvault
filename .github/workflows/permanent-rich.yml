@@ -1,0 +1,65 @@
+name: Permanent annotated and scale baseline
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['.github/workflows/permanent-rich.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corpus:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        corpus: [cbvault-rich, cbvault-extreme, lichess-1m]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: churchianity/minipgn
+          ref: aee93c2a915abb5446178aba3a3ee338b5196336
+          path: minipgn-src
+          persist-credentials: false
+      - name: Prepare pinned corpus
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          if [[ "$CORPUS" == cbvault-* ]]; then
+            cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli
+          fi
+          python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
+      - name: Exact P0 range baseline
+        env:
+          CORPUS: ${{ matrix.corpus }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          mkdir -p evidence/range
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          lscpu > evidence/cpu.txt
+          python3 -B lab/permanent/range_baseline.py "$CORPUS" "$RUNNER_TEMP/corpus/input.pgn" cbvault-src evidence/range
+      - name: Exact P2 and P3 lexical baseline
+        if: success() || failure()
+        env:
+          CORPUS: ${{ matrix.corpus }}
+        run: python3 -B lab/permanent/lexical_baseline.py "$CORPUS" "$RUNNER_TEMP/corpus/input.pgn" minipgn-src evidence/lexical
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: scale-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: |
+            evidence/**/*.json
+            evidence/cpu.txt
+          if-no-files-found: error

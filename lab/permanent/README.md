@@ -36,3 +36,20 @@ builds and verified by SHA-256. P2 counts and P3 framed payloads are separate
 contracts. P3 wall includes serialization of events and output writes, and must
 not be compared to visitor-only or statistics throughput. Known minipgn
 diagnostic and streaming limitations remain outside this canonical profile.
+
+## Scale and challenge profiles
+`corpora.json` freezes seven historical public corpus identities, with source
+receipt pointers; inconsistent historical hashes are rejected during recovery.
+The scale workflow adds rich, extreme and Lichess 1M on both Linux runner classes.
+Rich/extreme native archives are exported by the historical pinned CBVault CLI;
+the existing corpus preparation enforces archive and PGN hashes before measurement.
+Only canonical export P0/P2/P3 contracts are ranked. The standard and smoke
+corpora are manifest entries, not new measured cells.
+
+The separately recovered `edge_observations.py` is a challenge probe, not a
+required canonical comparator gate. It records proposed diagnostic/tolerance
+expectations against minipgn; its zero exit denotes evidence collection only.
+Known failures (including silent embedded NUL truncation) disqualify general
+lossless/diagnostic claims. Exact numeric diagnostic exit codes are adapter
+conventions, not a mandated production interface. Recovery behavior is not yet
+specified. These observations must not be used to promote a parser.
