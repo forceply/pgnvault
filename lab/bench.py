@@ -12,13 +12,21 @@ configs=[
  ('disservin','B2-legal',[str(d/'disservin'),p,'legal']),
  ('freeeve','B2-owning',[str(d/'freeeve'),p]),
  ('python-chess','B2-legal',[str(d/'venv/bin/python'),str(root/'oracles/python_chess.py'),p]),
+ ('pgn-reader-dev','B0-skip',[str(d/'pgn-reader-dev'),p,'skip']),
+ ('pgn-reader-dev','B1-lexical',[str(d/'pgn-reader-dev'),p,'lexical']),
+ ('pgn-reader-dev','B2-legal',[str(d/'pgn-reader-dev'),p,'legal']),
+ ('openpgn','B1-bounded-lexical',[str(d/'openpgn'),p]),
+ ('chessnote','B1-owning-tree',[str(d/'chessnote'),p]),
+ ('js','B1-owning-echecs',["node",str(d/'js/main.mjs'),p,'echecs']),
+ ('js','B1-owning-mliebelt',["node",str(d/'js/main.mjs'),p,'mliebelt']),
+ ('js','B1-owning-chessops',["node",str(d/'js/main.mjs'),p,'chessops']),
  ('pgn-extract','CLI-check',[str(d/'pgn-extract'),'-r','-s',p]),
 ]
 out=dict(corpus=m,environment=platform.uname()._asdict(),build=build,workers=1,protocol='count/fingerprint screening; not full semantic equivalence; adapter resident timers and whole process separately',cases=[])
 for name,mode,cmd in configs:
  rec=dict(name=name,mode=mode,status='pending',raw=[])
  if build[name]['status']!='built':rec['status']='build-failed'
- elif name=='python-chess' and m['games']>25000:rec['status']='deferred-slow-scale'
+ elif name in ('python-chess','js','chessnote') and m['games']>25000:rec['status']='deferred-slow-scale'
  elif mode=='CLI-check' and m['games']>100000:rec['status']='deferred-slow-scale'
  out['cases'].append(rec)
 def save():report.write_text(json.dumps(out,indent=2)+'\n')
@@ -27,7 +35,7 @@ for round in range(5):
  for i in range(len(configs)):
   idx=(i+round)%len(configs);name,mode,cmd=configs[idx];r=out['cases'][idx]
   if r['status'] not in ('pending','measured'):continue
-  if name in ('python-chess','pgn-extract') and round>=3:continue
+  if name in ('python-chess','pgn-extract','js','chessnote') and round>=3:continue
   env={**os.environ,'GOMAXPROCS':'1'}
   tf=d/'time.txt';t=time.monotonic_ns()
   try:

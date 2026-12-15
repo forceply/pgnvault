@@ -1,7 +1,7 @@
-name: Competitive PGN lab
+name: Competitive PGN lab wave 2
 on:
   push:
-    branches: [research/competitive-performance-lab]
+    branches: [research/competitive-lab-wave2]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-25k, lichess-100k, lichess-1m, cbvault-smoke, cbvault-rich]
+        corpus: [lichess-25k, cbvault-smoke, cbvault-extreme]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -27,20 +27,20 @@ jobs:
           persist-credentials: false
       - name: Environment and build
         env:
-          RUSTUP_TOOLCHAIN: 1.97.1
+          RUSTUP_TOOLCHAIN: 1.99.0
         run: |
           mkdir -p evidence
-          rustup toolchain install 1.97.1 --profile minimal
+          rustup toolchain install 1.99.0 --profile minimal
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
           python3 lab/build.py "$RUNNER_TEMP/adapters" cbvault-src
           cp "$RUNNER_TEMP/adapters/build.json" evidence/
-          for f in oracle-Cargo.lock go.mod go.sum pgn-extract-sha256.txt; do
+          for f in oracle-Cargo.lock dev-Cargo.lock go.mod go.sum chessnote-go.mod chessnote-go.sum js-package-lock.json pgn-extract-sha256.txt; do
             if test -f "$RUNNER_TEMP/adapters/$f"; then cp "$RUNNER_TEMP/adapters/$f" evidence/; fi
           done
       - name: Prepare immutable corpus
         env:
           CORPUS: ${{ matrix.corpus }}
-          RUSTUP_TOOLCHAIN: 1.97.1
+          RUSTUP_TOOLCHAIN: 1.99.0
         run: |
           if [[ "$CORPUS" == cbvault-* ]]; then
             cargo build --release --locked --manifest-path cbvault-src/Cargo.toml -p cbvault-cli

@@ -39,11 +39,41 @@ def extract():
  (d/'pgn-extract-sha256.txt').write_text(hashlib.sha256(arc.read_bytes()).hexdigest()+'\n')
  run(['tar','-xzf',str(arc),'-C',str(p)])
  makefile=next(p.rglob('Makefile'))
- run(['make','-j2'],makefile.parent)
- shutil.copy(makefile.parent/'pgn-extract',d/'pgn-extract')
+ run(['make','-j2','pgn-extract'],makefile.parent)
+ bins=[f for f in p.rglob('pgn-extract*') if f.is_file() and os.access(f,os.X_OK) and f.open('rb').read(4)==b'\x7fELF']
+ if len(bins)!=1:raise RuntimeError('expected one compiled pgn-extract ELF executable: '+str([f.name for f in bins]))
+ shutil.copy(bins[0],d/'pgn-extract')
 def cbv():
  p=d/'cb';p.mkdir()
  b=subprocess.check_output(['git','-C',str(cb),'show','1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9:crates/cbvault/src/pgn/split.rs'])
  (p/'split.rs').write_bytes(b);shutil.copy(root/'lab/adapters/cbvault.rs',p/'main.rs')
  run(['rustc','--edition=2024','-O',str(p/'main.rs'),'-o',str(d/'cbvault')])
-for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv)]:build(name,f)
+def dev():
+ p=d/'rust-dev';(p/'src').mkdir(parents=True)
+ shutil.copy(root/'lab/oracles/rust/src/main.rs',p/'src/main.rs')
+ manifest=(root/'lab/oracles/rust/Cargo.toml').read_text()
+ for name,version in [('pgn-reader','0.29.2'),('shakmaty','0.30.3')]:
+  manifest=manifest.replace(f'{name} = "={version}"',f'{name} = {{ git = "https://github.com/niklasf/shakmaty.git", rev = "a5e14dd26c20d95bf41be0bb5e9165400e345fe6" }}')
+ (p/'Cargo.toml').write_text(manifest)
+ run(['cargo','build','--release','--manifest-path',str(p/'Cargo.toml')])
+ shutil.copy(p/'target/release/pgnvault-oracle-lab',d/'pgn-reader-dev')
+ shutil.copy(p/'Cargo.lock',d/'dev-Cargo.lock')
+def op():
+ p=d/'openpgn-src'
+ run(['git','clone','--quiet','https://github.com/openpgn/openpgn.git',str(p)])
+ run(['git','checkout','--quiet','c732eec3a16dfedc45b8982e1a6d3e2f8b6acad5'],p)
+ run(['gcc','-std=c99','-O3','-I'+str(p/'include'),str(root/'lab/adapters/openpgn.c'),*[str(x) for x in sorted((p/'lib').glob('*.c'))],'-o',str(d/'openpgn')])
+def cn():
+ p=d/'chessnote-src';p.mkdir()
+ shutil.copy(root/'lab/adapters/chessnote.go',p/'main.go')
+ run(['go','mod','init','pgnvault-chessnote'],p)
+ run(['go','get','github.com/YashBhalodi/chessnote@1c40214a24a6788e9e2fb619d7185a79cafb8405'],p)
+ run(['go','build','-o',str(d/'chessnote'),'.'],p)
+ for n in ['go.mod','go.sum']:shutil.copy(p/n,d/('chessnote-'+n))
+def js():
+ p=d/'js';p.mkdir()
+ shutil.copy(root/'lab/adapters/js.mjs',p/'main.mjs')
+ run(['npm','init','-y'],p)
+ run(['npm','install','--ignore-scripts','--save-exact','@echecs/pgn@5.0.0','@mliebelt/pgn-parser@1.5.0','chessops@0.15.2'],p)
+ shutil.copy(p/'package-lock.json',d/'js-package-lock.json')
+for name,f in [('pgn-reader',rust),('disservin',cpp),('freeeve',go),('python-chess',py),('pgn-extract',extract),('cbvault',cbv),('pgn-reader-dev',dev),('openpgn',op),('chessnote',cn),('js',js)]:build(name,f)

@@ -17,3 +17,6 @@ Lichess CC0 official complete game archives; independently check export layout a
 
 ## Initial adapters
 pgn-reader + Shakmaty 0.29.2/0.30.3 (GPL, skip/lexical/legal), Disservin chess-library (MIT, visitor lexical/legal candidate), freeeve/pgn v3 (MIT, owning decoded output), python-chess (GPL, semantic visitor), pgn-extract (GPL, standalone CLI), CBVault splitter (internal count/range baseline). No copying or foundation selection. Broad candidate inventory and adapter queue are mandatory; more performant native candidates, older forks and obscure parsers may win. The first wave is not the complete lab.
+
+## Wave 2
+Includes exact development revision of pgn-reader/Shakmaty a5e14dd26c20d95bf41be0bb5e9165400e345fe6 alongside released versions; Rust 1.99.0 for both, same runner. Adds openpgn fixed-array parser (no RAV support), chessnote owning game parser, @echecs/pgn 5.0.0, @mliebelt/pgn-parser 1.5.0, chessops 0.15.2 (GPL oracle). Whole-database materialized trees are separate profiles. Resource limits and mismatches remain explicit. Adds extreme CBVault corpus (10,000 games, over 10M variation plies) to initial screening. pgn-extract explicit build target and ELF lookup correct prior executable discovery failure. No algorithm source from GPL projects is inspected or incorporated.
