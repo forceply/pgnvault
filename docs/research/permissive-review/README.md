@@ -68,3 +68,13 @@ Remaining blockers: complete expanded candidate benchmarking, exact legal and ro
 ## Hosted repeat — completed
 
 Independent edge review run [49436005486](https://github.com/forceply/pgnvault/actions/runs/49436005486), exact source revision 581b619d8b23d6ede41f50a8357f7abb9affb918: 2/2 jobs successful (x64 and ARM64). All 34 observations (17 per platform) exactly match the local receipt, including the known contract gaps. A successful CI job indicates successful execution and evidence capture, not full parser conformance. Raw artifacts retained in edge-hosted/.
+
+## Independent supplements and current disposition
+
+Read in order (later decisions supersede earlier checkpoint language for the same paths):
+
+- [Continuation 1](continuation/README.md): Bragd/Disservin, scoped SIMD attribution, OpenPGN diagnosis.
+- [Continuation 2](continuation-2/README.md): Hyvok defects, refined libpgn/Iron evidence, late owning Go/Swift screens.
+- [Continuation 3](continuation-3/README.md): separate Go lexical screen, Echecs adapter repair, exact narrowed eligible line ranges and consolidated disposition.
+
+Current recommendation: independent native Rust foundation, with only the explicitly scoped minipgn and Disservin reuse proposals eligible for later owner-authorized comparison. Whole-parser adoption not justified. This does not close competitive or provenance gates for the project. No implementation or source import authorized.

@@ -1,0 +1,92 @@
+[
+  {
+    "candidate": "echecs",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "errors": 0,
+      "warnings": 50000,
+      "firstError": null,
+      "ns": 5664804547
+    },
+    "wall_ns": 5784786704,
+    "rss_kib": "756588",
+    "stderr": ""
+  },
+  {
+    "candidate": "echecs",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "errors": 0,
+      "warnings": 50000,
+      "firstError": null,
+      "ns": 5728916757
+    },
+    "wall_ns": 5842485056,
+    "rss_kib": "758744",
+    "stderr": ""
+  },
+  {
+    "candidate": "echecs",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "errors": 0,
+      "warnings": 50000,
+      "firstError": null,
+      "ns": 5542456339
+    },
+    "wall_ns": 5655463104,
+    "rss_kib": "759004",
+    "stderr": ""
+  },
+  {
+    "candidate": "echecs",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "errors": 0,
+      "warnings": 50000,
+      "firstError": null,
+      "ns": 5693570409
+    },
+    "wall_ns": 5803495713,
+    "rss_kib": "757832",
+    "stderr": ""
+  },
+  {
+    "candidate": "echecs",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "errors": 0,
+      "warnings": 50000,
+      "firstError": null,
+      "ns": 5589450645
+    },
+    "wall_ns": 5709579690,
+    "rss_kib": "759092",
+    "stderr": ""
+  }
+]

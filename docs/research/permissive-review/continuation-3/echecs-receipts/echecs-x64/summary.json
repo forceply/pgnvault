@@ -1,0 +1,8 @@
+[
+  {
+    "candidate": "echecs",
+    "parity": true,
+    "median_wall_MB_s": 3.291239932292584,
+    "median_rss_kib": 758744
+  }
+]

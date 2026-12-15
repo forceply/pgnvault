@@ -1,0 +1,22 @@
+Wrote to /home/runner/work/_temp/js/package.json:
+
+{
+  "name": "js",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
+
+
+
+added 4 packages, and audited 5 packages in 2s
+
+found 0 vulnerabilities
+[ 'parse', 'stream', 'stringify' ]

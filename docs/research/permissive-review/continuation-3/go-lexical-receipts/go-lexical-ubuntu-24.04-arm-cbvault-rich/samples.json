@@ -1,0 +1,97 @@
+[
+  {
+    "round": 0,
+    "exit": 0,
+    "parity": false,
+    "output": {
+      "all_plies": 17353987,
+      "errors": 0,
+      "fingerprint": 14859471912084667124,
+      "games": 100000,
+      "ns": 4697580444,
+      "plies": 6717385,
+      "tokens": 65960493,
+      "unbalanced": 0,
+      "undefined": 3301
+    },
+    "wall_ns": 4729443864,
+    "rss_kib": "9580",
+    "stderr": ""
+  },
+  {
+    "round": 1,
+    "exit": 0,
+    "parity": false,
+    "output": {
+      "all_plies": 17353987,
+      "errors": 0,
+      "fingerprint": 14859471912084667124,
+      "games": 100000,
+      "ns": 4690121836,
+      "plies": 6717385,
+      "tokens": 65960493,
+      "unbalanced": 0,
+      "undefined": 3301
+    },
+    "wall_ns": 4694227684,
+    "rss_kib": "9332",
+    "stderr": ""
+  },
+  {
+    "round": 2,
+    "exit": 0,
+    "parity": false,
+    "output": {
+      "all_plies": 17353987,
+      "errors": 0,
+      "fingerprint": 14859471912084667124,
+      "games": 100000,
+      "ns": 4674063218,
+      "plies": 6717385,
+      "tokens": 65960493,
+      "unbalanced": 0,
+      "undefined": 3301
+    },
+    "wall_ns": 4678462695,
+    "rss_kib": "9128",
+    "stderr": ""
+  },
+  {
+    "round": 3,
+    "exit": 0,
+    "parity": false,
+    "output": {
+      "all_plies": 17353987,
+      "errors": 0,
+      "fingerprint": 14859471912084667124,
+      "games": 100000,
+      "ns": 4689416243,
+      "plies": 6717385,
+      "tokens": 65960493,
+      "unbalanced": 0,
+      "undefined": 3301
+    },
+    "wall_ns": 4693463210,
+    "rss_kib": "9928",
+    "stderr": ""
+  },
+  {
+    "round": 4,
+    "exit": 0,
+    "parity": false,
+    "output": {
+      "all_plies": 17353987,
+      "errors": 0,
+      "fingerprint": 14859471912084667124,
+      "games": 100000,
+      "ns": 4679901620,
+      "plies": 6717385,
+      "tokens": 65960493,
+      "unbalanced": 0,
+      "undefined": 3301
+    },
+    "wall_ns": 4684273700,
+    "rss_kib": "9816",
+    "stderr": ""
+  }
+]
