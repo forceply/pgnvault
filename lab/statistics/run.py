@@ -28,6 +28,7 @@ save()
 cases=[('minipgn',d/'minipgn-bin',[]),('reader-release-resident',d/'reader-release',['resident']),('reader-release-file',d/'reader-release',['file']),('reader-dev-resident',d/'reader-dev',['resident']),('reader-dev-file',d/'reader-dev',['file']),('winapi-mmap',d/'winapi-bin',[])]
 cases.extend([(name,d/(name+'-bin'),[]) for name in ('winapi-native','winapi-lto','winapi-parent')])
 cases.extend([(name+'-file',d/name,['file']) for name in ('reader-release-native','reader-dev-native')])
+cases.extend([(name+'-file',d/name,['file']) for name in ('reader-release-fat','reader-release-thin','reader-release-fat-native','reader-dev-fat','reader-dev-fat-native')])
 for name,exe,args in cases:out['cases'].append(dict(name=name,status='pending' if exe.is_file() else 'build-failed',raw=[]))
 for r in range(5):
  for i in range(len(cases)):

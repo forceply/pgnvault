@@ -6,20 +6,27 @@ def run(name,fn):
  try:fn();out[name]={'status':'built'}
  except Exception as exc:out[name]={'status':'failed','error':str(exc)}
  (e/'statistics-build.json').write_text(json.dumps(out,indent=2)+'\n')
-def reader(name,manifest,flags=None):
+def reader(name,manifest,flags=None,profile=None):
  p=d/name;p.mkdir();(p/'src').mkdir()
  shutil.copy(root/'reader.rs',p/'src/main.rs')
- (p/'Cargo.toml').write_text(manifest)
+ (p/'Cargo.toml').write_text(manifest + (profile or ''))
  subprocess.run(['cargo','build','--release'],cwd=p,check=True,env={**os.environ,**({'RUSTFLAGS':flags} if flags else {})})
  shutil.copy(p/'target/release'/'pgnvault-oracle-lab',d/('reader-'+name))
  shutil.copy(p/'Cargo.lock',e/(name+'-stats-Cargo.lock'))
 m=(root.parent/'oracles/rust/Cargo.toml').read_text()
 run('reader-release',lambda:reader('release',m))
 run('reader-release-native',lambda:reader('release-native',m,'-C target-cpu=native'))
+fat='\n[profile.release]\nlto = "fat"\ncodegen-units = 1\n'
+thin='\n[profile.release]\nlto = "thin"\ncodegen-units = 1\n'
+run('reader-release-fat',lambda:reader('release-fat',m,profile=fat))
+run('reader-release-thin',lambda:reader('release-thin',m,profile=thin))
+run('reader-release-fat-native',lambda:reader('release-fat-native',m,'-C target-cpu=native',fat))
 for n,v in [('pgn-reader','0.29.2'),('shakmaty','0.30.3')]:
  m=m.replace(f'{n} = "={v}"',f'{n} = {{ git = "https://github.com/niklasf/shakmaty.git", rev = "a5e14dd26c20d95bf41be0bb5e9165400e345fe6" }}')
 run('reader-dev',lambda:reader('dev',m))
 run('reader-dev-native',lambda:reader('dev-native',m,'-C target-cpu=native'))
+run('reader-dev-fat',lambda:reader('dev-fat',m,profile=fat))
+run('reader-dev-fat-native',lambda:reader('dev-fat-native',m,'-C target-cpu=native',fat))
 def mini():
  u=d/'minipgn'
  subprocess.run(['git','clone','--quiet','https://github.com/churchianity/minipgn.git',str(u)],check=True)

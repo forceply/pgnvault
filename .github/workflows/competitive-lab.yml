@@ -1,7 +1,7 @@
-name: Competitive PGN lab compiler controls
+name: Competitive PGN lab symmetric compiler controls
 on:
   push:
-    branches: [research/oracle-compiler-controls-20261215]
+    branches: [research/oracle-rust-lto-controls-20261215]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
