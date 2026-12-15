@@ -1,0 +1,59 @@
+name: Independent Zbase range and writer
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/zbase/**', '.github/workflows/permissive-zbase.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 lab/corpus.py lichess-25k --work corpus --cbvault .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zbase-lichess
+          path: |
+            corpus/input.pgn
+            corpus/corpus.json
+          retention-days: 1
+  mac:
+    needs: corpus
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Anant-Siwach/zbase
+          ref: 439586d42be33b7fbe24bc43c5d5812207457901
+          path: upstream-zbase
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: zbase-lichess
+          path: corpus
+      - name: Build and test selected APIs
+        run: |
+          mkdir -p evidence "$RUNNER_TEMP/zbase"
+          { uname -a; swiftc --version; git rev-parse HEAD; git -C upstream-zbase rev-parse HEAD HEAD^{tree}; } > evidence/environment.txt
+          cp corpus/corpus.json evidence/
+          python3 -c 'import hashlib,json;assert hashlib.sha256(open("corpus/input.pgn","rb").read()).hexdigest()==json.load(open("corpus/corpus.json"))["sha256"]'
+          cp lab/permissive-review/zbase/ranges.swift "$RUNNER_TEMP/zbase/main.swift"
+          swiftc -O upstream-zbase/Sources/Zbase/Chess/{Game,Position}.swift upstream-zbase/Sources/Zbase/Formats/PGN.swift "$RUNNER_TEMP/zbase/main.swift" -o "$RUNNER_TEMP/ranges" 2> evidence/build.txt || { cat evidence/build.txt; exit 1; }
+          python3 lab/permissive-review/zbase/check.py corpus evidence "$RUNNER_TEMP/ranges"
+          cp lab/permissive-review/zbase/probe.swift "$RUNNER_TEMP/zbase/main.swift"
+          swiftc -O upstream-zbase/Sources/Zbase/Chess/{Game,Position}.swift upstream-zbase/Sources/Zbase/Formats/PGN.swift "$RUNNER_TEMP/zbase/main.swift" -o "$RUNNER_TEMP/probe" 2> evidence/probe-build.txt || { cat evidence/probe-build.txt; exit 1; }
+          "$RUNNER_TEMP/probe" > evidence/roundtrip.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: zbase-evidence
+          path: evidence/
