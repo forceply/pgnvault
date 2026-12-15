@@ -1,0 +1,30 @@
+# Competitive development laboratory — proposed
+
+Discovery lab remains historical (all candidate dispositions retained). Current workflow on the consolidation branch is the initial 1.97.1 wave; later wave, statistics, semantic, parallel, compiler controls, exact event and independent Windows/macOS harnesses exist on divergent research branches. Do not call this one integrated qualified suite. Consolidate independently reviewed first-party harness code and receipts only; restricted build/oracle lane separate. Current gaps: counts vs exact event payload and legal move identity; no unified latest writer/direct-query/Chess960 matrix; CLI exit-only and synthetic import observations not ranked; historical compiler settings vary; external process sharding excludes partition preparation; no common cold/warm index/driver measurements. Some candidates failed build/parity, not evidence of slowness. Freeze immutable lab version and manifest, reproduce each retained baseline and validate adapters before implementation.
+
+## Panel (workload-specific; not one composite ranking)
+| Reference | Role | Frequency |
+|---|---|---|
+| winapi/pgnparser 75edbbe048bd99c2fc2609dc4a7e60a0a3985779 | Best seven-counter stats/mmap, compiler-controlled | every applicable core performance round |
+| pgn-reader 0.29.2 + Shakmaty 0.30.3 | stable streaming, skip/lexical/legal/full variation | every applicable round |
+| pgn-reader dev a5e14dd26c20d95bf41be0bb5e9165400e345fe6 | competitive newer behavior/performance | every applicable round |
+| minipgn aee93c2a915abb5446178aba3a3ee338b5196336 | permissive exact lexical payload/statistics | every applicable lexical round |
+| Disservin e6ef6b7a54a38534864f4cdafe8354162cd3e23e | permissive streaming/mainline legal | applicable lexical/semantic rounds |
+| CBVault 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9 plus approved current pin | internal range/writer/consumer baseline | relevant rounds |
+| approved GigaChess and ChessDB/Exec pins | native semantics, query/reference controls | relevant rounds; re-pin after qualification |
+| pgn-extract 26-08, archive SHA256 fe68878e1ae1cf93e7f6f2716b648b4adb89390babeb96c2749867b9a8c06412 | direct transformation/search/writer, qualify exact output adapter | query/writer milestones |
+| CQL, libscid, Bragd | only strongest on equivalent direct query profiles after qualification | driver challenge and release |
+| historical pgn-reader 0.9.0/0.26.0, meaningful forks, pgn-lexer, Rookt metadata, Sopel plain, others | specialized/historical challenge only; promote if verified winner for a profile | periodic/milestone, not every commit |
+
+Do not drop a stronger specialist just because it lacks full parser coverage. Challenge panel and residual 56-entry/expanded ledger require disposition or bounded follow-up; no claim exhaustive. Benchmark-only license-separated dependencies, locked build inputs and no production imports. Candidate panel pin updates separate from implementation and rerun prior baseline to prevent moving goalposts. Include permissive rivals by measured mode, not root license badge alone.
+
+## Contract IDs
+P0 exact game boundaries/range bytes; P1 selective headers and skip; P2 seven counters; P3 ordered lexical payloads; P4 native mainline moves2/legal final positions; P5 full variation identities, positions, annotation payloads; P6 raw-copy and canonical writer; P7 stream arbitrary chunks/limits/diagnostics and compressed input; P8 native parallel including partition/preparation; Q0 direct metadata/list/retrieve; Q1 position/transposition; Q2 material/pawn/piece/compound/temporal/variation/annotation; Q3 opening statistics/counts/ranked page; Q4 index build/reopen/invalidate and amortization. Each contract defines exact output, validation/errors, supported scope, input form, result order, timing boundaries and resource budgets; unsupported recorded, never treated as zero time. Separate raw-copy from canonicalization, aggregate stats from exact event or legality, parser region from end-to-end, compressed decoding, cold vs warm; no binary database comparison disguised as cold PGN.
+
+## Tiers and acceptance
+- PR smoke: original edge/golden fixtures, chunk-boundaries, malformed, FEN/Chess960, annotations, conformance and selected real 25K. Build candidate, native regression checks and oracle receipts via isolated workflow; no slow entire discovery matrix.
+- Experiment: interleaved same-runner A/A2/B and principal external references, 25K/100K/rich, five or more rounds with variability; Linux x64/ARM64. Measure native vs staged paths, allocations, time/CPU/RSS, first result/latency; mapped RSS separately from owned heap. Freeze exact head, compiler including LTO/native flags, affinity and corpus hashes; retain failures and logs with restricted content filtered.
+- Milestone: 1M/standard/extreme, compressed, 1/4/max workers, realistic query distributions and raw writer output, macOS ARM64/Windows x64. Larger lawful diverse corpora 10M/25M+ as justified, distinguish repeated vs diverse. Include preparation, capacity, index bytes and cold/warm reuse. No claim of device-cold cache unless controlled.
+- Release: independent rebuild and replay of exact head across principal profiles, best external parity and measured permissive leadership, no hiding regressions in geometric means, repeatability-derived predeclared uncertainty band. User-approved exceptions explicit; product query value additive. Publish scoped claims only. Retain receipts, raw results, lockfiles and provenance audit.
+
+A/A2 drift checks quantify noise before comparing B. Do not set a universal MB/s floor from historical hosted runner numbers. If parity fails, no performance acceptance. Any faster path with reduced validation is separate profile. CI artifact upload success is not a passing benchmark: aggregate required-profile status and exit nonzero on missing/build/exec/parity failure. Research-only optional rows preserve failure without blocking unrelated profiles; required rows cannot silently skip. No unverified new competitor source in implementation environment.

@@ -11,7 +11,7 @@ Research toward the fastest practical permissively licensed PGN reader, writer a
 - Support direct streaming, selective queries, annotations and variations; optional disposable acceleration is a research question.
 - Target CBVault, BlindBase and PlyBridge integration without forcing a new storage format.
 
-Start with [roadmap](docs/roadmap.md), [provenance policy](docs/provenance.md), [ADRs](openspec/adr/README.md) and [active research proposal](openspec/changes/research-and-qualify-pgn-foundation/proposal.md). See [contributing](CONTRIBUTING.md).
+Start with [roadmap](docs/roadmap.md), [provenance policy](docs/provenance.md), [ADRs](openspec/adr/README.md) and [research closure](docs/research/consolidation/RESEARCH-CLOSURE.md) and [clean-room protocol](docs/cleanroom/PROCEDURE.md). See [contributing](CONTRIBUTING.md).
 
 ## Status
 

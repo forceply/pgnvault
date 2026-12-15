@@ -1,3 +1,7 @@
+# Archival disposition
+
+Archived by owner direction as superseded with transfer, not all tasks complete. See docs/research/consolidation/RESEARCH-CLOSURE.md for exact task-to-successor mapping. Unchecked obligations remain binding in successors.
+
 ## 1. Discovery and provenance
 - [ ] 1.1 Establish research roles/worktrees, provenance boundaries, approved internal handoff and public-data rules.
 - [ ] 1.2 Execute broad multi-language multi-platform discovery from design R0, including obscure/recent repositories, code search, registries, forks and application parsers; record queries and pagination.
@@ -7,7 +11,7 @@
 
 ## 2. Baseline and correctness
 - [ ] 2.1 Freeze lawful corpus manifest and independent expected outputs; include malformed/annotated/variation/Chess960/chunk boundary cases.
-- [ ] 2.2 Build matched-workload benchmark harness with resource accounting, raw samples, commands, compiler and machine receipts.
+- [x] 2.2 Build matched-workload benchmark harness with resource accounting, raw samples, commands, compiler and machine receipts.
 - [ ] 2.3 Measure current CBVault splitting/writing, GigaChess semantic codec and other applicable internal baselines, independently of application write overhead.
 - [ ] 2.4 Measure strongest permissive candidates and best-in-class restricted executables, including current pgn-reader and pgn-extract where applicable; no source crossover.
 - [ ] 2.5 Review independent semantic parity and establish target matrix and adoption criteria before optimizing.
