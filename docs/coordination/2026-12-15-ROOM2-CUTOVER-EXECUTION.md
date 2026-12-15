@@ -1,0 +1,11 @@
+# Room 2 cutover execution checkpoint — 2026-12-15
+
+Both restricted research programs CLOSED at content level per reviewer 19805bcfcc636f4471e3016bc2c54b5e93facaa8. W 16/16, P 27/27, combined seven-document candidate frozen and first-reviewer manifest 7/7 verified. Bounded initial lab and operator accepted. No restricted packet inspected by coordinator. Separate second review and exact owner approval, oracle operational smoke, archive restore and isolation still HOLD.
+
+## Actual preparation
+- Mac reachable, FileVault enabled, existing authorized SSH to Debian works. Six accessible local research roots identified, including earlier research and transport copies; their scope is partial pending custodian reconciliation of remaining copies and remote unique artifacts. Encrypted archive operation did not execute; no private transfer, no removal or credential change. Owner-controlled encrypted destination and verified restore remain required.
+- Minimal first-party staging export created with 12 exact files, no Git history, no private dossiers, no competitor source, no dependency installation. Scaffold from ae5ce7f66cd46e2610180b41fc3d8da399d54d15; public owner ADR and synthesis OpenSpec from 95b3ed347f9fa946675fcb8dd8515f8ed152877c. Candidate manifest: ROOM2-FIRST-PARTY-CANDIDATE-SHA256SUMS. All 12 hashes read back verified. This staging is NOT Room 2 admission, not a verified isolation boundary, and not the approved seven-document specification.
+- No production changes, source import, implementation or publication. No OpenSpec task closure. Shared access remains unverified.
+
+## Remaining executable gates
+Second independent reviewer verifies exact neutral seven-document package and provenance/fixture/exclusion ledger via authorized private intake, then owner accepts exact manifest. Lab operator runs the single neutral matched isolated oracle smoke with role/access and raw-evidence verification. Custodians reconcile archive, transfer to owner-approved encrypted destination, verify actual restore, preserve originals until separate removal decision. Reviewer checks role/context/access boundary, exact first-party inventory and owner admission. No new research. Once all receipts accepted, admit synthesis-only agent; independent synthesis acceptance precedes implementation.

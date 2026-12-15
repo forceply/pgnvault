@@ -1,0 +1,12 @@
+60ad1598d31079ee0ae9ce77b4717a1d993d4fdfc9d5613633bd0df3cc2ebd39  ./.gitignore
+da1af83ab1fb2a1a8459a18bf5cfcc2147f11757ae519d8f49ba0b5da0bd8b7b  ./Cargo.lock
+ad3b1641fa04fa23cd877dba66b34882bbd7b2594c4f60c2b436607ef8f594fe  ./Cargo.toml
+72aaa1b35c3008914b2281f5b290cf1d8a6b0cde6ec82ed68a9a8b8fdb38899b  ./LICENSE
+ea7bca03c41039e817f58fb9d129a3c93ca8f2c15da69d332c3e85d568777775  ./THIRD_PARTY_NOTICES.md
+da1b6a5a8252952f5e48fb036ad0c3e95711e954a7d86255a547119858969b2b  ./openspec/adr/0004-native-performance-first.md
+5c00dcd8a89b3f105c0b1c4fc480ea45c421f18c75618b11d1458ea2b5d6a939  ./openspec/changes/synthesize-native-pgn-foundation/.openspec.yaml
+4fc86f17ca16de781e6416a4868dac93838270b023497fdd109dfbb87ee69ce4  ./openspec/changes/synthesize-native-pgn-foundation/design.md
+80021faf12db4a5a951fe0cc30afc25587209800eb245c713d19daf7be407dbb  ./openspec/changes/synthesize-native-pgn-foundation/proposal.md
+6974e090246532a3ef9d472b50436c81c000d1a9465838371d94576f3ec5daf2  ./openspec/changes/synthesize-native-pgn-foundation/specs/synthesize-native-pgn-foundation/spec.md
+9dcb63890f14bfa68e933da883fdb420e3bf163c715f34c2d8c9b519922506bd  ./openspec/changes/synthesize-native-pgn-foundation/tasks.md
+5ad4494924d5ad33c12a1dc3a5feb4eac961e404e49feda9d275813bfc1ce53c  ./src/lib.rs
