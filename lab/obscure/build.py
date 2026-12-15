@@ -21,7 +21,12 @@ def build(name):
  n,rev=pins[name];p=d/name;p.mkdir();u=p/'upstream'
  run(['git','clone','--quiet','--filter=blob:none','--no-checkout','https://github.com/'+n+'.git',str(u)])
  run(['git','checkout','--quiet',rev],u)
- if name in ('ultrachess','shahmat','rookt'):
+ if name=='ultrachess':
+  examples=u/'rust/core/examples';examples.mkdir(exist_ok=True)
+  shutil.copy(root/'ultrachess.rs',examples/'pgnvault_lab.rs')
+  run(['cargo','build','--release','--manifest-path',str(u/'Cargo.toml'),'-p','ultrachess-core','--example','pgnvault_lab'],u)
+  shutil.copy(u/'target/release/examples/pgnvault_lab',d/(name+'-bin'))
+ elif name in ('shahmat','rookt'):
   (p/'src').mkdir();shutil.copy(root/(name+'.rs'),p/'src/main.rs')
   dep={'ultrachess':'ultrachess-core={path="upstream/rust/core"}','shahmat':'shahmat={path="upstream"}','rookt':'anyhow="=1.0.102"'}[name]
   (p/'Cargo.toml').write_text('[package]\nname="lab-'+name+'"\nversion="0.0.0"\nedition="2024"\npublish=false\n[workspace]\n[dependencies]\n'+dep+'\n')
