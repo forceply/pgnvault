@@ -1309,13 +1309,181 @@
         0.7292755331426598
       ],
       "candidate_median_over_a": 0.7304712210472333
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951028/range-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.08324894354485009,
+      "noise_factor": 1.086812329788547,
+      "threshold_factor": 1.086812329788547,
+      "median_wall_ns": {
+        "A": 95753182.5,
+        "A2": 95107869.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951028/range-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.38982634371715263,
+      "noise_factor": 1.47672432915714,
+      "threshold_factor": 1.47672432915714,
+      "median_wall_ns": {
+        "A": 26768524.0,
+        "A2": 27207737.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951028/range-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.05251280933456891,
+      "noise_factor": 1.0539160619555201,
+      "threshold_factor": 1.0539160619555201,
+      "median_wall_ns": {
+        "A": 96502484.0,
+        "A2": 97367705.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951028/range-ubuntu-24.04-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.07013347253392409,
+      "noise_factor": 1.0726513411925702,
+      "threshold_factor": 1.0726513411925702,
+      "median_wall_ns": {
+        "A": 27150879.5,
+        "A2": 27265591.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-arm-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.09234499494468905,
+      "noise_factor": 1.0967431276549728,
+      "threshold_factor": 1.0967431276549728,
+      "median_wall_ns": {
+        "A": 195737946.0,
+        "A2": 195574096.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-arm-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01447477753630791,
+      "noise_factor": 1.0145800444203388,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 462706536.0,
+        "A2": 463460239.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-arm-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.2711305698706533,
+      "noise_factor": 1.3114462945790362,
+      "threshold_factor": 1.3114462945790362,
+      "median_wall_ns": {
+        "A": 51503074.0,
+        "A2": 51458408.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-arm-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.009966232937317772,
+      "noise_factor": 1.0100160612326945,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 117506096.5,
+        "A2": 117643541.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.017053866469710792,
+      "noise_factor": 1.0172001138286364,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 176249033.0,
+        "A2": 175135705.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.006480376865967965,
+      "noise_factor": 1.0065014199392541,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 400012394.5,
+        "A2": 400171029.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01862153599483227,
+      "noise_factor": 1.0187959980307149,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 56336699.0,
+        "A2": 56453003.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49535951201/lexical-ubuntu-24.04-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.022840027001263252,
+      "noise_factor": 1.0231028576230723,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 131799442.0,
+        "A2": 132241065.5
+      }
     }
   ],
   "counts": {
     "legacy-correctness-only": 66,
-    "noisy-repeat-required": 13,
-    "calibration-only": 46,
+    "noisy-repeat-required": 15,
+    "calibration-only": 56,
     "directional-improvement-repeat-required": 1
   },
-  "executions": 1584
+  "executions": 1728
 }

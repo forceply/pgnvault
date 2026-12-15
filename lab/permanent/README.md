@@ -184,3 +184,19 @@ correctness-only. Among the 60 current groups, 46 are calibration-only, 13
 require repeat due to observed noise, and one rich x64 root explorer group
 shows a directional prepared-execution benefit requiring independent repeat.
 No performance promotion has been made.
+
+### Independent repeat gate (opening-explorer profile)
+The repeat gate compares two distinct successful hosted run IDs, equal frozen
+plans, runner class, machine class and harness identities, identical stable
+build receipts, complete current-epoch parity, and the same directional
+outcome. The caller must obtain run metadata and harness/host identity from
+verified hosted evidence; the gate is not a hosted API attestation verifier.
+The opening profile now records separate wrapper hashes and normalized
+invocations, and checks wrappers, Rust binaries and native members after
+measurement. Absolute wrapper paths may vary across hosts, so wrapper hashes
+bind the individual run rather than cross-run build identity. Older opening
+receipts do not contain this binding and are not repeat-admissible. This is
+deliberately conservative; differing binary hashes also require investigation.
+The gate is scoped to this wrapper-based prepared opening profile, not a
+general promotion or release authorization. The coverage ledger records all
+outstanding workload families and cross-cutting requirements.

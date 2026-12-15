@@ -99,10 +99,11 @@ def main():
     write(work/'preflight.json',preflight)
     if not all(x['exit']==0 and x['exact'] for x in preflight):raise ValueError('opening preflight parity failed')
     hashes={k:sha(v) for k,v in exes.items()}
+    wrapper_hashes={k:sha(v[0]) for k,v in cmds.items()}
     write(work/'plan.json',plan)
-    write(work/'build.json',dict(pin=PIN,lock_sha256=sha(cb/'Cargo.lock'),adapter_sha256=sha(example),binary_sha256=hashes,compiler=subprocess.check_output(['rustc','-vV'],text=True),oracle_pgn_sha256=sha(pgn),token_sha256=sha(tokens)))
+    write(work/'build.json',dict(pin=PIN,lock_sha256=sha(cb/'Cargo.lock'),adapter_sha256=sha(example),binary_sha256=hashes,wrapper_sha256=wrapper_hashes,invocations={r:dict(binary_role='A' if r=='B' else r,mode='prepared' if r=='B' else 'ordinary') for r in cmds},compiler=subprocess.check_output(['rustc','-vV'],text=True),oracle_pgn_sha256=sha(pgn),token_sha256=sha(tokens)))
     ok=run(plan,cmds,desc,work/'receipt.json',timeout=300)
-    ok=ok and snapshot==member_snapshot(native) and all(sha(v)==hashes[k] for k,v in exes.items())
+    ok=ok and snapshot==member_snapshot(native) and all(sha(v)==hashes[k] for k,v in exes.items()) and all(sha(v[0])==wrapper_hashes[k] for k,v in cmds.items())
     write(work/'status.json',dict(passed=ok))
     return int(not ok)
 if __name__=='__main__':raise SystemExit(main())

@@ -1,0 +1,30 @@
+# Permanent laboratory coverage ledger
+
+Status: partial qualification; HOLD. A passing subprofile is not full
+workload admission. Historical timing epoch results support correctness only.
+The following are the required workload families, with known retained evidence
+and explicit uncovered obligations. No restricted rebuild is authorized here.
+
+| Family | Qualified subprofile | Outstanding |
+|---|---|---|
+| P0 | Canonical range identity, 25K/100K/rich/extreme/1M | Arbitrary grammar, malformed recovery, current internal pin |
+| P1 | Four selected raw headers, skip request | General escaped/duplicate tag policy, selective predicate matrix, corrected timing |
+| P2 | Seven exact counters on canonical corpus | Restricted panel, malformed/edge policies, corrected scale timings |
+| P3 | Ordered lexical payloads, canonical corpus and fixtures | All diagnostic/chunk boundaries, restricted panel, corrected scale timings |
+| P4 | Pretokenized standard moves2, five FEN/Chess960 fixtures | Fused PGN-to-legal moves2, full-position parity, current internal pin, corrected timing |
+| P5 | Pretokenized variation words and branch-restoration fixtures | Annotation attachment, arbitrary roots, tagged framing at scale, corrected timing |
+| P6 | Native CBH/2CBH exact export | Native PGN round-trip and canonical writer, corrected timing |
+| P7 | File and compressed-pipe ordered SAN projection | Arbitrary chunking, diagnostic equivalence, bounded memory proof, corrected timing |
+| P8 | Native parallel export | Native parallel parse scheduling, preparation/merge/aggregate RSS, corrected timing |
+| Q0 | Classic CBH result/year selection, first page and retrieval | 2CBH identities, warm session, additional metadata semantics |
+| Q1 | Square occupancy and persistence | Exact position and transpositions, variant roots |
+| Q2 | Queen count, pawn structure and compound predicates | Alternatives, mirrors, temporal/variation/annotation coverage |
+| Q3 | Root continuation score buckets and two ID pages | Non-root/transposed search, rating aggregates and ranked pages |
+| Q4 | Prepared root execution including preparation | Independent repeat, cache persistence/reopen/invalidation and amortization |
+
+Cross-cutting outstanding requirements: current ForcePly version approval,
+restricted oracle admission and matched panel, reviewer-approved thresholds,
+portable hosted performance runners (macOS gate jobs repeatedly cancelled;
+Windows gate tests alone do not qualify benchmarks), complete build provenance,
+allocation/first-result timing, aggregate memory, required tier matrix,
+independent acceptance and release gating. No OpenSpec task is claimed closed.
