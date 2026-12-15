@@ -11,7 +11,7 @@ fn main(){
  let t=std::time::Instant::now();
  for game in &games {
   let mut b=Chess::default();
-  let mut previous=None;
+  let mut previous:Option<Chess>=None;
   let mut stack=Vec::new();
   for san in game {
    match *san {
