@@ -1,0 +1,38 @@
+name: Independent Hyvok diagnostic
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/hyvok/**', '.github/workflows/permissive-hyvok.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Hyvok/chessparser
+          ref: 21ccccb3940eb576af01e715c636c4b0b3545c60
+          path: upstream-hyvok
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y libspdlog-dev
+      - name: Build and observe
+        run: |
+          mkdir -p evidence
+          { uname -a; g++ --version; dpkg-query -W libspdlog-dev libfmt-dev; git rev-parse HEAD; git -C upstream-hyvok rev-parse HEAD HEAD^{tree}; } > evidence/environment.txt
+          g++ -std=c++17 -O3 -DNDEBUG -I upstream-hyvok -I upstream-hyvok/inc lab/permissive-review/hyvok/probe.cpp upstream-hyvok/src/PgnParser.cpp upstream-hyvok/src/Bitboard.cpp -lspdlog -lfmt -pthread -o "$RUNNER_TEMP/hyvok"
+          python3 lab/permissive-review/hyvok/probe.py "$RUNNER_TEMP/hyvok" evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hyvok-${{ matrix.runner }}
+          path: evidence/
