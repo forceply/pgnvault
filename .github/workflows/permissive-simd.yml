@@ -1,0 +1,42 @@
+name: Independent Disservin SIMD attribution
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['.github/workflows/permissive-simd.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Disservin/chess-library
+          ref: e6ef6b7a54a38534864f4cdafe8354162cd3e23e
+          path: upstream-disservin
+          persist-credentials: false
+      - name: Build identical source with and without explicit parser SIMD branches
+        run: |
+          mkdir -p evidence
+          { uname -a; lscpu; g++ --version; git rev-parse HEAD; } > evidence/environment.txt
+          grep -nE '__SSE2__|__ARM_NEON' upstream-disservin/include/chess.hpp > evidence/macro-sites.txt
+          test "$(wc -l < evidence/macro-sites.txt)" = 4
+          g++ -std=c++17 -O3 -DNDEBUG -I upstream-disservin/include lab/permissive-review/streaming/disservin.cpp -o "$RUNNER_TEMP/simd"
+          g++ -std=c++17 -O3 -DNDEBUG -U__SSE2__ -U__ARM_NEON -U__ARM_NEON__ -I upstream-disservin/include lab/permissive-review/streaming/disservin.cpp -o "$RUNNER_TEMP/scalar"
+          python3 lab/corpus.py lichess-100k --work "$RUNNER_TEMP/corpus" --cbvault .
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          python3 lab/permissive-review/streaming/check.py "$RUNNER_TEMP/corpus" evidence "simd=$RUNNER_TEMP/simd" "scalar=$RUNNER_TEMP/scalar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: simd-${{ matrix.runner }}
+          path: evidence/

@@ -1,7 +1,7 @@
 import json, pathlib, subprocess, sys, time, statistics
 work=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(exist_ok=True)
 expected=json.loads((work/'corpus.json').read_text())
-exe=dict(zip(('bragd','disservin'),sys.argv[3:5]))
+exe=dict(a.split('=',1) for a in sys.argv[3:]) if all('=' in a for a in sys.argv[3:]) else dict(zip(('bragd','disservin'),sys.argv[3:5]))
 samples=[]
 for n in range(5):
  for name in (list(exe) if n%2==0 else list(reversed(exe))):
