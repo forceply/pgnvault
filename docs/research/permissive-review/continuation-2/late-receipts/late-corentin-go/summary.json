@@ -1,0 +1,8 @@
+[
+  {
+    "candidate": "corentin-go",
+    "parity": true,
+    "median_wall_MB_s": 0.8254051837973861,
+    "median_rss_kib": 9688
+  }
+]

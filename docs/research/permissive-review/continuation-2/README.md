@@ -79,3 +79,7 @@ Foundation HOLD, no implementation. Hyvok and Iron whole-stack adoption rejected
 ### Captured late-screen checkpoint
 
 ChessCore Swift hosted x64 Lichess 25K: 5/5 count/fingerprint samples match, median whole-process 2.6273 MB/s, median RSS 192720 KiB (~188.2 MiB). Owning lexical parser, no legal replay claim. This is not competitive for the proposed foundation; retain solely as external correctness/diagnostic reference. Individual Swift paths remain HOLD, no reuse. Go job remains in progress at capture; no throughput or correctness claim. All captured Swift raw evidence is retained in late-receipts.
+
+### Completed late-screen result
+
+Run 49492093584 completed 2/2 jobs, 10/10 count/fingerprint samples matched. Corentin Go x64 Lichess 25K median whole-process 0.8254 MB/s, RSS 9688 KiB (~9.46 MiB), public Scanner.ParseNext owning game path. It is not an equivalent internal-work comparison to lexical-only implementations. No performance claim about its separate ScanGame/TokenizeGame paths. REJECT whole-parser foundation on present evidence, retain separate scanner/lexer paths HOLD absent a compelling independent benchmark. ChessCore results above unchanged. No new permissive reuse proposal. The complete raw receipts are now recorded for both jobs.

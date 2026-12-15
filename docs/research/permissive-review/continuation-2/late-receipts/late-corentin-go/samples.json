@@ -1,0 +1,77 @@
+[
+  {
+    "candidate": "corentin-go",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 23137094958
+    },
+    "wall_ns": 23142162271,
+    "rss_kib": "9724",
+    "stderr": ""
+  },
+  {
+    "candidate": "corentin-go",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 22955268009
+    },
+    "wall_ns": 22959299228,
+    "rss_kib": "9688",
+    "stderr": ""
+  },
+  {
+    "candidate": "corentin-go",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 23100539144
+    },
+    "wall_ns": 23104848953,
+    "rss_kib": "10032",
+    "stderr": ""
+  },
+  {
+    "candidate": "corentin-go",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 23062146324
+    },
+    "wall_ns": 23066393783,
+    "rss_kib": "9664",
+    "stderr": ""
+  },
+  {
+    "candidate": "corentin-go",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 22784859578
+    },
+    "wall_ns": 22789140704,
+    "rss_kib": "9484",
+    "stderr": ""
+  }
+]
