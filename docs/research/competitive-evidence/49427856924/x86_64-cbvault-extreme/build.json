@@ -1,0 +1,34 @@
+{
+  "pgn-reader": {
+    "status": "built"
+  },
+  "disservin": {
+    "status": "built"
+  },
+  "freeeve": {
+    "status": "built"
+  },
+  "python-chess": {
+    "status": "built"
+  },
+  "pgn-extract": {
+    "status": "failed",
+    "error": "Command '['make', '-j2', 'pgn-extract']' returned non-zero exit status 2.",
+    "diagnostic": "make: *** No rule to make target 'pgn-extract'.  Stop.\n"
+  },
+  "cbvault": {
+    "status": "built"
+  },
+  "pgn-reader-dev": {
+    "status": "built"
+  },
+  "openpgn": {
+    "status": "built"
+  },
+  "chessnote": {
+    "status": "built"
+  },
+  "js": {
+    "status": "built"
+  }
+}

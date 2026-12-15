@@ -1,0 +1,43 @@
+{
+  "pgn-reader": {
+    "status": "built"
+  },
+  "disservin": {
+    "status": "not-in-wave"
+  },
+  "freeeve": {
+    "status": "not-in-wave"
+  },
+  "python-chess": {
+    "status": "not-in-wave"
+  },
+  "pgn-extract": {
+    "status": "not-in-wave"
+  },
+  "cbvault": {
+    "status": "built"
+  },
+  "pgn-reader-dev": {
+    "status": "built"
+  },
+  "openpgn": {
+    "status": "not-in-wave"
+  },
+  "chessnote": {
+    "status": "not-in-wave"
+  },
+  "js": {
+    "status": "not-in-wave"
+  },
+  "esca": {
+    "status": "built"
+  },
+  "hyvok": {
+    "status": "failed",
+    "error": "Command '['g++', '-std=c++17', '-O3', '-DNDEBUG', '-I/home/runner/work/_temp/adapters/hyvok-src', '-I/home/runner/work/_temp/adapters/hyvok-src/inc', '/home/runner/work/pgnvault/pgnvault/lab/adapters/hyvok.cpp', '/home/runner/work/_temp/adapters/hyvok-src/src/PgnParser.cpp', '/home/runner/work/_temp/adapters/hyvok-src/src/Bitboard.cpp', '-o', '/home/runner/work/_temp/adapters/hyvok']' returned non-zero exit status 1.",
+    "diagnostic": "/home/runner/work/_temp/adapters/hyvok-src/src/PgnParser.cpp:3:10: fatal error: spdlog/spdlog.h: No such file or directory\n    3 | #include <spdlog/spdlog.h>\n      |          ^~~~~~~~~~~~~~~~~\ncompilation terminated.\n/home/runner/work/_temp/adapters/hyvok-src/src/Bitboard.cpp:3:10: fatal error: spdlog/spdlog.h: No such file or directory\n    3 | #include <spdlog/spdlog.h>\n      |          ^~~~~~~~~~~~~~~~~\ncompilation terminated.\n"
+  },
+  "libpgn": {
+    "status": "built"
+  }
+}
