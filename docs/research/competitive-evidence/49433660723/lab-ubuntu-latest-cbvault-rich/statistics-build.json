@@ -1,0 +1,14 @@
+{
+  "reader-release": {
+    "status": "built"
+  },
+  "reader-dev": {
+    "status": "built"
+  },
+  "minipgn": {
+    "status": "built"
+  },
+  "winapi": {
+    "status": "built"
+  }
+}

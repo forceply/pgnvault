@@ -1,0 +1,618 @@
+{
+  "corpus": {
+    "name": "cbvault-extreme",
+    "source": {
+      "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/extreme-10000-native-v1.tar.zst",
+      "archive_sha256": "f7582c0262f0b35fc7d8282edaeea929eedaf20a3d65766dc3677160f1b4df44",
+      "publisher_games": 10000,
+      "manifest_mainline": 651314,
+      "manifest_all": 10807926
+    },
+    "sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+    "bytes": 509582178,
+    "games": 10000,
+    "plies": 651314,
+    "all_plies": 10807926,
+    "fingerprint": 14012946569409307999
+  },
+  "expected": {
+    "games": 10000,
+    "tags": 99979,
+    "sans": 10807926,
+    "nags": 1572389,
+    "comments": 1093754,
+    "variations": 1356489,
+    "outcomes": 10000
+  },
+  "cases": [
+    {
+      "name": "minipgn",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 789363007,
+          "rss_kib": 499212,
+          "user_s": 0.54,
+          "system_s": 0.23,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 548854870
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 796483270,
+          "rss_kib": 499212,
+          "user_s": 0.55,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 552208259
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 875126330,
+          "rss_kib": 499212,
+          "user_s": 0.54,
+          "system_s": 0.22,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 540163278
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 834393900,
+          "rss_kib": 499212,
+          "user_s": 0.55,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 550652468
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 779986611,
+          "rss_kib": 499212,
+          "user_s": 0.54,
+          "system_s": 0.23,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 546188768
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 639.7901841679613,
+      "internal_mb_s": 928.446126386744
+    },
+    {
+      "name": "reader-release-resident",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 560553244,
+          "rss_kib": 499736,
+          "user_s": 0.32,
+          "system_s": 0.23,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 326746837
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 558390077,
+          "rss_kib": 499680,
+          "user_s": 0.32,
+          "system_s": 0.22,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 327243385
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 590961517,
+          "rss_kib": 499708,
+          "user_s": 0.32,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 325842193
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 702782036,
+          "rss_kib": 499736,
+          "user_s": 0.32,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 326070987
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 558103601,
+          "rss_kib": 499736,
+          "user_s": 0.32,
+          "system_s": 0.22,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 326146247
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 909.0700722088766,
+      "internal_mb_s": 1562.4345908846224
+    },
+    {
+      "name": "reader-release-file",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 344659729,
+          "rss_kib": 2312,
+          "user_s": 0.29,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 342495642
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 345571825,
+          "rss_kib": 2200,
+          "user_s": 0.31,
+          "system_s": 0.03,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 343421717
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 343505951,
+          "rss_kib": 2320,
+          "user_s": 0.3,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 341288435
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 356237902,
+          "rss_kib": 2164,
+          "user_s": 0.29,
+          "system_s": 0.05,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 343054164
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 343237498,
+          "rss_kib": 2196,
+          "user_s": 0.29,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 341073765
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 1478.5080330635321,
+      "internal_mb_s": 1487.850108177435
+    },
+    {
+      "name": "reader-dev-resident",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 570270028,
+          "rss_kib": 499712,
+          "user_s": 0.32,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 325536226
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 553942377,
+          "rss_kib": 499720,
+          "user_s": 0.32,
+          "system_s": 0.22,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 324226418
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 569950820,
+          "rss_kib": 499700,
+          "user_s": 0.32,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 323293603
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 593018625,
+          "rss_kib": 499736,
+          "user_s": 0.32,
+          "system_s": 0.24,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 325230368
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 574423459,
+          "rss_kib": 499660,
+          "user_s": 0.32,
+          "system_s": 0.25,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 323613027
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 893.5805021827309,
+      "internal_mb_s": 1571.6861727164996
+    },
+    {
+      "name": "reader-dev-file",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 336385125,
+          "rss_kib": 2260,
+          "user_s": 0.29,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 334197374
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 337744777,
+          "rss_kib": 2200,
+          "user_s": 0.29,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 335546429
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 338428137,
+          "rss_kib": 2176,
+          "user_s": 0.28,
+          "system_s": 0.05,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 336280623
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 355519922,
+          "rss_kib": 2168,
+          "user_s": 0.27,
+          "system_s": 0.06,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 336229919
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 470980627,
+          "rss_kib": 2200,
+          "user_s": 0.29,
+          "system_s": 0.04,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 335564556
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 1505.7323026306174,
+      "internal_mb_s": 1518.5816525866933
+    },
+    {
+      "name": "winapi-mmap",
+      "status": "measured",
+      "raw": [
+        {
+          "round": 0,
+          "wall_ns": 275526599,
+          "rss_kib": 501036,
+          "user_s": 0.27,
+          "system_s": 0.0,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 272186000
+          },
+          "differences": {}
+        },
+        {
+          "round": 1,
+          "wall_ns": 282050149,
+          "rss_kib": 501088,
+          "user_s": 0.28,
+          "system_s": 0.0,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 278788000
+          },
+          "differences": {}
+        },
+        {
+          "round": 2,
+          "wall_ns": 276461107,
+          "rss_kib": 501052,
+          "user_s": 0.27,
+          "system_s": 0.0,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 273081000
+          },
+          "differences": {}
+        },
+        {
+          "round": 3,
+          "wall_ns": 354345235,
+          "rss_kib": 501088,
+          "user_s": 0.27,
+          "system_s": 0.0,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 275236000
+          },
+          "differences": {}
+        },
+        {
+          "round": 4,
+          "wall_ns": 473208793,
+          "rss_kib": 501068,
+          "user_s": 0.27,
+          "system_s": 0.0,
+          "counters": {
+            "games": 10000,
+            "tags": 99979,
+            "sans": 10807926,
+            "nags": 1572389,
+            "comments": 1093754,
+            "variations": 1356489,
+            "outcomes": 10000,
+            "ns": 273198000
+          },
+          "differences": {}
+        }
+      ],
+      "wall_mb_s": 1806.7077071460792,
+      "internal_mb_s": 1865.2485669734037
+    }
+  ],
+  "scope": "seven aggregate counters, not exact token contents; five rotated rounds; wall time common, internal time optional; oracle limited to canonical export formats"
+}
