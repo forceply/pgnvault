@@ -1,0 +1,64 @@
+name: Independent Sopel97 Windows parser
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/sopel/**', '.github/workflows/permissive-sopel.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 lab/corpus.py lichess-100k --work corpus --cbvault .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-lichess-100k
+          path: |
+            corpus/input.pgn
+            corpus/corpus.json
+          retention-days: 1
+  windows:
+    needs: corpus
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Sopel97/chess_pos_db
+          ref: ceaa001725c6206830bbe116c5d1bbb13743736d
+          path: upstream-sopel
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-lichess-100k
+          path: corpus
+      - name: Compile unchanged upstream source subset using MSVC
+        shell: cmd
+        run: |
+          mkdir evidence
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          git rev-parse HEAD > evidence\environment.txt
+          git -C upstream-sopel rev-parse HEAD HEAD^{tree} >> evidence\environment.txt
+          cl /Bv >> evidence\environment.txt 2>&1
+          cl /nologo /std:c++17 /O2 /EHsc /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /Iupstream-sopel\src /Iupstream-sopel\lib lab\permissive-review\sopel\main.cpp upstream-sopel\src\chess\Pgn.cpp upstream-sopel\src\chess\Position.cpp upstream-sopel\src\chess\San.cpp upstream-sopel\src\chess\Bitboard.cpp upstream-sopel\src\chess\MoveGenerator.cpp upstream-sopel\src\chess\Date.cpp upstream-sopel\src\chess\Eco.cpp /Fe:candidate.exe /link Psapi.lib > evidence\build.txt 2>&1
+          if errorlevel 1 (type evidence\build.txt & exit /b 1)
+      - name: Verify and benchmark
+        shell: pwsh
+        run: |
+          $c = Get-Content corpus/corpus.json | ConvertFrom-Json
+          if ((Get-FileHash corpus/input.pgn -Algorithm SHA256).Hash.ToLower() -ne $c.sha256) { throw "corpus hash mismatch" }
+          Copy-Item corpus/corpus.json evidence/
+          python lab/permissive-review/sopel/check.py corpus evidence candidate.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: sopel-windows
+          path: evidence/
