@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "Q2-queenless-and-nf3",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "corpus_sha256": "05b631a6fe16a182ab69a7c85640db79650b703c48a36ceb2b9b627e55122b97",
+      "expected_sha256": "1963d6ce0613ba1d8cad8e6ce9bea47d79cb60e4928fc65eae1f4222c57526fb",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "Q2-queenless-and-nf3",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "corpus_sha256": "05b631a6fe16a182ab69a7c85640db79650b703c48a36ceb2b9b627e55122b97",
+      "expected_sha256": "1963d6ce0613ba1d8cad8e6ce9bea47d79cb60e4928fc65eae1f4222c57526fb",
+      "rounds": 6
+    }
+  ]
+}

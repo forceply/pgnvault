@@ -1,0 +1,1321 @@
+{
+  "schema": 1,
+  "policy": "proposed-v1",
+  "groups": [
+    {
+      "receipt": "docs/qualification/evidence/49508274772/range-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508274772/range-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508274772/range-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508274772/range-ubuntu-24.04-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508696987/range-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508696987/range-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508696987/range-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508696987/range-ubuntu-24.04-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-arm-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-arm-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-arm-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-arm-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49508697222/lexical-ubuntu-24.04-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-extreme/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-extreme/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-rich/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-cbvault-rich/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-lichess-1m/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-lichess-1m/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-arm-lichess-1m/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-extreme/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-extreme/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-extreme/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-rich/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-rich/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-cbvault-rich/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-lichess-1m/lexical/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-lichess-1m/lexical/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509100281/scale-ubuntu-24.04-lichess-1m/range/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-cbvault-rich/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49509555642/semantic-ubuntu-24.04-lichess-25k/receipt.json",
+      "profile": "P4-pretokenized-standard-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-arm-cbvault-extreme/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-cbvault-extreme/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-cbvault-rich/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510250659/tree-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P5-pretokenized-standard-variation-moves2",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-100k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-25k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-arm-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-100k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+      "profile": "P1-selected-raw-headers-skip",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-25k/P7-file-mainline-san/receipt.json",
+      "profile": "P7-file-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49510792365/streaming-ubuntu-24.04-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+      "profile": "P7-zstd-pipe-mainline-san",
+      "executions": 12,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-arm-rich/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-arm-rich/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-arm-smoke/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-arm-smoke/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-rich/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-rich/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-smoke/2cbh/receipt.json",
+      "profile": "P6-P8-native-export-2cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49513877578/writer-ubuntu-24.04-smoke/cbh/receipt.json",
+      "profile": "P6-P8-native-export-cbh",
+      "executions": 18,
+      "status": "legacy-correctness-only"
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515895849/range-ubuntu-24.04-arm-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.2771467094051384,
+      "noise_factor": 1.3193599193458636,
+      "threshold_factor": 1.3193599193458636,
+      "median_wall_ns": {
+        "A": 77419520.5,
+        "A2": 77419073.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515895849/range-ubuntu-24.04-arm-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.3264137675565167,
+      "noise_factor": 1.3859887274151252,
+      "threshold_factor": 1.3859887274151252,
+      "median_wall_ns": {
+        "A": 19817129.0,
+        "A2": 19894071.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515895849/range-ubuntu-24.04-lichess-100k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.05143213223485777,
+      "noise_factor": 1.0527777341955022,
+      "threshold_factor": 1.0527777341955022,
+      "median_wall_ns": {
+        "A": 106717756.0,
+        "A2": 106446850.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515895849/range-ubuntu-24.04-lichess-25k/receipt.json",
+      "profile": "P0-canonical-range-u64le",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.3584201373105327,
+      "noise_factor": 1.4310667387257552,
+      "threshold_factor": 1.4310667387257552,
+      "median_wall_ns": {
+        "A": 41914971.0,
+        "A2": 41654060.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-arm-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.008528240942354793,
+      "noise_factor": 1.0085647099876884,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 192992565.0,
+        "A2": 193003081.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-arm-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.005243789046419285,
+      "noise_factor": 1.0052575617714323,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 456722149.5,
+        "A2": 456292701.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-arm-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 1.1851959952354443,
+      "noise_factor": 3.2713279233239922,
+      "threshold_factor": 3.2713279233239922,
+      "median_wall_ns": {
+        "A": 51199608.0,
+        "A2": 51358641.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-arm-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.010241966661808604,
+      "noise_factor": 1.0102945951218822,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 116869412.0,
+        "A2": 116766161.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-lichess-100k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.027191985076025788,
+      "noise_factor": 1.0275650609839206,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 259908276.0,
+        "A2": 258673369.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-lichess-100k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.015302092249627851,
+      "noise_factor": 1.0154197687291706,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 662287107.5,
+        "A2": 663059140.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-lichess-25k/P2/receipt.json",
+      "profile": "P2-canonical-resident",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.1760777639681094,
+      "noise_factor": 1.1925307909714047,
+      "threshold_factor": 1.1925307909714047,
+      "median_wall_ns": {
+        "A": 41065128.5,
+        "A2": 41159710.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49515896148/lexical-ubuntu-24.04-lichess-25k/P3/receipt.json",
+      "profile": "P3-canonical-resident",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.03839609526520596,
+      "noise_factor": 1.0391427508964515,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 94663781.5,
+        "A2": 94452336.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/black-wins/receipt.json",
+      "profile": "Q0-black-wins",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.026387782064503203,
+      "noise_factor": 1.026739022263275,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 7180561.0,
+        "A2": 7173521.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/draws/receipt.json",
+      "profile": "Q0-draws",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.023643455327422153,
+      "noise_factor": 1.0239251777328617,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 6190390.5,
+        "A2": 6216685.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/draws-2013/receipt.json",
+      "profile": "Q0-draws-2013",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.012045093678699804,
+      "noise_factor": 1.0121179279577024,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 7043245.0,
+        "A2": 7041141.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/retrieve-first16/receipt.json",
+      "profile": "Q0-retrieve-first16",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04140256386344906,
+      "noise_factor": 1.042271601985619,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 5219419.5,
+        "A2": 5287715.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/white-wins/receipt.json",
+      "profile": "Q0-white-wins",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 1.3113416574909842,
+      "noise_factor": 3.7111494650657386,
+      "threshold_factor": 3.7111494650657386,
+      "median_wall_ns": {
+        "A": 7441913.5,
+        "A2": 7450521.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-rich/white-wins-page32/receipt.json",
+      "profile": "Q0-white-wins-page32",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.03957532007887057,
+      "noise_factor": 1.0403688565982998,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 6133190.0,
+        "A2": 6177563.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/black-wins/receipt.json",
+      "profile": "Q0-black-wins",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.026085117785883478,
+      "noise_factor": 1.0264283120605826,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4817720.0,
+        "A2": 4835091.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/draws/receipt.json",
+      "profile": "Q0-draws",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.028078270738842538,
+      "noise_factor": 1.028476180861684,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4518145.0,
+        "A2": 4559782.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/draws-2013/receipt.json",
+      "profile": "Q0-draws-2013",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04992616676635255,
+      "noise_factor": 1.0511934804968894,
+      "threshold_factor": 1.0511934804968894,
+      "median_wall_ns": {
+        "A": 4404322.0,
+        "A2": 4513090.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/retrieve-first16/receipt.json",
+      "profile": "Q0-retrieve-first16",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.058164438934078896,
+      "noise_factor": 1.059889268442828,
+      "threshold_factor": 1.059889268442828,
+      "median_wall_ns": {
+        "A": 4291935.5,
+        "A2": 4233696.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/white-wins/receipt.json",
+      "profile": "Q0-white-wins",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 1.79295900204229,
+      "noise_factor": 6.007201515248828,
+      "threshold_factor": 6.007201515248828,
+      "median_wall_ns": {
+        "A": 4845534.0,
+        "A2": 4702618.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-arm-smoke/white-wins-page32/receipt.json",
+      "profile": "Q0-white-wins-page32",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.029188360228749897,
+      "noise_factor": 1.0296185153901476,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4493682.5,
+        "A2": 4425988.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/black-wins/receipt.json",
+      "profile": "Q0-black-wins",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.021476587017104094,
+      "noise_factor": 1.021708868805076,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 5144199.0,
+        "A2": 5195560.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/draws/receipt.json",
+      "profile": "Q0-draws",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.014922412382583631,
+      "noise_factor": 1.0150343074669566,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4441250.0,
+        "A2": 4454215.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/draws-2013/receipt.json",
+      "profile": "Q0-draws-2013",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.016425108223085617,
+      "noise_factor": 1.0165607418948506,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 5158527.0,
+        "A2": 5143212.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/retrieve-first16/receipt.json",
+      "profile": "Q0-retrieve-first16",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04437091992072852,
+      "noise_factor": 1.045370031554736,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3427245.5,
+        "A2": 3407824.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/white-wins/receipt.json",
+      "profile": "Q0-white-wins",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.2165872574081625,
+      "noise_factor": 1.2418314396191998,
+      "threshold_factor": 1.2418314396191998,
+      "median_wall_ns": {
+        "A": 5305869.5,
+        "A2": 5377301.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-rich/white-wins-page32/receipt.json",
+      "profile": "Q0-white-wins-page32",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02531864645640927,
+      "noise_factor": 1.0256418856127907,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 4307742.5,
+        "A2": 4345806.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/black-wins/receipt.json",
+      "profile": "Q0-black-wins",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.026009256794871784,
+      "noise_factor": 1.0263504491450435,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3219448.5,
+        "A2": 3203407.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/draws/receipt.json",
+      "profile": "Q0-draws",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.0963921713278493,
+      "noise_factor": 1.1011908347962782,
+      "threshold_factor": 1.1011908347962782,
+      "median_wall_ns": {
+        "A": 3049845.5,
+        "A2": 3068716.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/draws-2013/receipt.json",
+      "profile": "Q0-draws-2013",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.06890579001614702,
+      "noise_factor": 1.0713352739150108,
+      "threshold_factor": 1.0713352739150108,
+      "median_wall_ns": {
+        "A": 2978238.5,
+        "A2": 2934522.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/retrieve-first16/receipt.json",
+      "profile": "Q0-retrieve-first16",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.06558692436062373,
+      "noise_factor": 1.0677855498558086,
+      "threshold_factor": 1.0677855498558086,
+      "median_wall_ns": {
+        "A": 2780181.0,
+        "A2": 2791521.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/white-wins/receipt.json",
+      "profile": "Q0-white-wins",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.48014563144494954,
+      "noise_factor": 1.616309770581334,
+      "threshold_factor": 1.616309770581334,
+      "median_wall_ns": {
+        "A": 3307245.0,
+        "A2": 3379844.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326567/query-ubuntu-24.04-smoke/white-wins-page32/receipt.json",
+      "profile": "Q0-white-wins-page32",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04428838308754031,
+      "noise_factor": 1.045283753583426,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 3020883.0,
+        "A2": 3060039.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-rich/Q1-bh7/receipt.json",
+      "profile": "Q1-bh7",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.03553559143023626,
+      "noise_factor": 1.0361745264051547,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 446523424.5,
+        "A2": 445409864.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-rich/Q1-nf3-pe5-persist/receipt.json",
+      "profile": "Q1-nf3-pe5-persist",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.006312349513816397,
+      "noise_factor": 1.0063323143783027,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 305012415.0,
+        "A2": 304833121.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-rich/Q2-queenless/receipt.json",
+      "profile": "Q2-queenless",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.003258009765318357,
+      "noise_factor": 1.0032633228475916,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 372269736.0,
+        "A2": 371905551.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-rich/Q2-queenless-and-nf3/receipt.json",
+      "profile": "Q2-queenless-and-nf3",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.00301833365524748,
+      "noise_factor": 1.0030228934107417,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 446894032.5,
+        "A2": 447076482.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-rich/Q2-white-doubled/receipt.json",
+      "profile": "Q2-white-doubled",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.003931295929285746,
+      "noise_factor": 1.0039390336095084,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 308344022.0,
+        "A2": 308297965.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-smoke/Q1-bh7/receipt.json",
+      "profile": "Q1-bh7",
+      "executions": 12,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.2506597730993224,
+      "noise_factor": 1.2848728616464706,
+      "threshold_factor": 1.2848728616464706,
+      "median_wall_ns": {
+        "A": 81607095.0,
+        "A2": 81514307.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-smoke/Q1-nf3-pe5-persist/receipt.json",
+      "profile": "Q1-nf3-pe5-persist",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.006039862273871157,
+      "noise_factor": 1.0060581390198298,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 56291220.5,
+        "A2": 56392280.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-smoke/Q2-queenless/receipt.json",
+      "profile": "Q2-queenless",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.012244633447783548,
+      "noise_factor": 1.012319905885977,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 63369471.0,
+        "A2": 63381708.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-smoke/Q2-queenless-and-nf3/receipt.json",
+      "profile": "Q2-queenless-and-nf3",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.005047182716715183,
+      "noise_factor": 1.0050599411991694,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 73490043.5,
+        "A2": 73556431.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-arm-smoke/Q2-white-doubled/receipt.json",
+      "profile": "Q2-white-doubled",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.00830948979519481,
+      "noise_factor": 1.0083441094295857,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 49183773.0,
+        "A2": 49111665.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-rich/Q1-bh7/receipt.json",
+      "profile": "Q1-bh7",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.012563532769039367,
+      "noise_factor": 1.0126427854971658,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 516758329.0,
+        "A2": 513902318.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-rich/Q1-nf3-pe5-persist/receipt.json",
+      "profile": "Q1-nf3-pe5-persist",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.04069324102743297,
+      "noise_factor": 1.041532557078701,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 361677403.0,
+        "A2": 363304675.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-rich/Q2-queenless/receipt.json",
+      "profile": "Q2-queenless",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02178714219250658,
+      "noise_factor": 1.0220262150562478,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 456022289.5,
+        "A2": 459527154.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-rich/Q2-queenless-and-nf3/receipt.json",
+      "profile": "Q2-queenless-and-nf3",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02143515533433089,
+      "noise_factor": 1.0216665385642496,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 525880204.0,
+        "A2": 520910660.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-rich/Q2-white-doubled/receipt.json",
+      "profile": "Q2-white-doubled",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.02387454899849184,
+      "noise_factor": 1.0241618277041868,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 378219069.5,
+        "A2": 377953716.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-smoke/Q1-bh7/receipt.json",
+      "profile": "Q1-bh7",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.023352870681223024,
+      "noise_factor": 1.0236276840230014,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 97633805.0,
+        "A2": 97937273.5
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-smoke/Q1-nf3-pe5-persist/receipt.json",
+      "profile": "Q1-nf3-pe5-persist",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.016202927644676818,
+      "noise_factor": 1.0163349069302292,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 71140361.5,
+        "A2": 71207757.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-smoke/Q2-queenless/receipt.json",
+      "profile": "Q2-queenless",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.01773552074353995,
+      "noise_factor": 1.017893729009586,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 86906201.0,
+        "A2": 87250029.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-smoke/Q2-queenless-and-nf3/receipt.json",
+      "profile": "Q2-queenless-and-nf3",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.09413784566792129,
+      "noise_factor": 1.0987111880566827,
+      "threshold_factor": 1.0987111880566827,
+      "median_wall_ns": {
+        "A": 97731667.5,
+        "A2": 97346049.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518326651/predicates-ubuntu-24.04-smoke/Q2-white-doubled/receipt.json",
+      "profile": "Q2-white-doubled",
+      "executions": 12,
+      "status": "calibration-only",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.008138964975543787,
+      "noise_factor": 1.0081721763920208,
+      "threshold_factor": 1.05,
+      "median_wall_ns": {
+        "A": 70233015.5,
+        "A2": 70436581.0
+      }
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518557447/opening-ubuntu-24.04-arm-rich/receipt.json",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "executions": 18,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.4269731198292077,
+      "noise_factor": 1.5326114643124056,
+      "threshold_factor": 1.5326114643124056,
+      "median_wall_ns": {
+        "A": 44009070.0,
+        "A2": 44074830.5,
+        "B": 27101472.5
+      },
+      "candidate_over_faster_baseline": [
+        0.6137997727733406,
+        0.6181944063526806,
+        0.6181025039368409,
+        0.6199602636003614,
+        0.617389895716123,
+        0.6153753080319092
+      ],
+      "candidate_over_slower_baseline": [
+        0.40049274526908046,
+        0.6122683906196934,
+        0.6178442544745548,
+        0.6157681388818865,
+        0.6169437570369302,
+        0.6062168932789429
+      ],
+      "candidate_median_over_a": 0.6161595325344197
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518557447/opening-ubuntu-24.04-arm-smoke/receipt.json",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "executions": 18,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.8086698797549847,
+      "noise_factor": 2.2449199863948306,
+      "threshold_factor": 2.2449199863948306,
+      "median_wall_ns": {
+        "A": 13241256.0,
+        "A2": 13232112.5,
+        "B": 9165531.0
+      },
+      "candidate_over_faster_baseline": [
+        0.704447369446558,
+        0.7129340111853734,
+        0.6872514327298158,
+        0.6856413438731119,
+        0.6954298198486628,
+        0.6938236023975477
+      ],
+      "candidate_over_slower_baseline": [
+        0.3137962037470415,
+        0.7005717676991504,
+        0.686423843360568,
+        0.683241415268068,
+        0.6938278947672014,
+        0.6897571609859705
+      ],
+      "candidate_median_over_a": 0.6901237228790579
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518557447/opening-ubuntu-24.04-rich/receipt.json",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "executions": 18,
+      "status": "directional-improvement-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.07431359500475294,
+      "noise_factor": 1.0771445396846169,
+      "threshold_factor": 1.0771445396846169,
+      "median_wall_ns": {
+        "A": 29637325.5,
+        "A2": 30174985.0,
+        "B": 19026942.0
+      },
+      "candidate_over_faster_baseline": [
+        0.6342976114890634,
+        0.6336773177016727,
+        0.597970047704319,
+        0.6446690923226744,
+        0.6401268400400029,
+        0.6685860020631903
+      ],
+      "candidate_over_slower_baseline": [
+        0.588869541756005,
+        0.6307589544407604,
+        0.5875800408351121,
+        0.6030706187232591,
+        0.6344244444893011,
+        0.6673412278472999
+      ],
+      "candidate_median_over_a": 0.6340508810954869
+    },
+    {
+      "receipt": "docs/qualification/evidence/49518557447/opening-ubuntu-24.04-smoke/receipt.json",
+      "profile": "Q3-root-count-score-buckets-two-id-pages",
+      "executions": 18,
+      "status": "noisy-repeat-required",
+      "rounds": 6,
+      "maximum_abs_log_noise": 0.2273041591040316,
+      "noise_factor": 1.255211593918397,
+      "threshold_factor": 1.255211593918397,
+      "median_wall_ns": {
+        "A": 8927505.5,
+        "A2": 8853368.0,
+        "B": 6471844.0
+      },
+      "candidate_over_faster_baseline": [
+        0.6660364423818674,
+        0.7558121777064823,
+        0.7327865914455979,
+        0.7307774268070585,
+        0.7319480462214932,
+        0.7359235242151583
+      ],
+      "candidate_over_slower_baseline": [
+        0.5306168661991879,
+        0.7516569963806385,
+        0.7316669089518066,
+        0.7179925530365089,
+        0.7276208302373816,
+        0.7292755331426598
+      ],
+      "candidate_median_over_a": 0.7304712210472333
+    }
+  ],
+  "counts": {
+    "legacy-correctness-only": 66,
+    "noisy-repeat-required": 13,
+    "calibration-only": 46,
+    "directional-improvement-repeat-required": 1
+  },
+  "executions": 1584
+}

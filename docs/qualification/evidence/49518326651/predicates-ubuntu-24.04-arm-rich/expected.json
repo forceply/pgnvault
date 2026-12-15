@@ -1,0 +1,17 @@
+{
+  "counts": {
+    "Q1-bh7": 1919,
+    "Q1-nf3-pe5-persist": 32515,
+    "Q2-queenless": 42885,
+    "Q2-white-doubled": 68158,
+    "Q2-queenless-and-nf3": 36852
+  },
+  "digests": {
+    "Q1-bh7": "01344e877a4064797118770c7900b572e815313de9529a1965b0886541b414d4",
+    "Q1-nf3-pe5-persist": "5e101c98ca3a6d3bdde2d19ec2936e117f2d88b37ada4890f6aab9a6ac5cc485",
+    "Q2-queenless": "d5c0e25d9e93079cf1e6076e3396a93e62edf792d18f8e6547556d95e0cfc20e",
+    "Q2-white-doubled": "6a996eada112dbdb2b5b11ae7077c1930bb08f24a04c488270893fbd5f3a622a",
+    "Q2-queenless-and-nf3": "df43be66ba1f203bd9f17f6f6f996cd7003003959b84debac8ac7794e0d29948"
+  },
+  "scope": "dense classic CBH IDs; mainline predicate membership"
+}

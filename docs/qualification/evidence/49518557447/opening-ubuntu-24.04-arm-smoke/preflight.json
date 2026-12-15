@@ -1,0 +1,14 @@
+[
+  {
+    "mode": "ordinary",
+    "exit": 0,
+    "exact": true,
+    "diagnostics": ""
+  },
+  {
+    "mode": "prepared",
+    "exit": 0,
+    "exact": true,
+    "diagnostics": "prep_ns=4822995 retained_bytes=524568\n"
+  }
+]

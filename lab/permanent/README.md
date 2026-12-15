@@ -152,3 +152,35 @@ amortization require additional profiles.
 The e90cf90 query runs failed before measurement due to local variable
 shadowing in the harness. c7a7563 fixes the error and adds a regression test;
 the earlier passing Q0 receipts remain valid only for their original revision.
+
+## Proposed promotion policy and hardened receipt validation
+
+The gate now rejects extra rows, missing/duplicate/out-of-range round identities,
+plans with fewer than five rounds, boolean exits, and mismatches in any planned
+field. Current timing-epoch receipts also bind the complete plan digest, runner
+environment, executable hashes, and round execution order. Legacy receipts
+retain correctness-only interpretation; changing or omitting their epoch never
+makes them eligible for performance promotion.
+
+The proposed policy in performance_policy.py requires the blocking-wait-v2
+epoch and at least six matched rounds. Its practical difference floor is a
+factor of 1.05; the comparison threshold is the greater of that floor and
+maximum observed absolute A/A2 paired log ratio. If A/A2 disagreement exceeds
+a factor of 1.15 in any round, repeat the measurement. B must beat both baseline
+rebuilds in every round by the threshold to receive a directional improvement
+label; regression is symmetric. All other cases are inconclusive. A single
+group never establishes a promoted performance result. Independent repeat on
+the same frozen workload, environment class and build policy is mandatory,
+as are reviewer approval and mandatory correctness, RSS and coverage gates.
+These thresholds are proposed engineering choices, not statistically calibrated
+confidence bounds or owner-approved policy. No independent-repeat gate is
+implemented yet. Process-level RSS is not aggregate pipeline memory.
+
+PERFORMANCE-AUDIT.json is a snapshot applying this proposed policy to all
+permanent receipt groups retained at this checkpoint. Historical cross-engine
+reports are not counted as current paired groups. There are 126 groups / 1,584
+executions with no receipt validation failures, of which 66 groups are legacy
+correctness-only. Among the 60 current groups, 46 are calibration-only, 13
+require repeat due to observed noise, and one rich x64 root explorer group
+shows a directional prepared-execution benefit requiring independent repeat.
+No performance promotion has been made.

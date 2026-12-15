@@ -1,0 +1,10 @@
+{
+  "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+  "lock_sha256": "86c16ce21d5e1fa174a9d8c32804294a5a1c8a71f4b8f1b7ecdd74ea8bb6acea",
+  "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6\n",
+  "binary_sha256": {
+    "A": "f00efd732cf3d6550852db6b1f182115956bf8f177ae9ddba4c80a73af325cd3",
+    "A2": "f00efd732cf3d6550852db6b1f182115956bf8f177ae9ddba4c80a73af325cd3"
+  },
+  "verified_input_preparation_ns": 2216651416
+}

@@ -1,0 +1,12 @@
+{
+  "sha256": "e462d6160929516b1a0e48dac5dfccc4a99ad9bedb9aa54859f515c822e59100",
+  "token_sha256": "ded1782867147061e528ab9e84fa21cb815722f81385d73a6b055523edcffc9c",
+  "counts": {
+    "Q1-bh7": 546,
+    "Q1-nf3-pe5-persist": 7289,
+    "Q2-queenless": 10794,
+    "Q2-white-doubled": 17018,
+    "Q2-queenless-and-nf3": 9588
+  },
+  "scope": "independent Disservin board replay; standard mainline only; fragment, persistence and material predicates"
+}

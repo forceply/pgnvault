@@ -27,3 +27,24 @@ class GateTests(unittest.TestCase):
         self.row['raw'].pop();self.assertTrue(validate(self.plan,self.receipt))
 
 if __name__=='__main__': unittest.main()
+
+class StrictGateTests(GateTests):
+    def test_wrong_round_identity(self):
+        self.row['raw'][0]['round']=5;self.assertTrue(validate(self.plan,self.receipt))
+    def test_short_plan(self):
+        self.cell['rounds']=1;self.row['rounds']=1;self.row['raw']=self.row['raw'][:1]
+        self.assertTrue(validate(self.plan,self.receipt))
+    def test_extra_row(self):
+        self.receipt['cells'].append(dict(self.row,id='unplanned'));self.assertTrue(validate(self.plan,self.receipt))
+    def test_false_exit(self):
+        self.row['raw'][0]['exit']=False;self.assertTrue(validate(self.plan,self.receipt))
+    def test_wrong_plan_field(self):
+        self.cell['workers']=4;self.row['workers']=1;self.assertTrue(validate(self.plan,self.receipt))
+    def test_bound_receipt(self):
+        import hashlib,json
+        self.receipt.update(timing_epoch='blocking-wait-v2',plan_sha256=hashlib.sha256(json.dumps(self.plan,sort_keys=True).encode()).hexdigest(),environment=dict(os='Linux',cpu='x86_64',affinity=[0]),order=[[self.cell['id']] for _ in range(5)])
+        self.row['executable_sha256']='d'*64
+        self.assertEqual(validate(self.plan,self.receipt),[])
+        self.receipt['order'][0]=['other'];self.assertTrue(validate(self.plan,self.receipt))
+        self.receipt['order'][0]=[self.cell['id']]
+        self.receipt['plan_sha256']='e'*64;self.assertTrue(validate(self.plan,self.receipt))

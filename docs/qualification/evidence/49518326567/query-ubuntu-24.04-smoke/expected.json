@@ -1,0 +1,17 @@
+{
+  "counts": {
+    "white-wins": 12499,
+    "draws": 834,
+    "black-wins": 11667,
+    "draws-2013": 0
+  },
+  "digests": {
+    "white-wins": "5d10e83202ff79261d20ed9a74decee2919ba9c4299c5492bd429b695edb43e8",
+    "draws": "ce5472a93ec35a15fa37f4ed9e12b83f1241dfe1c1eb829111d0db1622f7ec6b",
+    "black-wins": "2222b0d71dcf62cd887749f21a9e076e85585f563771d9a2220eae83058b68bc",
+    "draws-2013": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "white-wins-page32": "73a2b2d1467ff2af51fcffa0518ab7bb12c5f0048b4c204ff6dc11595d4a5d44",
+    "retrieve-first16": "34fde6f1cb570134cc736fe1e37cfe78ec906929f1cef9d102c3e026931cce83"
+  },
+  "scope": "dense classic CBH IDs; first-page IDs only; byte-exact first16 canonical export"
+}

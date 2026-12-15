@@ -1,0 +1,12 @@
+{
+  "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+  "lock_sha256": "86c16ce21d5e1fa174a9d8c32804294a5a1c8a71f4b8f1b7ecdd74ea8bb6acea",
+  "adapter_sha256": "58f22cc6e4cc18a47b03a18a0c970a9b90f634951c4364b2c32854efa3ca01e0",
+  "binary_sha256": {
+    "A": "cc5f470cdd88739ab87205ce87084611902556a89580674248256afe4d706645",
+    "A2": "cc5f470cdd88739ab87205ce87084611902556a89580674248256afe4d706645"
+  },
+  "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6\n",
+  "oracle_pgn_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+  "token_sha256": "212c41590b6c1aedada38ae17d9ffe5c86c667b2bb50f1fbcf6006cce50a293c"
+}
