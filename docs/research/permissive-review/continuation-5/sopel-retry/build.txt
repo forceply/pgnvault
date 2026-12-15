@@ -1,0 +1,14 @@
+main.cpp
+Pgn.cpp
+Position.cpp
+San.cpp
+Bitboard.cpp
+MoveGenerator.cpp
+Date.cpp
+Eco.cpp
+Generating Code...
+libucrt.lib(winapi_thunks.obj) : error LNK2005: GetCurrentThreadEffectiveToken already defined in main.obj
+libucrt.lib(winapi_thunks.obj) : error LNK2005: ReadNoFence64 already defined in main.obj
+main.obj : error LNK2019: unresolved external symbol RtlSetVolatileMemory referenced in function RtlFillDeviceMemory
+main.obj : error LNK2019: unresolved external symbol __imp_MapViewOfFileNuma2 referenced in function MapViewOfFile2
+candidate.exe : fatal error LNK1120: 2 unresolved externals

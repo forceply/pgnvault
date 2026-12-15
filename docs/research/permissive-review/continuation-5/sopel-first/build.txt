@@ -1,0 +1,73 @@
+main.cpp
+Pgn.cpp
+Position.cpp
+upstream-sopel\src\chess/Chess.h(130): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(130): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+upstream-sopel\src\chess/Chess.h(130): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(130): error C2065: 'npos': undeclared identifier
+upstream-sopel\src\chess/Chess.h(127): error C3615: constexpr function 'EnumTraits<PieceType>::fromChar' cannot result in a constant expression
+upstream-sopel\src\chess/Chess.h(127): note: failure was caused by control reaching the end of a constexpr function
+upstream-sopel\src\chess/Chess.h(283): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(283): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+upstream-sopel\src\chess/Chess.h(283): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(283): error C2065: 'npos': undeclared identifier
+upstream-sopel\src\chess/Chess.h(280): error C3615: constexpr function 'EnumTraits<Piece>::fromChar' cannot result in a constant expression
+upstream-sopel\src\chess/Chess.h(280): note: failure was caused by control reaching the end of a constexpr function
+San.cpp
+upstream-sopel\src\chess/Chess.h(130): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(130): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+upstream-sopel\src\chess/Chess.h(130): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(130): error C2065: 'npos': undeclared identifier
+upstream-sopel\src\chess/Chess.h(127): error C3615: constexpr function 'EnumTraits<PieceType>::fromChar' cannot result in a constant expression
+upstream-sopel\src\chess/Chess.h(127): note: failure was caused by control reaching the end of a constexpr function
+upstream-sopel\src\chess/Chess.h(283): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(283): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+upstream-sopel\src\chess/Chess.h(283): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+upstream-sopel\src\chess/Chess.h(283): error C2065: 'npos': undeclared identifier
+upstream-sopel\src\chess/Chess.h(280): error C3615: constexpr function 'EnumTraits<Piece>::fromChar' cannot result in a constant expression
+upstream-sopel\src\chess/Chess.h(280): note: failure was caused by control reaching the end of a constexpr function
+Bitboard.cpp
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2065: 'npos': undeclared identifier
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(127): error C3615: constexpr function 'EnumTraits<PieceType>::fromChar' cannot result in a constant expression
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(127): note: failure was caused by control reaching the end of a constexpr function
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2065: 'npos': undeclared identifier
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(280): error C3615: constexpr function 'EnumTraits<Piece>::fromChar' cannot result in a constant expression
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(280): note: failure was caused by control reaching the end of a constexpr function
+MoveGenerator.cpp
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(130): error C2065: 'npos': undeclared identifier
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(127): error C3615: constexpr function 'EnumTraits<PieceType>::fromChar' cannot result in a constant expression
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(127): note: failure was caused by control reaching the end of a constexpr function
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2039: 'string': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C3083: 'string': the symbol to the left of a '::' must be a type or a namespace
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2039: 'npos': is not a member of 'std'
+C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\__msvc_string_view.hpp(83): note: see declaration of 'std'
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(283): error C2065: 'npos': undeclared identifier
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(280): error C3615: constexpr function 'EnumTraits<Piece>::fromChar' cannot result in a constant expression
+D:\a\pgnvault\pgnvault\upstream-sopel\src\chess\Chess.h(280): note: failure was caused by control reaching the end of a constexpr function
+Date.cpp
+Eco.cpp
+Generating Code...

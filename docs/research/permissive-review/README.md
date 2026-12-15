@@ -80,3 +80,5 @@ Read in order (later decisions supersede earlier checkpoint language for the sam
 Current recommendation: independent native Rust foundation, with only the explicitly scoped minipgn and Disservin reuse proposals eligible for later owner-authorized comparison. Whole-parser adoption not justified. This does not close competitive or provenance gates for the project. No implementation or source import authorized.
 
 - [Continuation 4](continuation-4/README.md): pgn-stats/Ailed native screens, additional native lead triage and 56-entry original discovery coverage index. Sopel97 remains a high-priority unqualified lead.
+
+- [Continuation 5](continuation-5/README.md): Vafra exact canonical text preservation and metadata benchmark, Sopel97 native Windows build diagnosis and path ancestry.
