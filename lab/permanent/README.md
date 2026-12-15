@@ -24,3 +24,15 @@ serialization and output write. The repeatability result is descriptive, not a
 frozen acceptance threshold. A2 is independently compiled in a different directory,
 not copied from A. No candidate B exists yet. CI runs the 25K/100K cases on Linux
 x64 and ARM64; artifact upload does not override execution failure.
+
+## P2/P3 baseline calibration
+The original event adapter is recovered from independently reviewed 46cb56b;
+the original seven-counter adapter from 97ca6a4 is normalized to deterministic
+JSON without its internal timing field. The canonical event oracle and eight
+original hand-authored fixtures come from 69cd3de. Independent review receipts
+are at 46cb56b:docs/research/permissive-review/README.md. No upstream code or
+fixtures are vendored; the permissive header is checked out only for benchmark
+builds and verified by SHA-256. P2 counts and P3 framed payloads are separate
+contracts. P3 wall includes serialization of events and output writes, and must
+not be compared to visitor-only or statistics throughput. Known minipgn
+diagnostic and streaming limitations remain outside this canonical profile.

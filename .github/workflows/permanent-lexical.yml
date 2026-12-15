@@ -1,0 +1,47 @@
+name: Permanent P2 P3 permissive baseline
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['lab/permanent/**', '.github/workflows/permanent-lexical.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lexical:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        corpus: [lichess-25k, lichess-100k]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: churchianity/minipgn
+          ref: aee93c2a915abb5446178aba3a3ee338b5196336
+          path: minipgn-src
+          persist-credentials: false
+      - name: Prepare canonical corpus
+        env:
+          CORPUS: ${{ matrix.corpus }}
+        run: python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault .
+      - name: Exact output and paired measurements
+        env:
+          CORPUS: ${{ matrix.corpus }}
+        run: |
+          mkdir -p evidence
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          lscpu > evidence/cpu.txt
+          python3 -B lab/permanent/lexical_baseline.py "$CORPUS" "$RUNNER_TEMP/corpus/input.pgn" minipgn-src evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lexical-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: |
+            evidence/**/*.json
+            evidence/cpu.txt
+          if-no-files-found: error
