@@ -1,0 +1,8 @@
+[
+  {
+    "candidate": "chesscore-swift",
+    "parity": true,
+    "median_wall_MB_s": 2.627322935107598,
+    "median_rss_kib": 192720
+  }
+]

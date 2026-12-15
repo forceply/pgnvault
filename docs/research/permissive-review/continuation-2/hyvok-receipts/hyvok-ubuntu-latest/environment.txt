@@ -1,0 +1,11 @@
+Linux runnervm5g69j 7.0.0-1020-azure #21-Ubuntu SMP PREEMPT Tue Oct 27 22:34:38 UTC 2026 x86_64 GNU/Linux
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+Copyright (C) 2025 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+libfmt-dev:amd64	10.1.1+ds1-4build1
+libspdlog-dev:amd64	1:1.15.3+ds-1build1
+16e4ed8ced001fe97f5ad0cd7d2e85ecf16689b9
+21ccccb3940eb576af01e715c636c4b0b3545c60
+212f227223d1e0cff15c49ad35b67519736564bd

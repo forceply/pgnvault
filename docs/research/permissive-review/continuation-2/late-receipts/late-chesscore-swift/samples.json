@@ -1,0 +1,82 @@
+[
+  {
+    "candidate": "chesscore-swift",
+    "round": 0,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 7309117298,
+      "skipped": 0
+    },
+    "wall_ns": 7358766592,
+    "rss_kib": "192564",
+    "stderr": ""
+  },
+  {
+    "candidate": "chesscore-swift",
+    "round": 1,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 7291742232,
+      "skipped": 0
+    },
+    "wall_ns": 7302454886,
+    "rss_kib": "192720",
+    "stderr": ""
+  },
+  {
+    "candidate": "chesscore-swift",
+    "round": 2,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 7236230821,
+      "skipped": 0
+    },
+    "wall_ns": 7246585772,
+    "rss_kib": "192644",
+    "stderr": ""
+  },
+  {
+    "candidate": "chesscore-swift",
+    "round": 3,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 7202370190,
+      "skipped": 0
+    },
+    "wall_ns": 7212365134,
+    "rss_kib": "192852",
+    "stderr": ""
+  },
+  {
+    "candidate": "chesscore-swift",
+    "round": 4,
+    "exit": 0,
+    "parity": true,
+    "output": {
+      "games": 25000,
+      "plies": 1658987,
+      "fingerprint": 17314564014667052818,
+      "ns": 7199049787,
+      "skipped": 0
+    },
+    "wall_ns": 7209143370,
+    "rss_kib": "192772",
+    "stderr": ""
+  }
+]

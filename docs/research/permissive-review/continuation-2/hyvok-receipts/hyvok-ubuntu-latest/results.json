@@ -1,0 +1,58 @@
+[
+  {
+    "case": "ordinary",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=4 positions=5\nTOKEN e4\nTOKEN e5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  },
+  {
+    "case": "clock-comment",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=4 positions=5\nTOKEN }\nTOKEN e5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  },
+  {
+    "case": "variation",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=6 positions=7\nTOKEN e4\nTOKEN d4\nTOKEN d5)\nTOKEN e5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  },
+  {
+    "case": "numeric-nag",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=5 positions=6\nTOKEN e4\nTOKEN $1\nTOKEN e5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  },
+  {
+    "case": "tab",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=3 positions=4\nTOKEN e4\te5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  },
+  {
+    "case": "result-in-comment",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=1 positions=2\nTOKEN e4\n",
+    "stderr": ""
+  },
+  {
+    "case": "asterisk-in-comment",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=1 positions=2\nTOKEN e4\n",
+    "stderr": ""
+  },
+  {
+    "case": "semicolon",
+    "expected_mainline": 4,
+    "exit": 0,
+    "stdout": "GAME 1 state=2 moves=6 positions=7\nTOKEN e4\nTOKEN ;\nTOKEN comment\nTOKEN e5\nTOKEN Nf3\nTOKEN Nc6\n",
+    "stderr": ""
+  }
+]
