@@ -14,17 +14,19 @@ fn main() {
     assert_eq!(scanner::ranges::<false>(&input).unwrap(),expected);
     assert_eq!(scanner::ranges::<true>(&input).unwrap(),expected);
     assert_eq!(scanner::ranges_bulk(&input).unwrap(),expected);
-    let implementations:[(&str,fn(&[u8])->Vec<Range<usize>>);4]=[
+    assert_eq!(scanner::ranges_simd(&input).unwrap(),expected);
+    let implementations:[(&str,fn(&[u8])->Vec<Range<usize>>);5]=[
         ("cbvault",split::split_game_ranges),
         ("scalar",|b|scanner::ranges::<false>(b).unwrap()),
         ("word",|b|scanner::ranges::<true>(b).unwrap()),
         ("bulk",|b|scanner::ranges_bulk(b).unwrap()),
+        ("simd",|b|scanner::ranges_simd(b).unwrap()),
     ];
     // Rotate order for each round. Include allocation and output destruction,
     // but not exact equality validation, file reading or reporting.
     for rep in 0..reps {
-        for k in 0..4 {
-            let (name,f)=implementations[(rep+k)%4];
+        for k in 0..5 {
+            let (name,f)=implementations[(rep+k)%5];
             let t=Instant::now();
             let ranges=black_box(f(black_box(&input)));
             let count=ranges.len();

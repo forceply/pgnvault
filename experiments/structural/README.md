@@ -7,3 +7,6 @@ S0 is an experiment, not selection. No dependencies, production change, package 
 
 ## S1 successor
 Adds a bulk ordinary-movetext scan to avoid token-by-token overhead while recognizing result tokens only at exact boundaries and returning to the shared structural state machine at special characters. Differential test against S0 on 20,000 deterministic mixed-token byte sequences plus all prior independent fixtures. The paired harness now rotates four implementations over twelve repetitions. S1 is experimental; no streaming, conformance, or adoption claim.
+
+## S2 successor
+Original SIMD byte-class experiment: SSSE3 and AArch64 NEON nibble lookups identify structural punctuation and candidate result punctuation; scalar tail/fallback and exact result-token validation. Runtime feature dispatch and bounded 16-byte unaligned loads; no overreads. Tests exhaust every byte at 64 positions and several start offsets, plus prior differential and independent cases. Benchmark five implementations in 15 rotated rounds. Safety review, cross-platform execution, longer corpus and representative data still required; no adoption.

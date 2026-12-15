@@ -4,6 +4,7 @@ fn check(b: &[u8], expected: &[Range<usize>]) {
     assert_eq!(scanner::ranges::<false>(b).unwrap(), expected);
     assert_eq!(scanner::ranges::<true>(b).unwrap(), expected);
     assert_eq!(scanner::ranges_bulk(b).unwrap(), expected);
+    assert_eq!(scanner::ranges_simd(b).unwrap(), expected);
 }
 #[test]
 fn results_and_trivia() {
@@ -31,7 +32,7 @@ fn escapes_and_errors() {
         ("1. e4 ) *", "unmatched variation close"), ("1. e4", "missing game termination"),
         ("1. e4 [Event \"A\"] *", "tag after movetext"),
     ] {
-        for err in [scanner::ranges::<false>(b.as_bytes()).unwrap_err(),scanner::ranges::<true>(b.as_bytes()).unwrap_err(),scanner::ranges_bulk(b.as_bytes()).unwrap_err()] {
+        for err in [scanner::ranges::<false>(b.as_bytes()).unwrap_err(),scanner::ranges::<true>(b.as_bytes()).unwrap_err(),scanner::ranges_bulk(b.as_bytes()).unwrap_err(),scanner::ranges_simd(b.as_bytes()).unwrap_err()] {
             assert_eq!(err.kind,kind);
         }
     }
@@ -54,6 +55,7 @@ fn differential_generated_boundaries() {
             state^=state<<13;state^=state>>7;state^=state<<17;
             input.extend_from_slice(tokens[state as usize % tokens.len()]);
         }
+        assert_eq!(scanner::ranges_bulk(&input),scanner::ranges_simd(&input),"{:?}",String::from_utf8_lossy(&input));
         assert_eq!(scanner::ranges::<true>(&input),scanner::ranges_bulk(&input),"{:?}",String::from_utf8_lossy(&input));
     }
 }

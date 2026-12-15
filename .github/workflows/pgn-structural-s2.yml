@@ -1,8 +1,8 @@
-name: PGN structural S1 paired research
+name: PGN structural S2 paired research
 on:
   push:
-    branches: [experiment/pgn-structural-s1]
-    paths: ['experiments/structural/**', '.github/workflows/pgn-structural-s1.yml']
+    branches: [experiment/pgn-structural-s2]
+    paths: ['experiments/structural/**', '.github/workflows/pgn-structural-s2.yml']
   workflow_dispatch:
 permissions:
   contents: read
