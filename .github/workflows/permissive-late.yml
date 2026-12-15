@@ -1,0 +1,47 @@
+name: Independent late permissive leads
+on:
+  push:
+    branches: [review/permissive-foundation-20261215]
+    paths: ['lab/permissive-review/late/**', '.github/workflows/permissive-late.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [corentin-go, chesscore-swift]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and screen
+        env:
+          CANDIDATE: ${{ matrix.candidate }}
+        run: |
+          mkdir -p evidence
+          { uname -a; lscpu; git rev-parse HEAD; } > evidence/environment.txt
+          if [[ "$CANDIDATE" == corentin-go ]]; then
+            git clone --quiet https://github.com/CorentinGS/chess.git "$RUNNER_TEMP/upstream"
+            git -C "$RUNNER_TEMP/upstream" checkout --quiet f99b6df178dcd37b97553cd9f131c3029caac515
+            mkdir -p "$RUNNER_TEMP/upstream/cmd/pgnreview"
+            cp lab/permissive-review/late/go.go "$RUNNER_TEMP/upstream/cmd/pgnreview/main.go"
+            (cd "$RUNNER_TEMP/upstream"; go version; go build -mod=readonly -o "$RUNNER_TEMP/candidate" ./cmd/pgnreview) >> evidence/environment.txt
+          else
+            git clone --quiet https://github.com/fianchettochess/ChessCore.git "$RUNNER_TEMP/upstream"
+            git -C "$RUNNER_TEMP/upstream" checkout --quiet 694c81d62e9b25a5b0222776199bd6b615e230b5
+            cp lab/permissive-review/late/swift.swift "$RUNNER_TEMP/upstream/Sources/ChessCoreBench/main.swift"
+            (cd "$RUNNER_TEMP/upstream"; swift --version; swift build -c release --product ChessCoreBench; cp "$(swift build -c release --show-bin-path)/ChessCoreBench" "$RUNNER_TEMP/candidate") >> evidence/environment.txt
+          fi
+          git -C "$RUNNER_TEMP/upstream" rev-parse HEAD HEAD^{tree} >> evidence/environment.txt
+          python3 lab/corpus.py lichess-25k --work "$RUNNER_TEMP/corpus" --cbvault .
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+          python3 lab/permissive-review/streaming/check.py "$RUNNER_TEMP/corpus" evidence "$CANDIDATE=$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: late-${{ matrix.candidate }}
+          path: evidence/
