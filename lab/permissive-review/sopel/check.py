@@ -14,5 +14,5 @@ for i in range(5):
  (out/'samples.json').write_text(json.dumps(samples,indent=2)+'\n')
  if samples[-1].get('status')=='timeout':break
 ok=len(samples)==5 and all(s['parity'] for s in samples)
-summary=dict(parity=ok,median_wall_MB_s=c['bytes']*1000/statistics.median(s['wall_ns'] for s in samples) if ok else None,median_rss_kib=statistics.median(s['output']['peak_rss_kib'] for s in samples) if ok else None)
+summary=dict(parity=ok,median_wall_MB_s=c['bytes']*1000/statistics.median(s['wall_ns'] for s in samples) if ok else None,median_rss_kib=None)
 (out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(summary)
