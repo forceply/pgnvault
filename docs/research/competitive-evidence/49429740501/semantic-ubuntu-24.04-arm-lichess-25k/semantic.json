@@ -1,0 +1,157 @@
+{
+  "corpus": {
+    "name": "lichess-25k",
+    "source": {
+      "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+      "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+      "publisher_games": 121332
+    },
+    "sha256": "faedd63d0ab81187c32216e5095e1d9f448fdd4af98931d76db8c7e2b3ad16ea",
+    "bytes": 19039121,
+    "games": 25000,
+    "plies": 1658987,
+    "all_plies": 1658987,
+    "fingerprint": 17314564014667052818
+  },
+  "token_sha256": "c31eae133a9a1a2bab87774978a7ce8bcb65e44d773882dd3a3103708bd0b92e",
+  "scope": "pretokenized SAN to canonical little-endian moves2 words plus ffff game separators; legal resolution and forward transition; output write and input tokenization excluded",
+  "raw": [
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 85468310,
+      "name": "gigachess",
+      "round": 0,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50532,
+      "user_s": 0.1,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 92673290,
+      "name": "shakmaty",
+      "round": 0,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50260,
+      "user_s": 0.1,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 93106130,
+      "name": "shakmaty",
+      "round": 1,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50268,
+      "user_s": 0.1,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 85469775,
+      "name": "gigachess",
+      "round": 1,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50532,
+      "user_s": 0.09,
+      "system_s": 0.02
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 84804253,
+      "name": "gigachess",
+      "round": 2,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50532,
+      "user_s": 0.09,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 92535212,
+      "name": "shakmaty",
+      "round": 2,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50268,
+      "user_s": 0.1,
+      "system_s": 0.02
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 93010640,
+      "name": "shakmaty",
+      "round": 3,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50268,
+      "user_s": 0.1,
+      "system_s": 0.02
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 84779819,
+      "name": "gigachess",
+      "round": 3,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50532,
+      "user_s": 0.09,
+      "system_s": 0.02
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 84580699,
+      "name": "gigachess",
+      "round": 4,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50532,
+      "user_s": 0.09,
+      "system_s": 0.02
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 93044513,
+      "name": "shakmaty",
+      "round": 4,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50268,
+      "user_s": 0.11,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 92816848,
+      "name": "shakmaty",
+      "round": 5,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50268,
+      "user_s": 0.1,
+      "system_s": 0.01
+    },
+    {
+      "games": 25000,
+      "plies": 1658987,
+      "ns": 85773571,
+      "name": "gigachess",
+      "round": 5,
+      "sha256": "7bd41fd75cd2256c1ad47f2af75c34c2e5a965d53770030d8f9fe11c13a9a935",
+      "peak_rss_kib": 50524,
+      "user_s": 0.09,
+      "system_s": 0.02
+    }
+  ],
+  "status": "exact-move-stream-parity",
+  "median_ns": {
+    "gigachess": 85136281.5,
+    "shakmaty": 92913744.0
+  }
+}

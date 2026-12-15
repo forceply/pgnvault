@@ -1,0 +1,16 @@
+{
+  "name": "cbvault-smoke",
+  "source": {
+    "url": "https://github.com/itshak/cbvault/releases/download/benchmark-corpus-20261125-v1/realistic-25000-native-v1.tar.zst",
+    "archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+    "publisher_games": 25000,
+    "manifest_mainline": 1648722,
+    "manifest_all": 1710550
+  },
+  "sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+  "bytes": 15515493,
+  "games": 25000,
+  "plies": 1648722,
+  "all_plies": 1710550,
+  "fingerprint": 16064662497887721953
+}

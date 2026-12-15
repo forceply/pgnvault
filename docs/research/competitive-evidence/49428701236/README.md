@@ -1,10 +1,10 @@
 # Competitive lab 49428701236
 
-Exact revision: 6a02f4dcb683e0dd1a1d840b4c6047c80a26a9e3
+Revision: 6a02f4dcb683e0dd1a1d840b4c6047c80a26a9e3
 Run: https://github.com/forceply/pgnvault/actions/runs/49428701236
-4/8 unique completed corpus/architecture receipts captured.
+5/8 captured jobs.
 
-| Machine | Corpus | Adapter | Workload | Status | MB/s |
+| Architecture | Corpus | Adapter | Profile | Status | MB/s |
 |---|---|---|---|---|---:|
 | aarch64 | cbvault-rich | cbvault | B0-ranges | measured | 1434.81 |
 | aarch64 | cbvault-rich | pgn-reader | B0-skip | measured | 3893.66 |
@@ -28,6 +28,28 @@ Run: https://github.com/forceply/pgnvault/actions/runs/49428701236
 | aarch64 | cbvault-rich | pgn-reader-dev | B3-full-legal | measured | 140.52 |
 | aarch64 | cbvault-rich | esca | B4-owning-tree | measured | 15.91 |
 | aarch64 | cbvault-rich | pgn-extract | CLI-check | measured | — |
+| aarch64 | cbvault-standard | cbvault | B0-ranges | measured | 1263.25 |
+| aarch64 | cbvault-standard | pgn-reader | B0-skip | measured | 2052.87 |
+| aarch64 | cbvault-standard | pgn-reader | B1-lexical | measured | 433.30 |
+| aarch64 | cbvault-standard | disservin | B1-lexical | measured | 275.33 |
+| aarch64 | cbvault-standard | pgn-reader | B2-legal | measured | 137.74 |
+| aarch64 | cbvault-standard | disservin | B2-legal | measured | 106.52 |
+| aarch64 | cbvault-standard | freeeve | B2-owning | measured | 68.43 |
+| aarch64 | cbvault-standard | python-chess | B2-legal | deferred-slow-scale | — |
+| aarch64 | cbvault-standard | pgn-reader-dev | B0-skip | measured | 2004.44 |
+| aarch64 | cbvault-standard | pgn-reader-dev | B1-lexical | measured | 429.45 |
+| aarch64 | cbvault-standard | pgn-reader-dev | B2-legal | measured | 155.19 |
+| aarch64 | cbvault-standard | openpgn | B1-bounded-lexical | execution-failed | — |
+| aarch64 | cbvault-standard | chessnote | B1-owning-tree | deferred-slow-scale | — |
+| aarch64 | cbvault-standard | js | B1-owning-echecs | deferred-slow-scale | — |
+| aarch64 | cbvault-standard | js | B1-owning-mliebelt | deferred-slow-scale | — |
+| aarch64 | cbvault-standard | js | B1-owning-chessops | deferred-slow-scale | — |
+| aarch64 | cbvault-standard | pgn-reader | B3-full-lexical | measured | 430.12 |
+| aarch64 | cbvault-standard | pgn-reader | B3-full-legal | measured | 130.60 |
+| aarch64 | cbvault-standard | pgn-reader-dev | B3-full-lexical | measured | 426.22 |
+| aarch64 | cbvault-standard | pgn-reader-dev | B3-full-legal | measured | 148.27 |
+| aarch64 | cbvault-standard | esca | B4-owning-tree | measured | 16.45 |
+| aarch64 | cbvault-standard | pgn-extract | CLI-check | deferred-slow-scale | — |
 | aarch64 | lichess-25k | cbvault | B0-ranges | measured | 1211.11 |
 | aarch64 | lichess-25k | pgn-reader | B0-skip | measured | 1831.98 |
 | aarch64 | lichess-25k | pgn-reader | B1-lexical | measured | 508.28 |
@@ -95,6 +117,5 @@ Run: https://github.com/forceply/pgnvault/actions/runs/49428701236
 | x86_64 | lichess-25k | esca | B4-owning-tree | measured | 16.43 |
 | x86_64 | lichess-25k | pgn-extract | CLI-check | measured | — |
 
-Validated count/fingerprint screens: 66. CLI exit-only screens: 4. Failed screens: 8.
-Count fingerprints do not establish exact move/position or annotation parity. Owning trees, visitors, skip and ranges are distinct profiles; mainline workloads skip variations. All throughput uses decimal MB/s. No provenance or foundation approval.
-pgn-extract build repaired; CLI reports exit success only, not count/semantic parity. Full visitor counts all plies and reports annotation counts; exact annotation identity still pending.
+81 validated count/fingerprint profiles; 4 CLI exit-only screens; 9 failed screens.
+Not exact move/annotation parity. Output profiles differ. Throughput decimal MB/s.

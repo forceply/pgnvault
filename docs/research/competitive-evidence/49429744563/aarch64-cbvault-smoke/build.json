@@ -1,0 +1,41 @@
+{
+  "pgn-reader": {
+    "status": "built"
+  },
+  "disservin": {
+    "status": "not-in-wave"
+  },
+  "freeeve": {
+    "status": "not-in-wave"
+  },
+  "python-chess": {
+    "status": "not-in-wave"
+  },
+  "pgn-extract": {
+    "status": "not-in-wave"
+  },
+  "cbvault": {
+    "status": "built"
+  },
+  "pgn-reader-dev": {
+    "status": "built"
+  },
+  "openpgn": {
+    "status": "not-in-wave"
+  },
+  "chessnote": {
+    "status": "not-in-wave"
+  },
+  "js": {
+    "status": "not-in-wave"
+  },
+  "esca": {
+    "status": "built"
+  },
+  "hyvok": {
+    "status": "built"
+  },
+  "libpgn": {
+    "status": "built"
+  }
+}
