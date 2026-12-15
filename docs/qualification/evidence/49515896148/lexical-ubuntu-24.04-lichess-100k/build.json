@@ -1,0 +1,35 @@
+{
+  "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+  "header_sha256": "95e96a05463c30d7326d6594ce730a6c6942a9d9c576645cc1d2aece14908982",
+  "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "flags": [
+    "-O3",
+    "-std=c11"
+  ],
+  "builds": [
+    {
+      "profile": "P2",
+      "role": "A",
+      "adapter_sha256": "0265019b8f8d47c4dece51fed977ca057a6f90a7e55978ff85b55438496505f6",
+      "binary_sha256": "855c6121162948cce446750635a764ac53ac0211bceade51ddcf0438a197d9c5"
+    },
+    {
+      "profile": "P2",
+      "role": "A2",
+      "adapter_sha256": "0265019b8f8d47c4dece51fed977ca057a6f90a7e55978ff85b55438496505f6",
+      "binary_sha256": "855c6121162948cce446750635a764ac53ac0211bceade51ddcf0438a197d9c5"
+    },
+    {
+      "profile": "P3",
+      "role": "A",
+      "adapter_sha256": "e464c929cb69c644a93adf5bced9f8da3a06567aaacaf901bb3017797e6c7664",
+      "binary_sha256": "9a0c3bc4463541309b8271e99a1572c03066da1af58f60aba6c6708d8b71b180"
+    },
+    {
+      "profile": "P3",
+      "role": "A2",
+      "adapter_sha256": "e464c929cb69c644a93adf5bced9f8da3a06567aaacaf901bb3017797e6c7664",
+      "binary_sha256": "9a0c3bc4463541309b8271e99a1572c03066da1af58f60aba6c6708d8b71b180"
+    }
+  ]
+}

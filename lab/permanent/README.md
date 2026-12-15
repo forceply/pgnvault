@@ -123,3 +123,14 @@ only, not total count diagnostics. Whole-process timings include database open.
 No inference of 2CBH slot mapping, warm native session latency, current
 dependency approval, position/material queries, opening explorer or cache
 qualification is made.
+
+## Q1/Q2 predicate qualification
+The original benchmark-only oracle uses the independent Disservin board API,
+at the same externally pinned header as P1/P7. It replays canonical standard
+mainlines and evaluates square occupancy, consecutive-position persistence,
+queen counts, white doubled pawns, and an AND of independently witnessed
+position/material predicates. Exact ordered native IDs are checked in classic
+CBH only. This is partial Q1/Q2 qualification: fragments are not exact full
+positions, and transposition, variations, alternative/mirrored pieces,
+FEN roots and broader material/pawn semantics remain open. The oracle is not
+production code. No external library is vendored.

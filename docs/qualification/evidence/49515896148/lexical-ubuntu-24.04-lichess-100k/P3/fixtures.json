@@ -1,0 +1,130 @@
+[
+  {
+    "name": "escaped-tag",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+    "actual_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+    "exact": true
+  },
+  {
+    "name": "escaped-tag",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+    "actual_sha256": "66b187b0f116e1b385604c12ea0d5deaae4b6881093b29d2364f3451ece1b14f",
+    "exact": true
+  },
+  {
+    "name": "nested-rav",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+    "actual_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+    "exact": true
+  },
+  {
+    "name": "nested-rav",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+    "actual_sha256": "58c03bd141058f9cfe22a8b12231064a310e0f3ba92edfe1ad4357403eb2cc41",
+    "exact": true
+  },
+  {
+    "name": "comments",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+    "actual_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+    "exact": true
+  },
+  {
+    "name": "comments",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+    "actual_sha256": "3a7288934271f12488d7a8628154b0e49a4514b26b72dc81224e64bb20852cda",
+    "exact": true
+  },
+  {
+    "name": "crlf",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+    "actual_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+    "exact": true
+  },
+  {
+    "name": "crlf",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+    "actual_sha256": "d3eff414f5438b4d5122715fbbf2674c015c237370a3b98772b9e4c4abc98bc7",
+    "exact": true
+  },
+  {
+    "name": "non-utf8",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+    "actual_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+    "exact": true
+  },
+  {
+    "name": "non-utf8",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+    "actual_sha256": "8046f782487e1f4ccc3b14fd9838bcebe5c8cc774f6a6c02ef132ca79e1f810e",
+    "exact": true
+  },
+  {
+    "name": "long-comment",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+    "actual_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+    "exact": true
+  },
+  {
+    "name": "long-comment",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+    "actual_sha256": "ca8ca4d3b00f7c7336e0da92c366579d8cf9888f48faba34f042af5b5704a7c0",
+    "exact": true
+  },
+  {
+    "name": "promotion-castle",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+    "actual_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+    "exact": true
+  },
+  {
+    "name": "promotion-castle",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+    "actual_sha256": "08d344d7f786175ab183b50d4f19057d5f81103250aca6e31800431b780cd77c",
+    "exact": true
+  },
+  {
+    "name": "two-games",
+    "role": "A",
+    "exit": 0,
+    "expected_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+    "actual_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+    "exact": true
+  },
+  {
+    "name": "two-games",
+    "role": "A2",
+    "exit": 0,
+    "expected_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+    "actual_sha256": "931f29b0bc1a9ac56e3ead6fd5cc48780805dd94ae5518ed98d8e7e9d2b5bff0",
+    "exact": true
+  }
+]
