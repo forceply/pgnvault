@@ -1,7 +1,7 @@
-name: Competitive PGN lab matched statistics
+name: Competitive PGN lab verified public corpus receipts
 on:
   push:
-    branches: [research/competitive-lab-statistics]
+    branches: [research/public-corpus-receipts-20261215]
     paths: ['lab/**', '.github/workflows/competitive-lab.yml']
   workflow_dispatch:
 permissions:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
-        corpus: [lichess-100k, cbvault-rich, cbvault-extreme]
+        runner: [ubuntu-latest]
+        corpus: [cbvault-rich, cbvault-extreme]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -32,7 +32,6 @@ jobs:
           mkdir -p evidence
           rustup toolchain install 1.99.0 --profile minimal
           { uname -a; lscpu; rustc --version; cargo --version; g++ --version; go version; python3 --version; git rev-parse HEAD; } > evidence/environment.txt
-          python3 lab/statistics/build.py "$RUNNER_TEMP/stats" evidence
       - name: Prepare immutable corpus
         env:
           CORPUS: ${{ matrix.corpus }}
@@ -43,8 +42,10 @@ jobs:
           fi
           python3 lab/corpus.py "$CORPUS" --work "$RUNNER_TEMP/corpus" --cbvault cbvault-src --cli "$PWD/cbvault-src/target/release/cbvault"
           cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
-      - name: Run matched competitive workloads
-        run: python3 lab/statistics/run.py "$RUNNER_TEMP/stats" "$RUNNER_TEMP/corpus" evidence
+      - name: Preserve public corpus with manifest
+        run: |
+          zstd -q -T2 -3 "$RUNNER_TEMP/corpus/input.pgn" -o evidence/input.pgn.zst
+          sha256sum evidence/input.pgn.zst > evidence/archive-sha256.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
