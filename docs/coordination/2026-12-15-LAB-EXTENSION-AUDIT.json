@@ -1,0 +1,458 @@
+{
+  "head": "81387d5b5ed3e5923c94ae45eecddfe13363d1fc",
+  "scope": "reported output/exit/round/epoch and fixture consistency; no timing or independent semantic acceptance",
+  "runs": [
+    {
+      "run": 49594039544,
+      "receipts": [
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+          "sha256": "b970ba4503dd993b9502094488df6c4237ebc383739bbb05d6c67f1ce9557f16",
+          "profile": "P1-selected-raw-headers-skip",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-100k/P7-file-mainline-san/receipt.json",
+          "sha256": "6bedbd0ec207e045ffc813a7e59d08841865b42f2772f92e5ef25746527a9ca3",
+          "profile": "P7-file-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+          "sha256": "b102b07d8fc23f9adc32f733f8ca71ce4d9c7f0d1590fb7dcadf38de18cef7ca",
+          "profile": "P7-zstd-pipe-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+          "sha256": "ad898a44f5b6a10a2d7c1d526737fc5b4c8393c9f1a2c3e1537c49579e523b7f",
+          "profile": "P1-selected-raw-headers-skip",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-25k/P7-file-mainline-san/receipt.json",
+          "sha256": "b8a987d060c2434496e6ca3c092cab0bb81a33c94d621a8708b4875683872c49",
+          "profile": "P7-file-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-arm-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+          "sha256": "a8720f240cab885f546a3b9eb6f4fcfdf1d8ccd727874c6888500a7eaa784c1b",
+          "profile": "P7-zstd-pipe-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-100k/P1-selected-raw-headers-skip/receipt.json",
+          "sha256": "0b5722d151a057bf01f02837ef6ab469410393bd95bb8a29fdb185b005fc16cd",
+          "profile": "P1-selected-raw-headers-skip",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-100k/P7-file-mainline-san/receipt.json",
+          "sha256": "578197806d132500afacdbc341a983e0e023d45ebcab5f9a33a8d26652f9747f",
+          "profile": "P7-file-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-100k/P7-zstd-pipe-mainline-san/receipt.json",
+          "sha256": "4f962413a009922fe2199c64a496c7f36b24c0c6178d511716dbdfe304b3954b",
+          "profile": "P7-zstd-pipe-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-25k/P1-selected-raw-headers-skip/receipt.json",
+          "sha256": "aa9fbea37a114c8faa0bb7e5bd5bcabf4277c49c9b89b7608b075cc9cd36424e",
+          "profile": "P1-selected-raw-headers-skip",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-25k/P7-file-mainline-san/receipt.json",
+          "sha256": "a96e6099e2b38fbd17323814b7301ca57bfb235793348b161897ec19fa51140b",
+          "profile": "P7-file-mainline-san",
+          "executions": 12
+        },
+        {
+          "path": "streaming-ubuntu-24.04-lichess-25k/P7-zstd-pipe-mainline-san/receipt.json",
+          "sha256": "2c424788ca56e53fa6b8c08d1ad2d2dac07922650afd868944caf98edea19b67",
+          "profile": "P7-zstd-pipe-mainline-san",
+          "executions": 12
+        }
+      ],
+      "fixtures": []
+    },
+    {
+      "run": 49594039508,
+      "receipts": [
+        {
+          "path": "semantic-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+          "sha256": "a0f751c4a81e7c530a2b424fdb136c05a2632afeebe816ca0bd1e6e8f7fe2f01",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-100k/receipt.json",
+          "sha256": "7bfa4430f2ca2991f65421ccc8707d7962bdf917c0a9debd37c8380a87b6df4f",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-25k/receipt.json",
+          "sha256": "a238aa8ddc9f679b8d04219ed8acd37b43acb8bbd9da17f75f2b9a62d8fa67c0",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        },
+        {
+          "path": "semantic-ubuntu-24.04-cbvault-rich/receipt.json",
+          "sha256": "31008f0ca020ead8eeb6bb98b8eb95b53b10e9b123cbee5cb4248392537ffa3e",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-100k/receipt.json",
+          "sha256": "a727ba1bbff0826f0520e39a942eb8ffde402cbc9b2b6f1e2d272e6b482b250f",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-25k/receipt.json",
+          "sha256": "476e0ea735fe9e3d690de459536aa1207c75279b20a043785e1d117f54b8244c",
+          "profile": "P4-pretokenized-standard-moves2",
+          "executions": 12
+        }
+      ],
+      "fixtures": [
+        {
+          "path": "semantic-ubuntu-24.04-arm-cbvault-rich/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-cbvault-rich/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-100k/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-100k/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-25k/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-arm-lichess-25k/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-cbvault-rich/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-cbvault-rich/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-100k/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-100k/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-25k/A/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        },
+        {
+          "path": "semantic-ubuntu-24.04-lichess-25k/A2/fixtures.json",
+          "sha256": "98a5b84e3fdec00cb90593a162b174e2b9ee9e52f01ce8e5edc38691cd564980",
+          "checks": 5,
+          "names": [
+            "fools-mate",
+            "promotion",
+            "en-passant",
+            "standard-castle",
+            "chess960-castle"
+          ]
+        }
+      ]
+    },
+    {
+      "run": 49594039479,
+      "receipts": [
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-extreme/receipt.json",
+          "sha256": "b96a1ab520afad2972f8dcb6c709750110025156f85cc604761900d682f0528f",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-rich/receipt.json",
+          "sha256": "93a3b8f848bed1ee89f074d92f35970cca958184f610f1ee1c5c39e0b1361064",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-lichess-100k/receipt.json",
+          "sha256": "192663e8df8419f8b97fffeff4d9a4700d839fc4bbb60c5adeff5c724a4379ec",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-extreme/receipt.json",
+          "sha256": "5eca5e2abbc5e101b9a6a0235a625316f34328df54b94e55b8910c7ec0ad7caf",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-rich/receipt.json",
+          "sha256": "dedd190178bb55d7bfbf0f47391b076e175d44fbe0e1a1b8a6dd46794f4f79b6",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        },
+        {
+          "path": "tree-ubuntu-24.04-lichess-100k/receipt.json",
+          "sha256": "51dfaafef21c893f3347fd35c54c1a6969d8c63495267a7ef60b67dd16c6468c",
+          "profile": "P5-pretokenized-standard-variation-moves2",
+          "executions": 12
+        }
+      ],
+      "fixtures": [
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-extreme/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-extreme/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-rich/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-cbvault-rich/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-lichess-100k/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-arm-lichess-100k/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-extreme/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-extreme/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-rich/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-cbvault-rich/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-lichess-100k/A/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        },
+        {
+          "path": "tree-ubuntu-24.04-lichess-100k/A2/fixtures.json",
+          "sha256": "99f7bcca709aa005f889163c09a5a8ba5902f7a0835f9dce3095cb773ab47b98",
+          "checks": 5,
+          "names": [
+            "nested-and-sibling-restoration",
+            "framed-null-not-end",
+            "promotion-root-variation",
+            "en-passant-root-variation",
+            "chess960-root-castling-variation"
+          ]
+        }
+      ]
+    }
+  ]
+}
