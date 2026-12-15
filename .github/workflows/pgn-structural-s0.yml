@@ -1,0 +1,41 @@
+name: PGN structural S0 paired research
+on:
+  push:
+    branches: [experiment/pgn-structural-s0]
+    paths: ['experiments/structural/**', '.github/workflows/pgn-structural-s0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-baseline
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Verify independent scanner tests and compare equal outputs
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          rustc --edition=2024 --test experiments/structural/check.rs -o /tmp/scanner-tests
+          /tmp/scanner-tests
+          python3 experiments/structural/run.py --cbvault cbvault-baseline --output evidence/paired.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: paired-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error
