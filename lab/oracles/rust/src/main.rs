@@ -75,6 +75,7 @@ fn main(){
     match a.get(3).map(String::as_str).unwrap_or("resident") {
         "resident"=>{let b=std::fs::read(&a[1]).unwrap();run(Cursor::new(&b),&a[2]);}
         "stream"=>run(std::fs::File::open(&a[1]).unwrap(),&a[2]),
+        "stdin"=>run(std::io::stdin().lock(),&a[2]),
         "chunk64"=>{let b=std::fs::read(&a[1]).unwrap();run(Chunked{inner:Cursor::new(&b),max:64},&a[2]);}
         _=>panic!("unknown input mode"),
     }
