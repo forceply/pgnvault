@@ -1,13 +1,15 @@
-# Roadmap — exploratory, gated
+# Roadmap — proposed native PGN driver
 
-| Stage | Scope | Exit gate |
+Design proposal only, pending owner acceptance. Earlier research change remains open; no implied closure or code authorization.
+
+| Milestone | Deliverable | Exit |
 |---|---|---|
-| R0 | Broad source discovery and internal inventory | Reproducible search ledger, license triage, benchmark plan |
-| R1 | Freeze baselines; benchmark candidates | Equal-work correctness and paired throughput/RSS on public fixtures |
-| R2 | Isolated structural scanner, semantic codec and streaming experiments | Select best admissible design; demonstrable CBVault baseline improvement |
-| R3 | Canonical PGN core, writer and ChessDB driver | Independent conformance, parity, no duplicate chess semantics |
-| R4 | Optional indexing, compressed sources, query execution | Measured cold/warm amortization, bounded memory and exactness |
-| R5 | CBVault, BlindBase and PlyBridge adapters | Per-consumer parity, performance and migration review |
-| R6 | Independent acceptance and owner go/no-go | No publication or consumer migration without explicit approval |
+| M0 | Consolidated decision and activation | Owner, independent provenance and scoped research gate |
+| M1 | Native lexical core and byte sources | Exact event/range parity, limits, streaming, paired performance |
+| M2 | GigaChess codec and PGN writer | Exact semantic/annotation/variation parity, raw copy, canonical roundtrip |
+| M3 | Direct read-only ChessDB driver | Unindexed list/filter/retrieve/position/opening; internal consumer proof |
+| M4 | Advanced native queries and parallel/streaming | Shared semantics and equivalent end-to-end competitor tasks |
+| M5 | Optional disposable acceleration and scale | Cold/warm break-even, source validity, resource/OS qualification |
+| M6 | Independent acceptance and owner release decision | Differentiated value, honest claim, notices, no premature migration |
 
-Priority: maximize practical performance on reads and searches; writes and transfer workflows matter but must not compromise dominant read workloads. No release dates or format freeze. Advance only with receipts; stop or narrow scope if value is not demonstrated.
+Priority: direct native reads/searches, not a new binary database. Optional writer and raw-copy functionality do not imply random mutation; append/rewrite and external bindings later separate decisions. See consolidated decision and proposed OpenSpec implement-native-pgn-driver for detailed requirements. Stop or narrow if no measured consumer value.
