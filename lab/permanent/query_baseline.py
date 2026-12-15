@@ -83,15 +83,15 @@ def main():
             'Q2-queenless-and-nf3':['--white-material','Q0','--black-material','Q0','--look-for','Nf3'],
         }
         memberships={k:[] for k in advanced}
-        oracle=a.advanced_oracle.resolve()
-        with subprocess.Popen([str(oracle),str(tokens)],stdout=subprocess.PIPE,text=True) as proc:
+        oracle_exe=a.advanced_oracle.resolve()
+        with subprocess.Popen([str(oracle_exe),str(tokens)],stdout=subprocess.PIPE,text=True) as proc:
             for line in proc.stdout:
                 key,i=line.rstrip('\n').split('\t');i=int(i)
                 if not 1<=i<=count or memberships[key] and memberships[key][-1]>=i:raise ValueError('invalid independent membership')
                 memberships[key].append(i)
             if proc.wait():raise ValueError('independent replay failed')
         specs=[(k,['search',str(db),'--threads','1','--ids-only','--limit','0',*args],ids_hash(memberships[k])) for k,args in advanced.items()]
-        write(work/'semantic-oracle.json',dict(sha256=sha(oracle),token_sha256=sha(tokens),counts={k:len(v) for k,v in memberships.items()},scope='independent Disservin board replay; standard mainline only; fragment, persistence and material predicates'))
+        write(work/'semantic-oracle.json',dict(sha256=sha(oracle_exe),token_sha256=sha(tokens),counts={k:len(v) for k,v in memberships.items()},scope='independent Disservin board replay; standard mainline only; fragment, persistence and material predicates'))
         ids=memberships
     write(work/'expected.json',dict(counts={k:len(v) for k,v in ids.items()},digests={n:h for n,_,h in specs},scope='dense classic CBH IDs; mainline predicate membership' if a.advanced_oracle else 'dense classic CBH IDs; first-page IDs only; byte-exact first16 canonical export'))
     write(work/'build.json',dict(pin=PIN,lock_sha256=sha(cb/'Cargo.lock'),compiler=subprocess.check_output(['rustc','-vV'],text=True),binary_sha256=hashes,verified_input_preparation_ns=prep))

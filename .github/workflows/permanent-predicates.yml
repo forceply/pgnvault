@@ -2,7 +2,7 @@ name: Permanent Q1 Q2 predicate baseline
 on:
   push:
     branches: [engineering/permanent-competitive-lab]
-    paths: ['lab/permanent/adapters/query-oracle.cpp', '.github/workflows/permanent-predicates.yml']
+    paths: ['lab/permanent/query_baseline.py', 'lab/permanent/adapters/query-oracle.cpp', '.github/workflows/permanent-predicates.yml']
   workflow_dispatch:
 permissions:
   contents: read

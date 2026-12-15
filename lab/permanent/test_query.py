@@ -14,3 +14,7 @@ class QueryOracleTests(unittest.TestCase):
             self.assertEqual(ids,{'white-wins':[2],'draws':[1],'black-wins':[3],'draws-2013':[1]})
             self.assertEqual(digest,hashlib.sha256(b''.join(games)).hexdigest())
             self.assertEqual(ids_hash([2,3]),hashlib.sha256(b'2\n3\n').hexdigest())
+
+    def test_main_does_not_shadow_oracle(self):
+        from query_baseline import main
+        self.assertNotIn('oracle',main.__code__.co_varnames)
