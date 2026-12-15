@@ -1,0 +1,4742 @@
+[
+  {
+    "query": "pgn \"throughput\" language:Rust stars:0..50 in:readme",
+    "date": "2026-12-15T00:41:19.147861+00:00",
+    "exit": 0,
+    "total": 24,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "proc/Esper",
+        "description": "A chess engine based on Devilfish",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T11:31:47Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "itshak/cbvault",
+        "description": "Native Rust library and CLI for ChessBase CBH/2CBH databases, CTG opening books, CBV/CBZ archives, search and PGN export. MIT.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 8,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T22:49:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "itshak/gigachess-rs",
+        "description": "High-performance MIT Rust chess library: Board96, 16-bit moves2, legal moves, Chess960, bitboards, SEE and binary replay.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T22:08:07Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "wise-dream/PocketChess",
+        "description": "Native chess app for playing with friends: correspondence or timed games on an authoritative Rust server. egui client for Linux, Windows, macOS and Android.",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T17:55:22Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "anandh8x/julia",
+        "description": "Julia 1.0: A 984-byte neural chess engine in Rust (2897 Elo 1T / 3082 Elo 6T)",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 50,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T12:51:45Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "JoshChomps/chesster-engine-public",
+        "description": "Chesster: a UCI chess engine with a small neural-network evaluation and alpha-beta search",
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T03:15:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "risuchrome-sudo/Catfish",
+        "description": "Chess bot and a star would be really help TWT",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-09T18:57:05Z",
+        "default_branch": "msjsj"
+      },
+      {
+        "full_name": "april-kelly/cantilever",
+        "description": "A tool for reverse engineering canbus traffic.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-01T20:38:05Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "duckdosa123-art/duckish",
+        "description": "hi lol (basically a chess engine)",
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-23T20:24:35Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "avunit1/rustfish",
+        "description": "A high-performance, zero-overhead Rust rewrite of the Stockfish chess engine.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-18T17:14:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "niklasf/lila-openingexplorer4",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2026-11-15T13:57:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "acje/pardosa",
+        "description": "Event-sourcing storage layer implementing fiber semantics in Rust \u2014 correctness, auditability and deletion policy for ECST. Specifying 1.0.",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T21:59:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "JackThomson2/jakgro",
+        "description": "Chess engine that tries to play interesting games",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-29T12:24:04Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "patrick-isles/can-bus-rs",
+        "description": "Industrial Heavy-Duty Vehicle CAN Bus (SAE J1939) Telematics Engine, Diagnostic DTC Scanner, and Real-Time Linux SocketCAN Dashboard in pure Rust.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-29T04:51:57Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "treyktw/eld-stack",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-22T15:41:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Alexanderortizcuellar/scid-mgr",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-14T15:26:34Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "diegoglozano/gambit",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-14T14:13:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Alexanderortizcuellar/pgn-indexer",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-23T23:26:38Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "LKirkend/hex-engine",
+        "description": "A calculation engine with GUI for the abstract game of Hex. Inspired by John Nash's game-theoretic proofs and combinatorial game decomposition research, \"On a decomposition method for finding winning strategy in Hex game\" by Jing Yang, Simon Liao, Mirek Pawlak.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-22T01:04:18Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jshriver/wdb-generator",
+        "description": "WDB Masters Database generator",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-31T14:10:09Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "canboat/canboat-rs",
+        "description": "Rust implementation of canboat NMEA 2000 tools (sans-I/O core + sync and async adapters)",
+        "language": "Rust",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2026-07-27T05:39:45Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "yahorbarkouski/ultrachess",
+        "description": "Ultra-fast chess library for TypeScript",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 7,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-18T17:34:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "moritzmyrz/ply",
+        "description": "Fast Rust toolkit for PGN parsing, legal move generation, and chess game analysis.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-23T20:03:53Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "kaipainenoskari/lichess-move-db",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-02T21:54:22Z",
+        "default_branch": "master"
+      }
+    ]
+  },
+  {
+    "query": "pgn \"parallel\" language:Rust stars:0..20 in:readme",
+    "date": "2026-12-15T00:41:21.220693+00:00",
+    "exit": 0,
+    "total": 54,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "fernandobandeira/fisher",
+        "description": "A chess engine in Rust",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-15T00:38:18Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "mewplush/RookChess",
+        "description": "rookchess engine, made on rust! Fight the bot running the engine in lichess: https://lichess.org/@/RookChessBot",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-15T00:24:08Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "webfold-ai/omnigenous",
+        "description": "Rust distributed AI training & inference with cost and energy accounting (research preview).",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-15T00:06:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "itshak/cbvault",
+        "description": "Native Rust library and CLI for ChessBase CBH/2CBH databases, CTG opening books, CBV/CBZ archives, search and PGN export. MIT.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 8,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T22:49:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "itshak/gigachess-rs",
+        "description": "High-performance MIT Rust chess library: Board96, 16-bit moves2, legal moves, Chess960, bitboards, SEE and binary replay.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T22:08:07Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "imochoa/tree-police",
+        "description": "Declarative linter: write rules as tree-sitter queries, scan 90+ languages with one static binary. Severity levels, path-scoped config, suppression comments, and a pre-commit hook (PyPI wheel or Docker).",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T07:41:00Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "aiorla/provari",
+        "description": "A chess solver written in Rust that produces verifiable proofs of forced wins. Supports Atomic, Antichess, Chess960, Crazyhouse and Three-check.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-12T11:40:31Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Pqyne/Rukh",
+        "description": "Lightweight desktop chess analyzer written in Rust (egui). Runs fast on low-end machines.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-12T09:36:41Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Etheriouse/AyaEngine",
+        "description": "A personal chess engine written in Rust, combining classical game-tree search, handcrafted position evaluation and a graphical chess application.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-12T02:19:56Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Aprax14/rust-chess-engine",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-11T22:11:29Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Swalonker/e4c5-engine",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-10T21:58:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "challisys/rusty-zephyr",
+        "description": "The Rust chess engine behind the Lichess bot mikec666. Native UCI and browser WebAssembly, weighted openings, tapered evaluation, parallel alpha-beta search, and annotated engine matches.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-07T15:15:12Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TintifaxTheGreat/c4-e5-mate",
+        "description": "Chess Mate-finder",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-07T13:51:24Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Abhishek-1804/chess-rs",
+        "description": "Play chess against a fast multi-threaded Rust engine in a native GUI. Runs entirely through mise. Vibecoded.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-06T17:22:05Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "xmiksay/mdcast",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-04T17:32:48Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Txxhnd/firefox-chess-engine",
+        "description": "Rust/WebAssembly NNUE chess engine with a Firefox analysis overlay",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-01T12:04:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "khoahotran/chess-agent",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-30T03:44:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Tors3/TorsGUI-CCRL",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-26T07:34:44Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "sbharga/mojo",
+        "description": "A fast, browser-native chess engine and analysis board",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-23T22:43:11Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "avunit1/rustfish",
+        "description": "A high-performance, zero-overhead Rust rewrite of the Stockfish chess engine.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-18T17:14:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "cdprice02/turox",
+        "description": "Forged in Rust. Inspired by Turing.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T00:37:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "niklasf/lila-openingexplorer4",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2026-11-15T13:57:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "prescient/RustyChess",
+        "description": "A modern chess database in the spirit of SCID, written in Rust with an egui interface",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-31T12:41:25Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "SahilKDas/Eloi",
+        "description": "Eloi's a chess engine with a GUI, Why'd you ask? C++26, Skia, UCI-compatible, and new enough for collaborators to make huge impacts ",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-30T05:29:06Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "JackThomson2/jakgro",
+        "description": "Chess engine that tries to play interesting games",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-29T12:24:04Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "TTG-Phyros/Rust-Chessbot",
+        "description": "A complex rust based chessbot with nnue training and tourney to see which model is better.",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-28T19:48:20Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jaeminbird/kibitz",
+        "description": "A real-time chess companion for Meta glasses, written in Rust.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-25T06:53:32Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "tam137/matt-magie",
+        "description": "A lightweight backend UCI implementation",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-24T20:51:55Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Alexanderortizcuellar/scid-mgr",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-14T15:26:34Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ashvyagni/chaoschess",
+        "description": "UCI chess engine in Rust with a Chaos personality: a deterministic alternative policy. Every strength claim measured.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-28T14:39:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Sallatik/stockfish-destroyer",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-26T09:43:26Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "diegoglozano/gambit",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-14T14:13:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "patrickulrich/nostr.blue",
+        "description": "Full feature nostr client found at nostr.blue",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 16,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T16:29:22Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "mfnbc/chessdb.nu",
+        "description": "A chess db written for nushell",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-05T05:23:08Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "LKirkend/hex-engine",
+        "description": "A calculation engine with GUI for the abstract game of Hex. Inspired by John Nash's game-theoretic proofs and combinatorial game decomposition research, \"On a decomposition method for finding winning strategy in Hex game\" by Jing Yang, Simon Liao, Mirek Pawlak.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-22T01:04:18Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "feldgendler/clawfish",
+        "description": "A grandmaster-strength UCI chess engine in Rust, written entirely by Claude Code and directed by someone who doesn't speak Rust",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-17T20:05:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "vmillet-dev/chessprep-generator",
+        "description": "Generate an opening-preparation PGN: for every opponent move worth covering, Stockfish's best reply \u2014 recursively, from a real games database.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-09T22:48:13Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "shubhdotai/Occam-Chess",
+        "description": "A vibe-coded chess engine around 2750 Elo, built for fast, competitive play.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 6,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-31T07:56:23Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Piasttorun/chesstnut",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-27T21:22:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ywzvennu/mcr",
+        "description": "mcr \u2014 a clean-room, permissively licensed (MIT OR Apache-2.0) chess move-generation and rules library covering standard chess, Chess960, and 60+ variants. Rules and move generation only \u2014 no search or evaluation.",
+        "language": "Rust",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-01T18:58:18Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ll931110again/rust-chess",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-14T17:53:22Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "rozim/ChessEngineTournamentManager",
+        "description": "Manage a chess tournament with chess engines competing.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-02T20:02:03Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Srizdebnath/Prometheus",
+        "description": "UCI chess engine in Rust: 43M nodes/sec at depth 18. Magic bitboards, PVS with aspiration windows, null-move pruning, LMR, 64 MB TT, opening book from 517K master games.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-15T17:19:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "rkaluzny/octopus",
+        "description": "A WIP UCI chess engine in Rust.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-15T06:36:49Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "rushilp7/rust_chess_submission",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-27T21:35:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Madhav-Sharma-07/chess",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-27T20:15:24Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "christianmerkwirth/rust-chess-engine",
+        "description": "UCI chess engine written in Rust",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-07T18:28:26Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "kaipainenoskari/lichess-move-db",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-02T21:54:22Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "lichesstrends/aggregator",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-01-18T00:10:33Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Bot-Rakshit/chess-bench",
+        "description": "Cross-language benchmark of chess libraries in Rust, Go, Python, and JavaScript.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-11-25T17:39:49Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "chessvector/chess-theory",
+        "description": "A mathematical discovery engine that transforms chess positions into 1024D vector space to uncover hidden patterns, relationships, and strategic constants using ML, PCA, and symbolic regression. Achieves 100% validation with several functional relationships discovered.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-09-12T15:08:14Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "samwightt/cbin",
+        "description": "Efficient, fast chess binary format using FlatBuffers.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-07-25T15:47:56Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "cameron-yee/chess-info",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-05-20T03:28:26Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jmviz/pgn2csv",
+        "description": "Convert lichess database PGNs to CSVs",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-08-11T11:40:00Z",
+        "default_branch": "master"
+      }
+    ]
+  },
+  {
+    "query": "pgn chess language:Rust stars:0..5 fork:true",
+    "date": "2026-12-15T00:41:24.581202+00:00",
+    "exit": 0,
+    "total": 85,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "luisfer-cli/pgnix",
+        "description": "A local-first PGN chess database explorer for the terminal: interactive TUI, powerful CLI, position search, and UCI engine analysis.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T05:09:50Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "cazeth/chessview",
+        "description": "A TUI .pgn viewer",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-12T07:11:02Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "MrGilfy/luft",
+        "description": "Chess analysis and training on your own computer: review your finished games from chess.com, Lichess or PGN with Stockfish, puzzles from your mistakes, openings, endgames and insights. Linux and Windows.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-11T12:13:39Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "SadraShameli/Chess-Engine",
+        "description": "Play and study chess on a 3D board, with local games, Reckless analysis, puzzles, and a PGN library.",
+        "language": "Rust",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-09T12:41:14Z",
+        "default_branch": "release"
+      },
+      {
+        "full_name": "itshak/plybridge",
+        "description": "Local-first chess database converter, inspector, verifier and benchmark application. Developer preview, GPL-3.0-or-later.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T00:41:50Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Nerver-zip/chess-database-api",
+        "description": "Self-hosted Rust chess API and CLI for curated game discovery, canonical PGN retrieval, and exact opening statistics across isolated Masters OTB and Elite Online collections.",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-07T20:23:24Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "cbradberry/strand",
+        "description": "Strand: a programming language for exploring, comparing, diagnosing and solving chess games",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-06T20:20:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "AnglerfishChess/esca",
+        "description": "Rust/Python MIT chess library: rules, facts, explanations, PGN, opening books and names, UCI client, and an MCP server over it; one API, Chess960 throughout.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-27T20:50:24Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "PrimitiveOS/kindle-primitive-chess",
+        "description": "Play chess on Kindle against a three-level opponent, save your game, and export PGN.",
+        "language": "Rust",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-21T07:33:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "rashadbasirat/RbChessAssist",
+        "description": "Rust chess assistant with local Stockfish analysis, Chess.com bookmark coaching, PGN game review, and a six-book chess library.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-20T21:00:40Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "My-man-Spood/Focalors",
+        "description": "Focalors: All-in-one Chess Engine, Training Platform, PGN reader to analyze imported games and custom GUI. Built from scratch in pure Rust. Features a hybrid HCE/NNUE engine, NNUE training pipeline, puzzles, analysis, and adaptive strength, all in a single binary.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2026-10-31T06:33:54Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "snowdrop4/spooky-chess",
+        "description": "Rust and Python library for the game of Chess. UCI + PGN support. ML/DL support.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-03T13:44:19Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ianrastall/chesscom-crawler",
+        "description": "Windows notification-area app that collects Chess.com games into monthly PGN collections by rating floor, with optional FIDE names and ratings.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-24T19:42:40Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "archnico/antiskill",
+        "description": "Archivi scacchistici locali e verificabili: ricerca, rapporti, analisi e ricerca riproducibile.",
+        "language": "Rust",
+        "license": {
+          "key": "eupl-1.2",
+          "name": "European Union Public License 1.2",
+          "spdx_id": "EUPL-1.2",
+          "url": "https://api.github.com/licenses/eupl-1.2",
+          "node_id": "MDc6TGljZW5zZTM0"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-19T15:42:36Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "luisfer-cli/dgt-sim",
+        "description": "CLI emulator of DGT electronic chess boards in Rust: speaks the real binary DGT protocol over PTY/TCP, with multi-board support, FEN/PGN replay and deterministic fault injection.",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-13T23:31:08Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ianrastall/titania-tools",
+        "description": "Titania chess tools: PGN Simple Edit (join, merge, split and sort PGN files) and the Rust core it runs on",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-12T04:16:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ekkx/kibitz",
+        "description": "Interactive chess analysis that explains why: Stockfish finds the refutation, and an LLM explains it.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-14T08:31:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jshriver/twicbook-builder",
+        "description": "Chess PGN Opening Book Builder ",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-26T10:47:11Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ser356/Concrete-ChessMusic",
+        "description": "Un proyecto en python que musicaliza partidas de ajedrez en archivos PGN basado en la performance de Duchamp y Cage llamada \"La reuni\u00f3n\". Con ayuda de las librer\u00edas Chess, Mido y Chessboard. ",
+        "language": "Rust",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2026-08-16T17:13:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Nyvetra/pgn-studio",
+        "description": "Free, open-source desktop app for inspecting, validating, merging, deduplicating, filtering, and exporting chess games in PGN. Tauri 2 + React + Rust, orchestrating a bundled pinned pgn-extract engine. Originals are never modified.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-12T18:08:55Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "freechessclub/freechessclub-openingexplorer",
+        "description": "Create a chess opening explorer binary file from a game database pgn which can be used in a web app. Used by freechessclub-app.",
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-10T08:14:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "vmillet-dev/chessprep-generator",
+        "description": "Generate an opening-preparation PGN: for every opponent move worth covering, Stockfish's best reply \u2014 recursively, from a real games database.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-09T22:48:13Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "himanshm/chess-render",
+        "description": "An embeddable chess GUI widget for Rust built with Macroquad. Provides a complete chess board with move validation, AI integration (UCI), clocks, undo/redo, PGN export, and customizable visuals\u2014ready to drop into any Rust project.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-06T01:40:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Fab2bprog/Rust-Vendetta-Chess-GUI",
+        "description": "Vendetta Chess GUI \u2014 A professional-grade chess GUI written in Rust, with native UCI engine support, PGN/SCID database browsing, tournament management, and a 40-language interface.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-11T20:12:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ListIndexOutOfRange/Focalors",
+        "description": "Focalors: All-in-one Chess Engine, Training Platform, PGN reader to analyze imported games and custom GUI. Built from scratch in pure Rust. Features a hybrid HCE/NNUE engine, NNUE training pipeline, puzzles, analysis, and adaptive strength, all in a single binary.",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2026-06-02T15:45:54Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "dotneB/duckdb-chess",
+        "description": "A DuckDB extension for parsing and analyzing chess games in PGN format.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-28T05:13:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Sapana-Micro-Software/pgn2chessanalysis",
+        "description": "PGN to chess game full analysis",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-01T18:04:53Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "moritzmyrz/ply",
+        "description": "Fast Rust toolkit for PGN parsing, legal move generation, and chess game analysis.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-23T20:03:53Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "wnsdud-jy/chess2lichess",
+        "description": "Convert chess.com live game URLs into lichess analysis links (PGN extraction + CLI/TUI).",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-14T13:57:18Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ghl3/pgnq",
+        "description": "A Unix-like CLI tool for querying and manipulating chess PGN files",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-01-03T16:14:19Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Mego/chess-gif-rs",
+        "description": "render an optimized gif of a chess game from pgn, or a png of a single chess position from fen",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-09-20T12:05:03Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "marcusbuffett/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2025-07-16T22:32:09Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "RyanWelly/index-pgn-zobrist",
+        "description": "Takes in a chess PGN file and creates a sqlite database containing a \"games\" table with game metadata, and a \"position\" table of zobrist hashes.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-07-14T00:33:36Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ddugovic/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": true,
+        "pushed_at": "2025-07-07T07:15:41Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "jonasbindrim/schachmatt",
+        "description": "A chess library for rust",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-10T18:59:02Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "tigerros/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2025-06-27T17:40:39Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "tigerros/rpgn",
+        "description": "A crate for parsing chess PGNs.",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-06-08T14:21:00Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "tforgione/pgn2mp4",
+        "description": "Easily convert chess games into videos",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-05-01T12:47:31Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "parszab/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2025-03-30T14:39:27Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "brianmego/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2024-12-11T22:14:07Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "polpena/chess_parser",
+        "description": "A Rust application and library for parsing chess games in PGN (Portable Game Notation) format using a custom grammar",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-11-20T22:37:08Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "JadenStrudwick/cgn",
+        "description": "A Rust crate for optimally compressing chess games in PGN format.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-09-28T12:04:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "JadenStrudwick/cgn-cli",
+        "description": "A CLI for optimally compressing chess games in PGN format.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-09-28T11:55:01Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "tomasfarias/c2g",
+        "description": "Turn your chess PGN games to GIFs!",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-09-01T20:33:25Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "betadmdragon/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2024-07-31T09:08:50Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "The-Law-1/ChessPuzzles",
+        "description": "A rust program to generate chess puzzles from pgn games",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-07-13T23:06:00Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "lucasgiumarra/pgn_parser",
+        "description": "PGN parser for chess games build in Rust",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-02-09T19:56:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "MortenLohne/pgn-traits",
+        "description": "Traits for chess variations that can be annotated with Portable Game Notation",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-01-14T16:10:29Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "fr-therook/sacrifice",
+        "description": "A chess library and PGN parser for Rust, based on shakmaty.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-10-20T01:14:30Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ErdoganSeref/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2023-09-19T20:14:26Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "fairypieces/fairypieces-pgn",
+        "description": "a library for loading and validating chess games in the PGN file format",
+        "language": "Rust",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-07-15T22:51:08Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "raistrma/pgnreader",
+        "description": "Simple program to read and write pgn files for chess games, written as a exercise to start learning rust. Parsing using nom.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-05-19T20:13:53Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jvhoven/chess-interpreter",
+        "description": "Chess viewer with support for PGN SAN notation",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-04-03T20:14:03Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ntBre/chanki",
+        "description": "  A tool for generating chess flashcards from PGN files",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-02-25T21:41:14Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "joeri/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2022-09-26T22:52:44Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "arbitre125/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2022-09-19T22:11:45Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "samgoldman/chess_convert_pgn",
+        "description": null,
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-07-20T04:14:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "calvicius/quarantine_chess_pgn_editor",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-06-19T22:57:55Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "calvicius/rsChessPgnEditor",
+        "description": null,
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-05-21T20:54:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "calvicius/rsChessPgn2LaTex_pdf",
+        "description": "Convert Chess PGN files to LaTex / pdf",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-05-05T10:33:12Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "arnsholt/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2022-02-06T18:39:22Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "loloof64/chess-exercises-organizer-rust-druid",
+        "description": "Load your chess pgn files, and train yourself against your computer.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-01-22T17:57:25Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "kamkha/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2022-01-22T05:07:07Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "kraktus/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2021-08-19T08:21:49Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "tomasfarias/cgf",
+        "description": "Find a chess game in chess.com or lichess.org, and export it as PGN or JSON.",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-05-30T10:20:18Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "mherrerarendon/chess_pgn_parser",
+        "description": "Chess Portable Game Notation parser for Rust",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-05-14T02:26:50Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "loloof64/ChessExercisesOrganizerRustFltk",
+        "description": "Load your chess exercises from PGN files, and train yourself against the device.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-03-13T15:08:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "loloof64/Chess-Exercises-Organizer-Rust-GTK",
+        "description": "Load chess exercises from PGN files and train yourself against the computer",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-02-22T20:09:10Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "loloof64/chess-exercises-organizer-rust-iced",
+        "description": "Load your chess pgn files, and train yourself against your computer.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-01-20T14:19:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "loloof64/chess-exercises-organizer-rust-imgui",
+        "description": "Load your chess pgn files, and train yourself against your computer.",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-01-11T19:07:10Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Frank-Tao/opening-repertoire",
+        "description": "Build opening repertoires from chess games in PGN format",
+        "language": null,
+        "license": {
+          "key": "bsd-3-clause",
+          "name": "BSD 3-Clause \"New\" or \"Revised\" License",
+          "spdx_id": "BSD-3-Clause",
+          "url": "https://api.github.com/licenses/bsd-3-clause",
+          "node_id": "MDc6TGljZW5zZTU="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2020-12-27T19:26:10Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "vesper8/opening-repertoire",
+        "description": "Build opening repertoires from chess games in PGN format",
+        "language": null,
+        "license": {
+          "key": "bsd-3-clause",
+          "name": "BSD 3-Clause \"New\" or \"Revised\" License",
+          "spdx_id": "BSD-3-Clause",
+          "url": "https://api.github.com/licenses/bsd-3-clause",
+          "node_id": "MDc6TGljZW5zZTU="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2020-12-07T23:35:08Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "enricobn/chessrw",
+        "description": "A Rust libray for PGN files and a commad line utility to filter a PGN file",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2020-03-07T23:53:59Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "isgasho/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2019-11-07T22:58:02Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "MortenLohne/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2019-11-07T21:02:59Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "sumnerevans/chess-pgn-parser",
+        "description": "PGN Parser written in Rust",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2019-03-03T06:34:54Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Cyanogenoid/lcpgn",
+        "description": "Turn Chess PGN files into flatbuffers for neural network training",
+        "language": "Rust",
+        "license": null,
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2019-03-02T22:27:05Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "antoyo/pgn2pdf",
+        "description": "Tool to convert PGN chess file to PDF file",
+        "language": "Rust",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2019-01-15T22:49:27Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "martingms/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-11-07T20:56:38Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ornicar/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 1,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-11-07T20:53:27Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "pmanolak/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": null,
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-11-07T20:53:27Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "lakinwecker/rust-pgn-reader",
+        "description": "Fast non-allocating and streaming reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-11-03T09:28:37Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "lukhas/rust-pgn-reader",
+        "description": "Fast non-allocating reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-04-20T13:46:01Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "isaacl/rust-pgn-reader",
+        "description": "Fast non-allocating reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2018-02-21T21:49:07Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Assios/rust-pgn-reader",
+        "description": "Fast non-allocating reader for chess games in PGN notation",
+        "language": "Rust",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 1,
+        "fork": true,
+        "archived": false,
+        "pushed_at": "2017-12-06T14:22:45Z",
+        "default_branch": "master"
+      }
+    ]
+  },
+  {
+    "query": "pgn parser stars:0..10 \"fast\" in:readme language:C++",
+    "date": "2026-12-15T00:41:29.037901+00:00",
+    "exit": 0,
+    "total": 106,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "Morditux/ChessGuiNG",
+        "description": "A modern, fast, and lightweight desktop Chess GUI with screenshot-to-fen reconition",
+        "language": "C++",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T22:31:09Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jromang/rookstudio",
+        "description": "RookStudio: engine tests and tournaments, game databases, analysis, training and Lichess; built on fastchess",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T18:01:56Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "DhaniAAA/GC-Chess_Engine",
+        "description": "GC Chess Engine: A powerful and efficient UCI compatible engine, built with C++ and Bitboard optimizations.",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T13:35:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "voxain/lichess3ds",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T10:35:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Raj-Patel7807/rooksac",
+        "description": "A high-performance chess engine built from scratch in C++20, exploring efficient move generation, search algorithms, and position evaluation.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-11T15:40:19Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "poirouxmartin/opti_chess",
+        "description": "Research chess engine in C++20: GrogrosZero hybrid search (UCT + alpha-beta + quiescence), WDL evaluation, zero-allocation bounded search, raylib analysis GUI",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-11T11:50:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Asadbek525/nega",
+        "description": "Nega (Uzbek: \"why?\") \u2014 a C++ chess engine that explains its evaluation. Ask the engine why.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-11T13:53:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "rtz2k4/ChessEngine",
+        "description": "A chess engine written from scratch in C++, built step by step",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-10T20:21:29Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "reckless-technology/pawnstar",
+        "description": "Pawnstar - a computer chess engine by Jonny Reckless.",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-09T12:02:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "reckless-technology/amphitheater-chess",
+        "description": "Reckless UCI Host: a chess GUI and UCI engine host - play engines, run matches and round-robin tournaments, analyse, PGN and FEN - in C++ on Skia for Windows, macOS and Linux",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-09T11:29:41Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TBKKSD/chess_engine",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-08T09:56:08Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Jayshil06/Chess-Intelligence-System",
+        "description": "Modular Chess Intelligence System featuring a C++23 bitboard engine, PyTorch NNUE evaluation, ML analytics platform, FastAPI service, and React dashboard.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-07T12:01:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Dheirav/ChessBot",
+        "description": "A UCI chess engine written from scratch in C++ \u2014 bitboards, alpha-beta search, SPRT-gated heuristics. Plays rated on Lichess at 2100+ rapid.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-06T10:16:59Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "KZeyrox45/canlint",
+        "description": "C++20 DBC linter and CAN log decoder: 12 conformance rules, streaming JSONL, differential-tested against cantools on 58 real files",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-05T08:00:26Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Tanmay-Bagadia/ChessEngine",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-03T09:15:07Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TwoCanPlugIn/TwoCanPlugIn",
+        "description": "TwoCan is an OpenCPN PlugIn for integrating OpenCPN with NMEA2000\u00ae networks ",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 10,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-29T01:49:05Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "sudo-linux-neko/chess-optimized-nnue-complex-cpp-beatsstockfish",
+        "description": "NNUE Chess Trainer",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-22T11:21:52Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "sudo-linux-neko/chess-nnue-hyper-fast-cpp",
+        "description": "chess-nnue-hyper-fast-c++",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-22T11:21:39Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "creatica-soft/libchess",
+        "description": "A chess library in C - same as the one but written in C# that is used in chessgame-analyzer.creatica.org",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-22T01:49:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "kerble/chess-engine",
+        "description": "A chess engine in C++ with a Python UI using Pygame",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-20T05:41:15Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "MikeP-NZ/Head-up-display",
+        "description": "Large, daylight-readable sailing instrument display on HUB75 LED panels, driven by an ESP32-S3 reading NMEA 0183 / NMEA 2000 data over Wi-Fi",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-19T10:50:51Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "mjsneijders/NMEA2000_NavicoAP",
+        "description": "C++ NMEA2000 setters and parsers for Navico/Simrad SimNet autopilot messages",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-18T15:07:10Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "tedsummers/GiraffeGPU",
+        "description": "NVIDIA GPU-accelerated Chess Engine based on Giraffe",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-14T22:02:23Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "skellyruno/skell-chess-vst",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-02T15:14:24Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "mjsneijders/NMEA2000_Victron",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-12T20:09:02Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ActuallyMadhav/Storm-Chess-Engine",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-10T17:58:13Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "HorczakDamian/ag-isobus-terminal",
+        "description": "Standalone C++ ISO 11783-6 Virtual Terminal and AgOpenGPS Task Controller Bridge",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-06T19:56:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "DevAuto473/project.baracuda",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-05T22:29:25Z",
+        "default_branch": "DevAuto473"
+      },
+      {
+        "full_name": "aayushpokhrel1/Chess_Coach",
+        "description": "A from-scratch C++ chess engine plus a chess-coaching website, joined at the UCI protocol. Built as a learning project, one layer at a time.",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-04T20:58:07Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "SamruddhBorker/pgn-stats",
+        "description": "Fast C++17 CLI that streams PGN chess databases and reports results, openings and player records",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-31T17:02:54Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "prajwal23231/Chess-Engine---Adam",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-28T12:29:45Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "frankmanzhu/xiangqi-mobile-android",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-28T01:48:19Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "fredrikrudin/nmea2k-ble-libraries",
+        "description": "Libraries for recieving and sending NMEA 2000 via BLE",
+        "language": "C++",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-27T15:42:05Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "08hishamahmad-max/CHESS_GAME",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-25T13:00:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "saber-88/zugfish",
+        "description": "gui application to review your chess games for free. [ vibe coded ]",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-19T13:39:11Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Div-2417/Cipher",
+        "description": "Cipher bitboard chess engine",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 7,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-19T00:11:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "botmaksim/pawnGO",
+        "description": "High-performance ~2900 Elo C++20 UCI chess engine with WebAssembly support and modern React web UI.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-15T18:05:23Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ollehoglund/psychic-octo-fortnight",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-11T20:21:55Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "fernandojcardenas/vehicle-network-security-lab",
+        "description": "Security lab for heavy-vehicle networks (SAE J1939) in C++20",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-10T23:00:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "afonsonoia/NEAT_CHESS",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-10T15:54:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "DimitrijeDobrota/stellar",
+        "description": "UCI bitboard chess engine written in C++20",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-07T18:43:36Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "gslf/chessTTY",
+        "description": "Chess in the terminal",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-05T18:59:57Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jedi-knights/chess-engine",
+        "description": "C++ chess engine with bitboard move generation and UCI protocol support",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-05T13:58:37Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "PeterDragoulev/alphazero-chess",
+        "description": "AlphaZero-style chess engine trained on one laptop GPU: minimax -> alpha-beta -> supervised value net -> policy-value MCTS",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-26T17:00:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "MobeenAkhtar04/j1939-monitor",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-23T22:32:39Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "stevemaughan/astra6-chess-24hrs",
+        "description": "Astra 6 Chess Engine \u2014 UCI Chess Engine Written in 24 Hours",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-19T13:54:45Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "hatlabs/HALSER-ais-interface",
+        "description": "HALSER AIS interface firmware for Matsutec HA-102 AIS transponders",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-17T15:18:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "caseynielson/esp32-nmea2k-rs485-gw",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-14T16:11:59Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ZVAXEROWS/Chessy",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-12T20:46:26Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Nerver-zip/chess-engine",
+        "description": "Chess engine and GUI in C++23 using bitboards, alpha-beta search and Raylib, focused on learning chess programming fundamentals",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-08T04:27:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "winapiadmin/pgnparser",
+        "description": "An extraordinary fast PGN parser with mmap-based file loading for large files and from existing buffer.",
+        "language": "C++",
+        "license": {
+          "key": "agpl-3.0",
+          "name": "GNU Affero General Public License v3.0",
+          "spdx_id": "AGPL-3.0",
+          "url": "https://api.github.com/licenses/agpl-3.0",
+          "node_id": "MDc6TGljZW5zZTE="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-03T00:45:27Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "vincentwetzel/chess-tube-analyzer",
+        "description": "Processes chess videos from Agadmator to add Stockfish analysis",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-21T19:02:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "toncek37/NeuroChess",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-15T21:21:43Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Yachtmesh/firmware",
+        "description": "ESP32/ESP32-S3 firmware for the Yachtmesh NMEA 2000 platform",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-09T11:20:28Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Ashishreddy-Pirateking/Chess-Engine",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-08T22:06:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "youssefelalem/chess-study-hud",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-01T22:18:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "RafaelBoceanu/chess-trainer",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-28T11:10:49Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "sav/tictac",
+        "description": "A lightweight, Lua-scriptable processor for large PGN chess databases.",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-22T03:03:26Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Sakuleta/MentorFish",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-15T23:14:12Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ieb/SmallNMEA2000",
+        "description": "Seriously cut down NMEA2000 library for small devices, eg ATTiny MCU's",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-13T07:10:32Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "wholybee/NMEA-Generator",
+        "description": "NMEA 0183 generator, generates GPS, WIND, and AIS targets for testing purposes.",
+        "language": "C++",
+        "license": {
+          "key": "unlicense",
+          "name": "The Unlicense",
+          "spdx_id": "Unlicense",
+          "url": "https://api.github.com/licenses/unlicense",
+          "node_id": "MDc6TGljZW5zZTE1"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-03T23:10:45Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TharushaKarunasinghe/Chess-Engine-with-AI-",
+        "description": "A C++ chess engine implementing complete chess rules and an AI opponent using the Minimax algorithm with Alpha-Beta pruning. The project demonstrates object-oriented design, efficient move generation, board evaluation, and search optimization using modern C++ and the Standard Template Library (STL).",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-01T10:15:20Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TheOfficialDragone/AIO_Keya_WasKeyaFiltre-V2",
+        "description": "Using the keya motor encoder to use it a wheel angle sensor for AGOPENGPS",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-28T16:36:55Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Proderp/ChessEngine",
+        "description": "A chess game with fully functional chess engine opponent!",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-09T17:47:48Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "butter76/chess-library",
+        "description": "Fork of disservin/chess-library that implements additional features",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-09T03:48:14Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "sshivaji/pgnextractor",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-23T21:46:06Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "josh-ws/chessview",
+        "description": "Chess simulator with a viewer application and some strange bots   ",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-20T21:38:33Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "andr1972/chesserazade",
+        "description": "educational chess program",
+        "language": "C++",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-05-02T17:46:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "attilakaradeniz/Chesstract",
+        "description": "Chesstract is a desktop chess application built with C++ and SFML. ",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-28T21:53:05Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "frankkopp/FrankyCPP",
+        "description": "C++ Version of Franky Chess Engine",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-23T16:24:41Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "VasylDiakulych/nprg41-chess-game-database",
+        "description": "Repository for NPRG41 project at CUNI",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-23T06:23:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "vltanh/chess-monte-carlo",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 7,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-20T22:37:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jerejaakonaho/lichess-pgn-etl",
+        "description": "A tool to insert parsed PGN data into an SQL database",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-20T15:25:08Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Daharen/Opening-Trainer-Corpus-Builder",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-13T00:36:56Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "plychess/ply-r",
+        "description": "R + CPP chess engine and game registry",
+        "language": "C++",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-01T16:58:19Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "cran/ply",
+        "description": ":exclamation:\u00a0This\u00a0is\u00a0a\u00a0read-only\u00a0mirror\u00a0of\u00a0the\u00a0CRAN\u00a0R\u00a0package\u00a0repository.  ply\u00a0\u2014\u00a0Bitboard\u00a0Chess\u00a0Engine  ",
+        "language": "C++",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-30T11:31:26Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "cod-xio/XanBus2Can",
+        "description": "Schneider Electric / Xantrex XanBus \u2192 CAN 2.0B bridge. ESP32 + ESP32-C3 firmware, Python host, web dashboard, MQTT.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-13T18:27:47Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "robolibscpp/agrobus",
+        "description": "Convinient layer on top of Open-Agriculture agiso++",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2026-02-10T12:20:51Z",
+        "default_branch": "develop"
+      },
+      {
+        "full_name": "mathieudelehaye/network-chess-game",
+        "description": "C++/Python Networked Multiplayer Chess Game",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-12-09T09:37:11Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "badyast/findplunder",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-12-01T23:05:50Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "kejdas/local-chess-analyzer",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-11-07T15:40:09Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Sava2901/Yoki-Chess-Engine",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-10-26T11:08:14Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Nidzoki/unique-tournaments-pgn",
+        "description": "A high-performance C++ utility for extracting unique tournament names from massive PGN files. Designed for speed, minimalism, and clean output \u2014 ideal for chess data preprocessing and analytics.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-10-21T01:53:08Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "WeridFire/Agatav2",
+        "description": "Chess engine made in c++",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 5,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-10-15T14:30:06Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "draagron/Poseidon2",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-10-13T21:58:51Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Hyvok/chessparser",
+        "description": "Performance oriented PGN-file parser written in C++",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-09-14T11:24:12Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Prajjwal-Vish/Chess_Engine_using_Neural_Net_-_MCTS",
+        "description": "An AlphaZero-inspired chess engine that learns to play using a deep neural network and Monte Carlo Tree Search (MCTS).",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-08-28T20:32:19Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "sahenshah/chess-friend",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-07-31T22:26:57Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "mayank-jangid-moon/Fashion_Framework",
+        "description": "This repository provides a complete Virtual Try-On (VTON) framework with NST Based Cloth Style Transfer and Reccomendation System. that uses an advanced preprocessing pipeline with DensePose and OpenPose to realistically fit new garments onto images of people.",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-07-23T07:19:46Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "pratikthatte/hybrid-chess-engine-693",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-05-14T18:38:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "akshatkhatri/AI-chess-engine",
+        "description": "a C++ chess engine with support for full chess rules and an AI opponent. It implements move generation, position evaluation, and a minimax search with alpha-beta pruning to choose the best moves. This project is designed to be modular and extensible.",
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-05-01T06:45:03Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "kgonidis/cpp-chess",
+        "description": "A simple chess library for managing game state and parsing PGNs",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-10-16T17:44:10Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Jmorgan-123/leela-chess",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-04-08T14:52:51Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "sagpant/leela-chess",
+        "description": null,
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2023-03-24T23:56:27Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "nkg114mc/cute-mpi-interface",
+        "description": "An interface program to run cutechess-cli on the cluster system with MPI.",
+        "language": "C++",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-11-30T11:35:11Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "someidiot/littleblitzer",
+        "description": null,
+        "language": "C++",
+        "license": null,
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-11-10T21:24:32Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "nkg114mc/c-gomoku-cli",
+        "description": "Command Line Interface tool for Gomocup gomoku/renju engines",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 6,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-11-05T01:40:20Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "arnilsenarthur/2aCE",
+        "description": "Arnilsen's Adaptable Chess Engine",
+        "language": "C++",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-05-23T05:18:51Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "kennyfrc/polyglot1.5",
+        "description": "PolyGlot, an adapter that allows UCI engines to use interfaces and GUIs supporting the Chess Engine Communication Protocol, developed by Fabien Letouzey and modified by Fonzy Bluemers",
+        "language": "C++",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2020-12-31T05:26:40Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Sopel97/chess_pos_db",
+        "description": "Database software for chess position statistics. Designed to provide high performance and handle billions of games.",
+        "language": "C++",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 8,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2020-08-31T20:50:48Z",
+        "default_branch": "master"
+      }
+    ]
+  },
+  {
+    "query": "pgn parser stars:0..10 \"fast\" in:readme language:C",
+    "date": "2026-12-15T00:41:30.940682+00:00",
+    "exit": 0,
+    "total": 29,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "ozolli/n2k-mux",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T16:37:48Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Chessforeva/Cpp4chess",
+        "description": null,
+        "language": "C",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T00:20:54Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ozolli/n2kdran",
+        "description": "R\u00e9p\u00e9titeur d'instruments NMEA 2000 pour tablette Android et navigateur (polaire, laylines, AIS)",
+        "language": "C",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-10T22:55:38Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ksanf/nmea-tester-waveshare",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-05T05:16:49Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "hennejg/waveshare-ESP32-S3-io",
+        "description": "Generic firmware for ESP32-S3-POE-ETH-8DI-8DO and ESP32-S3-POE-ETH-8DI-8RO (possibly others as well, but untested)",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-16T15:19:06Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Keepas3/Tempo-C-",
+        "description": null,
+        "language": "C",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-16T06:30:34Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "sherifred-singh/automotive-tft-cluster",
+        "description": "Production-Grade Automotive Digital TFT Instrument Cluster & SAE J1939 CAN Telemetry Node in pure C99 (Zero-Heap, Fixed-Point Q15, 16-Slot Odo Wear-Leveling).",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-15T04:38:58Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "ianrastall/sp-c-tools",
+        "description": "Stefan Pohl's Windows batch files ported to C",
+        "language": "C",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-28T05:12:41Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Madao44/NMEA2000_ESP32",
+        "description": null,
+        "language": "C",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-23T13:05:36Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "BenPanbo/NMEA2000SampleDisplay",
+        "description": "NMEA 2000 multifunction display for Waveshare ESP32-S3 touch panels: engine, tanks, batteries, AIS, NOAA vector + raster charts, trip computers",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-17T15:18:40Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jimablett/Phalanx-XXV-UCI",
+        "description": "Phalanx XXV Chess Engine by Dusan Dobes With UCI protocol interface",
+        "language": "C",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-09-01T21:13:30Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Arpit-Panigrahi/llm-chess-engine",
+        "description": "Research: Measuring & constraining LLM hallucinations in chess move generation \u2014 VICE engine + Llama-3 via Ollama",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-05T16:05:33Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "BarioIsCoding/bmm-chess",
+        "description": "A libre chess package for Python. Minimal functions, pure Python, open license.",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-08-02T00:19:24Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "KristianEkman/ZeroG",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "apache-2.0",
+          "name": "Apache License 2.0",
+          "spdx_id": "Apache-2.0",
+          "url": "https://api.github.com/licenses/apache-2.0",
+          "node_id": "MDc6TGljZW5zZTI="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-31T13:31:33Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "aman698/J1939",
+        "description": null,
+        "language": "C",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-25T05:44:48Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "negrusti/esp32-czone",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 7,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-28T19:43:01Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "churchianity/minipgn",
+        "description": "0-dependency, 0-allocation, single-header C/C++ PGN Format Parser",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-06-14T17:45:25Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "TTG-Phyros/ChessBot",
+        "description": "A ChessBot built in c.",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-03-29T02:11:52Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "BiologIC-Colin/Claude_Updater_Test",
+        "description": "Using Claude AI to create  and out of tree zephyr app with mcuBoot and firmware update over CAN",
+        "language": "C",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-01-21T07:03:42Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "mad-minds/bulletchess",
+        "description": "Fork of bulletchess with TWOFOLD_REPETITION support for AlphaZero-esque Board-to-Tensor conversions",
+        "language": "C",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-11-16T09:00:42Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "benilevi05/STM32-Internship-Project",
+        "description": "My internship project using STM32F746G-Disco board.",
+        "language": "C",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-08-15T12:12:41Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "raccoman/minmea2k",
+        "description": "a lightweight NMEA 2000 parser library in pure C ",
+        "language": "C",
+        "license": {
+          "key": "wtfpl",
+          "name": "Do What The F*ck You Want To Public License",
+          "spdx_id": "WTFPL",
+          "url": "https://api.github.com/licenses/wtfpl",
+          "node_id": "MDc6TGljZW5zZTE4"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-08-03T08:31:14Z",
+        "default_branch": "dev"
+      },
+      {
+        "full_name": "tripleo1-sf/phalanx-chess",
+        "description": null,
+        "language": "C",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-09-13T20:18:52Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "lubert/phalanx",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-04-28T00:21:40Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "johnbergbom/Amundsen",
+        "description": "Amundsen chess program",
+        "language": "C",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-10-26T21:46:48Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "billyParmenter/FS19_J1939_Converter",
+        "description": "The FAST system uses Farm Simulator 2019 to generate telemetry data. The system will convert the raw values into J1939 messages, broadcast them on the CAN network and then display the messages in a graphical manner.",
+        "language": "C",
+        "license": null,
+        "stargazers_count": 5,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2020-04-23T16:00:32Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Sebbyastian/faile",
+        "description": null,
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2019-01-09T12:02:41Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "scchess/Phalanx-XXIII",
+        "description": "http://talkchess.com/forum/viewtopic.php?t=54098",
+        "language": "C",
+        "license": {
+          "key": "gpl-2.0",
+          "name": "GNU General Public License v2.0",
+          "spdx_id": "GPL-2.0",
+          "url": "https://api.github.com/licenses/gpl-2.0",
+          "node_id": "MDc6TGljZW5zZTg="
+        },
+        "stargazers_count": 2,
+        "fork": false,
+        "archived": true,
+        "pushed_at": "2017-05-25T13:38:35Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "victor-fdez/pfaile",
+        "description": "Redevelopment of the searching feature in the faile chess engine. Searching uses a parallel alpha beta search implementation and most functions of faile are now thread safe. Searching is now also chess independent, it maybe therefore be used on any other type of games as long as the interface is satisfied.",
+        "language": "C",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2012-12-14T16:40:51Z",
+        "default_branch": "master"
+      }
+    ]
+  },
+  {
+    "query": "pgn parser stars:0..10 \"fast\" in:readme language:Go",
+    "date": "2026-12-15T00:41:32.458014+00:00",
+    "exit": 0,
+    "total": 22,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "RumenDamyanov/go-chess",
+        "description": "AI-powered chess engine and API library that provides a complete chess implementation with move validation, game state management, AI opponents, and a RESTful API for easy integration with FE apps.",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 7,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-14T11:43:35Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "open-ships/n2k",
+        "description": "Read/write NMEA 2000 PGN's using Golang. Supports tcp/udp, SocketCAN, serial USB gateways like the Actisense NGT-1, and wifi gateways such as Yacht Devices YDWG-02. Includes filtering with Common Expression Language, address claiming, and more \ud83c\udf36\ufe0f",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T23:40:41Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "AAQIB-LOCAL/Aaqib-OSS-Contributions",
+        "description": null,
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-13T18:11:50Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "reckless-technology/pawnstar-go",
+        "description": "A chess engine written in go.",
+        "language": "Go",
+        "license": {
+          "key": "gpl-3.0",
+          "name": "GNU General Public License v3.0",
+          "spdx_id": "GPL-3.0",
+          "url": "https://api.github.com/licenses/gpl-3.0",
+          "node_id": "MDc6TGljZW5zZTk="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-12-05T23:12:59Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "shihabshahrier/ChessGoddess",
+        "description": "AI chess analysis studio \u2014 Stockfish + LLM, PGN review",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-15T05:23:05Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "ethankuehler/gochess",
+        "description": "A chess engine written in go",
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-08T01:16:58Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "henriquevmac/goChessBot",
+        "description": null,
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-11-05T17:07:56Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "abdul-hamid-achik/tuimark",
+        "description": "A view language for terminals: TUIs authored as .tui + .tcss + JSON, rendered by a Go runtime with a machine-readable dump for coding agents",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-26T05:45:38Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "chesshere-com/chess-on-go",
+        "description": null,
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 3,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-23T22:20:58Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Mgrdich/TermChess",
+        "description": "Terminal based chess applicaiton ",
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-10-06T08:33:39Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "AndreLuis933/my-stockfish",
+        "description": null,
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-07-06T00:57:49Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "chobocho/chess_notation",
+        "description": "Chess notation app",
+        "language": "Go",
+        "license": {
+          "key": "bsd-2-clause",
+          "name": "BSD 2-Clause \"Simplified\" License",
+          "spdx_id": "BSD-2-Clause",
+          "url": "https://api.github.com/licenses/bsd-2-clause",
+          "node_id": "MDc6TGljZW5zZTQ="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-19T11:16:35Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "NirbhikKumawat/Knightmare",
+        "description": null,
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-15T18:31:21Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "lavren1974/chess960",
+        "description": null,
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-11T10:19:14Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "discochess/stockpile",
+        "description": "Fast lookups for hundreds of millions of chess position evaluations from the Lichess database. Powers www.discochess.com",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-08T06:08:06Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "Moon9t/P.A.R.T.N.E.R",
+        "description": "P.A.R.T.N.E.R - Pattern Analysis and Real-Time Neural Engine for Recognition: AI Chess Assistant with async capture optimization via goroutines",
+        "language": "Go",
+        "license": {
+          "key": "other",
+          "name": "Other",
+          "spdx_id": "NOASSERTION",
+          "url": null,
+          "node_id": "MDc6TGljZW5zZTA="
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-11-04T00:42:02Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "jgerontis/go-chess",
+        "description": "A chess engine written entirely in Go!",
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 1,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-08-26T06:15:07Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "YashBhalodi/chessnote",
+        "description": "A production-grade, high-performance Go library for parsing PGN chess files. Built with TDD for rock-solid reliability and a developer-first API.",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2025-06-24T09:06:52Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "brianqian/go-http-server",
+        "description": null,
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2024-01-22T23:05:20Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "farouk-chessly/chess-lib-temp",
+        "description": "chess library from notnil",
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2022-10-17T16:14:50Z",
+        "default_branch": "master"
+      },
+      {
+        "full_name": "Yoshi-Exeler/chesslib",
+        "description": null,
+        "language": "Go",
+        "license": {
+          "key": "mit",
+          "name": "MIT License",
+          "spdx_id": "MIT",
+          "url": "https://api.github.com/licenses/mit",
+          "node_id": "MDc6TGljZW5zZTEz"
+        },
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2021-04-27T20:31:16Z",
+        "default_branch": "main"
+      },
+      {
+        "full_name": "simonayzman/chess-openings-analyzer",
+        "description": "Analyzes user-provided chess opening positions based on historical grandmaster games.",
+        "language": "Go",
+        "license": null,
+        "stargazers_count": 4,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2020-12-17T21:18:15Z",
+        "default_branch": "main"
+      }
+    ]
+  },
+  {
+    "query": "pgn parser stars:0..10 \"fast\" in:readme language:Zig",
+    "date": "2026-12-15T00:41:33.049813+00:00",
+    "exit": 0,
+    "total": 1,
+    "incomplete": false,
+    "items": [
+      {
+        "full_name": "goodvibs/chmog",
+        "description": "A fast chess move generator written in Zig.",
+        "language": "Zig",
+        "license": null,
+        "stargazers_count": 0,
+        "fork": false,
+        "archived": false,
+        "pushed_at": "2026-04-08T06:20:47Z",
+        "default_branch": "main"
+      }
+    ]
+  }
+]

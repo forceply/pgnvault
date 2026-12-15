@@ -1,0 +1,40 @@
+{
+  "queries": 21,
+  "successful": 21,
+  "unique": 567,
+  "new_beyond_prior": 473,
+  "old": 1449,
+  "combined": 1922,
+  "truncated_queries": [
+    {
+      "query": "pgn parser stars:0..10 \"fast\" in:readme language:C++",
+      "total": 106,
+      "returned": 100
+    },
+    {
+      "query": "pgn language:Rust stars:0..10 chess in:name,description,readme",
+      "total": 545,
+      "returned": 100
+    },
+    {
+      "query": "pgn parser language:Rust stars:0..20 in:readme",
+      "total": 224,
+      "returned": 100
+    },
+    {
+      "query": "pgn fast language:Rust stars:0..30 in:readme",
+      "total": 186,
+      "returned": 100
+    },
+    {
+      "query": "pgn benchmark language:Rust stars:0..30 in:readme",
+      "total": 130,
+      "returned": 100
+    },
+    {
+      "query": "pgn chess database language:Rust stars:0..20 in:readme",
+      "total": 150,
+      "returned": 100
+    }
+  ]
+}

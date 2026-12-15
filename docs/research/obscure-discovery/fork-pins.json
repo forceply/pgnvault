@@ -1,0 +1,233 @@
+[
+  {
+    "repository": "Assios/rust-pgn-reader",
+    "stars": 1,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "20ab54c6fd680ba5c43dc82597001ad87de377ac",
+    "tree": "1714647ec52cab68f0882345a4dfd81aa6884510",
+    "pushed": "2017-12-06T14:22:45Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "ErdoganSeref/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "c03e5354acaab1f90f678d8446090b64f6cee32a",
+    "tree": "4aef5667c919da9a035ec93e6cca3bd6f82d8df0",
+    "pushed": "2023-09-19T20:14:26Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "MortenLohne/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "68964e484722d7c75a5690380075c873ca9eef77",
+    "tree": "e700f92a608b4b56472f055d7841eaf79597d42a",
+    "pushed": "2019-11-07T21:02:59Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "arbitre125/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "9724798f60cccba1ae413f2c0b3fa2a7f2e2cd96",
+    "tree": "5461877f0e4b702f104f33323845437acb736e74",
+    "pushed": "2022-09-19T22:11:45Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "arnsholt/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "64df0503383c7d793cc1b9b523a1742b7cf6d5a7",
+    "tree": "1c369a6485f8fa029e15b75d269181fd3867eff1",
+    "pushed": "2022-02-06T18:39:22Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "betadmdragon/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "ae70c5ea7d32338af119f63e624ecc192c1f321a",
+    "tree": "a11d19bc57c397147a5603ff213f2188674d17e4",
+    "pushed": "2024-07-31T09:08:50Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "brianmego/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "0678323c95b823be22757bb949d5c30b16641687",
+    "tree": "579c3c57c6e0ce53196d45e0e2b0aa5baf81eac6",
+    "pushed": "2024-12-11T22:14:07Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "ddugovic/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "0203dc6ca32847b59c99ce17457cef6bdf1701e6",
+    "tree": "ec9a77f7398c2dc992c8279d365012c213afcd90",
+    "pushed": "2025-07-07T07:15:41Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "isaacl/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "71927926e835dc4a820574cc2709bf59a431974f",
+    "tree": "ced7c3b7b94911bb81ada3db89308d364dbad8cc",
+    "pushed": "2018-02-21T21:49:07Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "isgasho/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "49dc0b160b83ebfbd0e4ffe8f50b541d5ba333e5",
+    "tree": "f891b29688611a4dd46edb59005fb7c88cf9f1f1",
+    "pushed": "2019-11-07T22:58:02Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "joeri/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "ebce49643536efe88904662916ce9182c3bdb607",
+    "tree": "5ae53b2c6c1d63d1bfadb5ff3cf85e949ada256d",
+    "pushed": "2022-09-26T22:52:44Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "kamkha/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "c386a586c9d0c39c1c6ab8aabe08a25bf32c7303",
+    "tree": "b570d897cd0113914d39f5fe05e9a3519441dfb7",
+    "pushed": "2022-01-22T05:07:07Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "kraktus/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "f2dc46b5838961a749606b7077abf49f57c74f9c",
+    "tree": "5bfad1d021f33f095115fb2196e826fd351f7e03",
+    "pushed": "2021-08-19T08:21:49Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "lakinwecker/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "9d604cddfc5a4c7829d6d59a0de248d79e0427b6",
+    "tree": "72bcc404a7a0e93f384343bf81a90e15fae23f68",
+    "pushed": "2018-11-03T09:28:37Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "lukhas/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "7f629c5fe52ab3bf5e60c5f831c0f73447e7d6ab",
+    "tree": "1aede461505c0dc939bd964934558c4e121b0e9e",
+    "pushed": "2018-04-20T13:46:01Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "marcusbuffett/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "bf315a3062fd54c3185d75557180699c6c6167b4",
+    "tree": "7a5f93b9cbe2b8b2519e038d810065a41764c4ab",
+    "pushed": "2025-07-16T22:32:09Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "martingms/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "685e4a85b681113e22cbfd82e9e40ef05ac6cf34",
+    "tree": "28dc74a16ee626f7b413b654077be64c5f0df337",
+    "pushed": "2018-11-07T20:56:38Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "ornicar/rust-pgn-reader",
+    "stars": 1,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "dfa782ac10043d005787b6f6a256b274f27e11f9",
+    "tree": "28dc74a16ee626f7b413b654077be64c5f0df337",
+    "pushed": "2018-11-07T20:53:27Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "parszab/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "0678323c95b823be22757bb949d5c30b16641687",
+    "tree": "579c3c57c6e0ce53196d45e0e2b0aa5baf81eac6",
+    "pushed": "2025-03-30T14:39:27Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "pmanolak/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "ornicar/rust-pgn-reader",
+    "branch": "master",
+    "head": "dfa782ac10043d005787b6f6a256b274f27e11f9",
+    "tree": "28dc74a16ee626f7b413b654077be64c5f0df337",
+    "pushed": "2018-11-07T20:53:27Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  },
+  {
+    "repository": "tigerros/rust-pgn-reader",
+    "stars": 0,
+    "license": "GPL-3.0",
+    "parent": "niklasf/rust-pgn-reader",
+    "branch": "master",
+    "head": "fdc2ebc102566fd011122c9e807975fd68b5e0d9",
+    "tree": "38680340d65136aba2320f9812655b74f3ec1ac2",
+    "pushed": "2025-06-27T17:40:39Z",
+    "status": "oracle candidate; compare commit ancestry before ranking"
+  }
+]

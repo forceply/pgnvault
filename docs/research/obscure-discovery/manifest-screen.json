@@ -1,0 +1,177 @@
+[
+  {
+    "repository": "sergentbne/iron_pgn_parser",
+    "commit": "3d5cb0bf5b5d7674a61b43c4e23098b61aa877be",
+    "path": "Cargo.toml",
+    "sha256": "32be949c8d164c3dfc04c2a30174df642a47919291a79a9b4d354c82865b0639",
+    "signals": [
+      "name = \"iron_pgn_parser\"",
+      "license = \"MIT\"",
+      "name = \"iron_pgn_parser\"",
+      "[dependencies]",
+      "regex = \"1.13.1\""
+    ]
+  },
+  {
+    "repository": "sergentbne/iron_pgn_parser",
+    "commit": "3d5cb0bf5b5d7674a61b43c4e23098b61aa877be",
+    "path": "LICENSE",
+    "sha256": "f8d9623cd1f0249cf6a0e63eef4b79a6a6448349ee0b7aac4dcd3d8bc22b4c70",
+    "signals": [
+      " 1. Redistributions of source code must retain the above copyright",
+      " 2. Redistributions in binary form must reproduce the above copyright",
+      " 3. Neither the name of the copyright holder nor the names of its",
+      " THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS",
+      " A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT"
+    ]
+  },
+  {
+    "repository": "HEKPYTO/SHAHMAT",
+    "commit": "b20b51a7fd32364dc30ba23dbd2e27a5731d50de",
+    "path": "Cargo.toml",
+    "sha256": "5c6e704b76286fc15bcfdaeecf748b575df06ddf671db86047add1db1f5dc8fe",
+    "signals": [
+      "description = \"Movegen-correct chess lib: exact perft, fast with less memory per platform\"",
+      "license = \"Apache-2.0\"",
+      "[dependencies]"
+    ]
+  },
+  {
+    "repository": "Nerver-zip/chess-database-api",
+    "commit": "b4150a28438bef64f0137c7ee4beff231cbb1df2",
+    "path": "Cargo.toml",
+    "sha256": "c231d1758f45b6663d6b57cf66255a516426ab55e42cb3959a24de308b3b26a7",
+    "signals": [
+      "license = \"MIT OR Apache-2.0\"",
+      "repository = \"https://github.com/Nerver-zip/chess-database-api\"",
+      "[workspace.dependencies]",
+      "chess-database-core = { path = \"crates/core\" }",
+      "chess-database-ingest = { path = \"crates/ingest\" }",
+      "chess-database-curate = { path = \"crates/curate\" }",
+      "chess-database-storage = { path = \"crates/storage\" }",
+      "chess-database-index = { path = \"crates/index\" }",
+      "chess-database-api = { path = \"crates/api\" }",
+      "shakmaty = \"0.30.2\"",
+      "pgn-reader = \"0.29.1\"",
+      "memmap2 = \"0.9\""
+    ]
+  },
+  {
+    "repository": "samwightt/cbin",
+    "commit": "9de2cbff7b323ab7a3bc2919f950f077df581f40",
+    "path": "Cargo.toml",
+    "sha256": "18c72f9d2e01227ff07c53760de6d7f8ccf6021b450adb3464dd11365c9f2032",
+    "signals": [
+      "name = \"chessb\"",
+      "description = \"A chess binary format library and utility\"",
+      "license = \"MIT\"",
+      "repository = \"https://github.com/samwightt/chessb\"",
+      "keywords = [\"chess\", \"binary\", \"format\", \"pgn\"]",
+      "[dependencies]",
+      "memmap2 = \"0.9.7\"",
+      "pgn-reader = \"0.28.0\"",
+      "rayon = \"1.10.0\"",
+      "shakmaty = \"0.29.0\""
+    ]
+  },
+  {
+    "repository": "Pqyne/Rukh",
+    "commit": "7505eb0ab3c8981434267f3b71b17e0f75c24c98",
+    "path": "Cargo.toml",
+    "sha256": "8f1827baba28b79a171ef40898569bb3fe3e6ca01f2b1af2c9bf4f6b26e88268",
+    "signals": [
+      "description = \"Rukh - lightweight offline chess game analyzer\"",
+      "[dependencies]",
+      "shakmaty = \"0.27\""
+    ]
+  },
+  {
+    "repository": "prescient/RustyChess",
+    "commit": "62c9a179997cb5be45606db11cded911b9820584",
+    "path": "Cargo.toml",
+    "sha256": "bc017672112d68ac20f56443fa0ef5db6f30fabd52b6506018157db003fc9f42",
+    "signals": [
+      "license = \"GPL-3.0-or-later\"",
+      "[workspace.dependencies]",
+      "rustychess-core = { path = \"crates/core\" }",
+      "rustychess-scid = { path = \"crates/scid\" }",
+      "shakmaty = \"0.30\"",
+      "rayon = \"1\"",
+      "memmap2 = \"0.9\""
+    ]
+  },
+  {
+    "repository": "prescient/RustyChess",
+    "commit": "62c9a179997cb5be45606db11cded911b9820584",
+    "path": "crates/core/Cargo.toml",
+    "sha256": "e5c6ffaa65487d971084715093a1112e63a16a5271d7cc7dfe2ccc639c92b05d",
+    "signals": [
+      "name = \"rustychess-core\"",
+      "description = \"Game model, PGN, database, search and UCI engine support for RustyChess\"",
+      "license.workspace = true",
+      "[dependencies]",
+      "shakmaty.workspace = true",
+      "shakmaty-syzygy = \"0.28\"",
+      "rayon.workspace = true",
+      "# Downloading your games from lichess and chess.com (online.rs)."
+    ]
+  },
+  {
+    "repository": "andrewyernau/Rookt",
+    "commit": "70bd483c7fc9ceedc317f55b0d40c1e6f0463e8a",
+    "path": "Cargo.toml",
+    "sha256": "5fd2f7c734d5cce70dd701342975076c5f1e33b7a7ed44f894bf826386f014fb",
+    "signals": [
+      "[dependencies]"
+    ]
+  },
+  {
+    "repository": "vladkvit/rust_pgn_reader_python_binding",
+    "commit": "4eb023750cdca0ca7388c33b24bfc9eb29664ae8",
+    "path": "Cargo.toml",
+    "sha256": "a2e3c3f3ed3bee78258408464208b780021c9496041d2f23308ccd7831e878f6",
+    "signals": [
+      "name = \"rust_pgn_reader_python_binding\"",
+      "name = \"rust_pgn_reader_python_binding\"",
+      "[dependencies]",
+      "shakmaty = \"0.30\"",
+      "memchr = \"2.8\"",
+      "rayon = \"1.12\""
+    ]
+  },
+  {
+    "repository": "yahorbarkouski/ultrachess",
+    "commit": "ddc2e95cbf9c401ef9e25534b00481a82fda0448",
+    "path": "rust/core/Cargo.toml",
+    "sha256": "6f16228aa535ddb049af093592e3855841a39767ce4f4a3e6c4fd86457527910",
+    "signals": [
+      "name = \"ultrachess-core\"",
+      "license.workspace = true",
+      "description = \"High-performance chess engine core: legal move generation, FEN parsing, perft\"",
+      "[dependencies]"
+    ]
+  },
+  {
+    "repository": "yahorbarkouski/ultrachess",
+    "commit": "ddc2e95cbf9c401ef9e25534b00481a82fda0448",
+    "path": "Cargo.toml",
+    "sha256": "6f249989c7ff385cd4bf73cd65c23f226b35669b6c125969cb38ee7592b5c463",
+    "signals": [
+      "license = \"MIT\"",
+      "repository = \"https://github.com/yahorbarkouski/ultrachess\""
+    ]
+  },
+  {
+    "repository": "jmviz/pgn2csv",
+    "commit": "ec3a147729bfc08d506be22c99e2edfbc33cb905",
+    "path": "Cargo.toml",
+    "sha256": "b57d8fc20429a3ddab30ce878cf8dac5a25296f2c9637866829820e818162feb",
+    "signals": [
+      "name = \"pgn2csv\"",
+      "[dependencies]",
+      "pgn-reader = \"0.19.0\"",
+      "rayon = \"1.5\"",
+      "indicatif = { version = \"0.17.6\", features = [\"rayon\"] }"
+    ]
+  }
+]
