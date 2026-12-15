@@ -1,0 +1,52 @@
+name: Permanent P6 P8 native export baseline
+on:
+  push:
+    branches: [engineering/permanent-competitive-lab]
+    paths: ['lab/permanent/writer_baseline.py', '.github/workflows/permanent-writer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        tier: [smoke, rich]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: itshak/cbvault
+          ref: 1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9
+          path: cbvault-src
+          persist-credentials: false
+      - name: Export and compare independent builds and native worker settings
+        env:
+          TIER: ${{ matrix.tier }}
+          RUSTUP_TOOLCHAIN: 1.97.1
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          mkdir -p evidence
+          lscpu > evidence/cpu.txt
+          python3 -B lab/permanent/writer_baseline.py "$TIER" cbvault-src "$RUNNER_TEMP/writer"
+      - name: Collect evidence
+        if: always()
+        run: |
+          for f in input.json build.json status.json cbh/plan.json cbh/receipt.json 2cbh/plan.json 2cbh/receipt.json; do
+            if test -f "$RUNNER_TEMP/writer/$f"; then
+              mkdir -p "evidence/$(dirname "$f")"
+              cp "$RUNNER_TEMP/writer/$f" "evidence/$f"
+            fi
+          done
+          cp cbvault-src/Cargo.lock evidence/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: writer-${{ matrix.runner }}-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error

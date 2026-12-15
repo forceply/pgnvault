@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "dccc546ddb52bfc6d702339c6c800ce4b290304475c52d543462291561e83b74",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P2-canonical-resident",
+      "comparator": "minipgn",
+      "pin": "aee93c2a915abb5446178aba3a3ee338b5196336",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "dccc546ddb52bfc6d702339c6c800ce4b290304475c52d543462291561e83b74",
+      "rounds": 6
+    }
+  ]
+}

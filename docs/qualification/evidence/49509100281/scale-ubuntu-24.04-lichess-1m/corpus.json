@@ -1,0 +1,14 @@
+{
+  "name": "lichess-1m",
+  "source": {
+    "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2014-09.pgn.zst",
+    "archive_sha256": "238085acf009cff4d3c31a2e3bfd4f5a544edd8b1b5dd247a974943c0168176b",
+    "publisher_games": 1000056
+  },
+  "sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+  "bytes": 931772215,
+  "games": 1000000,
+  "plies": 67507026,
+  "all_plies": 67507026,
+  "fingerprint": 8397583443309907971
+}

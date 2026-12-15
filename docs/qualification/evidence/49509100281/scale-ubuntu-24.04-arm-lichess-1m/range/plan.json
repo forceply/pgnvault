@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "required": [
+    {
+      "id": "A",
+      "role": "A",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "07f136cfabe5e6abbd836c75d5dfda70a76dce8d1e894c0607005584e315ce22",
+      "rounds": 6
+    },
+    {
+      "id": "A2",
+      "role": "A2",
+      "profile": "P0-canonical-range-u64le",
+      "comparator": "cbvault-historical",
+      "pin": "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9",
+      "corpus_sha256": "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f",
+      "expected_sha256": "07f136cfabe5e6abbd836c75d5dfda70a76dce8d1e894c0607005584e315ce22",
+      "rounds": 6
+    }
+  ]
+}

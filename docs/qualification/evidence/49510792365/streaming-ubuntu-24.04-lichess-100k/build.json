@@ -1,0 +1,26 @@
+{
+  "pin": "e6ef6b7a54a38534864f4cdafe8354162cd3e23e",
+  "header_sha256": "de387ae9e154a46d05416fbb147a05028ac33473d35514dca38a121e25bec6aa",
+  "adapter_sha256": "45622bac16ece409cdaf3a5502091cc799dc4345765ef08dbe2e550a828b4560",
+  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "flags": [
+    "-O3",
+    "-std=c++20"
+  ],
+  "builds": [
+    {
+      "role": "A",
+      "sha256": "bdfb2726136e3d27f6d632ed2e9e02974955394f48e6e4feea77691f7f2854a7"
+    },
+    {
+      "role": "A2",
+      "sha256": "bdfb2726136e3d27f6d632ed2e9e02974955394f48e6e4feea77691f7f2854a7"
+    }
+  ],
+  "oracle_ns": 11771443762,
+  "compression_ns": 395476856,
+  "archive_sha256": "d569552c8310e43203eb842b762f72676fcd69d987ec0d7a4b7e87900973f07f",
+  "archive_bytes": 20594185,
+  "source_sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+  "codec": "*** Zstandard CLI (64-bit) v1.6.0, by Yann Collet ***\n"
+}

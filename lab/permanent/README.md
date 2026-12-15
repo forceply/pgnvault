@@ -90,3 +90,16 @@ The pipe includes decoder and parser wall time, but RSS is not concurrent
 aggregate memory. Archive creation is separate; decompressed bytes are checked
 before timing. Neither profile claims general-PGN diagnostics, arbitrary chunk
 boundaries, bounded-memory conformance, or equivalent annotation processing.
+
+## P6/P8 native export
+The frozen CBVault CLI exports both CBH and 2CBH public fixtures to stdout.
+The native manifest supplies the expected byte-exact PGN digest. All native
+members are checked before and after the measurements, with their descriptor
+used as the paired-run corpus identity. A/A2 are independent builds with one
+worker; B uses the exact A binary with up to four workers. The comparison is
+worker scaling, not a new implementation. Whole-process wall includes opening
+the database, internal scheduling, formatting, ordered output and I/O.
+Archive acquisition and verified extraction are separately timed once;
+they are not part of warm export latency. This is native parallel *writing*,
+not native parallel PGN parsing. P8 parser scheduling remains unqualified.
+No private or commercial native files are used.

@@ -1,0 +1,20 @@
+{
+  "pin": "gigachess=0.5.1;crate-sha256=22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+  "builds": [
+    {
+      "role": "A",
+      "executable_sha256": "4e5e4e13e5a5ddfe10a121737c02dd8754b123d75d53c93f2e485a67e108f9b9"
+    },
+    {
+      "role": "A2",
+      "executable_sha256": "4e5e4e13e5a5ddfe10a121737c02dd8754b123d75d53c93f2e485a67e108f9b9"
+    }
+  ],
+  "toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: aarch64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6\n",
+  "lock_sha256": "f54beee2243954140a9af5a64c70e1950a2c0cb0364a77b3ca351ce68f178581",
+  "source_corpus_sha256": "04c629ddc81934c4f744b9bda5f4d2db3380102f24e318eb7888c635c9dd29bd",
+  "token_preparation_ns": 15059028539,
+  "token_bytes": 47922086,
+  "branches": 1356489,
+  "expected_source": "historical cross-engine receipts 49497072618"
+}
