@@ -1,11 +1,10 @@
-# First competitive screening — partial results
+# Competitive lab run 49427481764 — evidence
 
 Run: https://github.com/forceply/pgnvault/actions/runs/49427481764
-Revision: a4c05337db6b4ce7f7ec291aa2ddec08aae451a0
+Exact benchmark revision: a4c05337db6b4ce7f7ec291aa2ddec08aae451a0
+10/10 corpus/architecture job receipts captured. All successful measured cases validated against independently generated corpus counts. This is screening evidence, not implementation approval.
 
-Eight completed corpus/architecture jobs at capture. Million-game jobs still running. No final ranking.
-
-| Platform / corpus | Adapter | Profile | Status | MB/s (adapter) | Peak RSS MiB (whole process) |
+| Platform / corpus | Adapter | Profile | Status | MB/s | Median process peak RSS MiB |
 |---|---|---|---|---:|---:|
 | arm-100k | cbvault | B0-ranges | measured | 1205.4 | 76.2 |
 | arm-100k | pgn-reader | B0-skip | measured | 1815.7 | 74.6 |
@@ -34,6 +33,15 @@ Eight completed corpus/architecture jobs at capture. Million-game jobs still run
 | ubuntu-24.04-arm-cbvault-smoke | freeeve | B2-owning | measured | 60.4 | 73.9 |
 | ubuntu-24.04-arm-cbvault-smoke | python-chess | B2-legal | measured | 0.8 | 110.4 |
 | ubuntu-24.04-arm-cbvault-smoke | pgn-extract | CLI-check | build-failed | — | — |
+| ubuntu-24.04-arm-lichess-1m | cbvault | B0-ranges | measured | 1260.9 | 905.6 |
+| ubuntu-24.04-arm-lichess-1m | pgn-reader | B0-skip | measured | 2150.3 | 890.2 |
+| ubuntu-24.04-arm-lichess-1m | pgn-reader | B1-lexical | measured | 547.2 | 890.3 |
+| ubuntu-24.04-arm-lichess-1m | disservin | B1-lexical | measured | 340.7 | 964.0 |
+| ubuntu-24.04-arm-lichess-1m | pgn-reader | B2-legal | measured | 191.2 | 891.0 |
+| ubuntu-24.04-arm-lichess-1m | disservin | B2-legal | measured | 143.9 | 964.0 |
+| ubuntu-24.04-arm-lichess-1m | freeeve | B2-owning | measured | 88.0 | 1888.0 |
+| ubuntu-24.04-arm-lichess-1m | python-chess | B2-legal | deferred-slow-scale | — | — |
+| ubuntu-24.04-arm-lichess-1m | pgn-extract | CLI-check | build-failed | — | — |
 | ubuntu-24.04-arm-lichess-25k | cbvault | B0-ranges | measured | 1462.0 | 20.3 |
 | ubuntu-24.04-arm-lichess-25k | pgn-reader | B0-skip | measured | 1849.6 | 19.9 |
 | ubuntu-24.04-arm-lichess-25k | pgn-reader | B1-lexical | measured | 529.8 | 19.9 |
@@ -61,6 +69,15 @@ Eight completed corpus/architecture jobs at capture. Million-game jobs still run
 | ubuntu-latest-cbvault-smoke | freeeve | B2-owning | measured | 54.3 | 76.8 |
 | ubuntu-latest-cbvault-smoke | python-chess | B2-legal | measured | 0.9 | 112.7 |
 | ubuntu-latest-cbvault-smoke | pgn-extract | CLI-check | build-failed | — | — |
+| ubuntu-latest-lichess-1m | cbvault | B0-ranges | measured | 1044.6 | 906.2 |
+| ubuntu-latest-lichess-1m | pgn-reader | B0-skip | measured | 2645.9 | 890.9 |
+| ubuntu-latest-lichess-1m | pgn-reader | B1-lexical | measured | 627.5 | 891.0 |
+| ubuntu-latest-lichess-1m | disservin | B1-lexical | measured | 251.6 | 965.3 |
+| ubuntu-latest-lichess-1m | pgn-reader | B2-legal | measured | 182.9 | 891.5 |
+| ubuntu-latest-lichess-1m | disservin | B2-legal | measured | 129.8 | 965.3 |
+| ubuntu-latest-lichess-1m | freeeve | B2-owning | measured | 83.0 | 1897.2 |
+| ubuntu-latest-lichess-1m | python-chess | B2-legal | deferred-slow-scale | — | — |
+| ubuntu-latest-lichess-1m | pgn-extract | CLI-check | build-failed | — | — |
 | ubuntu-latest-lichess-25k | cbvault | B0-ranges | measured | 906.3 | 20.8 |
 | ubuntu-latest-lichess-25k | pgn-reader | B0-skip | measured | 2010.2 | 20.4 |
 | ubuntu-latest-lichess-25k | pgn-reader | B1-lexical | measured | 479.4 | 20.5 |
@@ -80,4 +97,5 @@ Eight completed corpus/architecture jobs at capture. Million-game jobs still run
 | x64-100k | python-chess | B2-legal | deferred-slow-scale | — | — |
 | x64-100k | pgn-extract | CLI-check | build-failed | — | — |
 
-Interpretation: pgn-reader 0.29.2 leads measured skip/count, lexical visitor and legal visitor profiles among tested implementations. CBVault B0 allocates actual ranges while pgn-reader B0 only counts; these are not identical work. B1 pgn-reader produces parsed SAN, Disservin raw SAN strings. B2 freeeve materializes decoded move arrays, not identical to a visitor. All measured non-CLI configurations passed game/ply-count and ordered count fingerprint screening, not exact move or annotation semantic parity. Rich corpus throughput includes skipped variation bytes; no full-tree throughput claims. Input resident timers exclude input preparation, whole process RSS includes resident source and input copies. pgn-extract binary discovery failed in first run; repaired build target submitted in wave 2. Slow Python scale deferred. No candidate authorized for copying.
+Measured count/fingerprint profiles: 74. Failed adapter/profile observations: 10.
+B0 CBVault materializes ranges while pgn-reader counts only; B1 raw SAN strings and parsed SAN are not identical outputs. B2 visitors and owning decoded arrays have different costs. Rich corpora mainline measurements skip variation work. Whole-process RSS includes resident input and copies. No exact move-identity, lossless annotation or independent provenance clearance yet.
