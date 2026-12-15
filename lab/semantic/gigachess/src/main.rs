@@ -8,7 +8,7 @@ fn main(){
  let mut words=Vec::with_capacity(count*2+games.len()*2);
  let t=std::time::Instant::now();
  for game in &games {
-  let mut b=Board::default();
+  let mut b=Board::startpos();
   for san in game {
    let m=san_to_move(&b,san).expect("invalid SAN");
    b.make_move_unchecked(m);
