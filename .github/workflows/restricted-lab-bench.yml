@@ -1,9 +1,9 @@
 name: Restricted-lane CI benchmark (opt-in)
 
 # Opt-in only (workflow_dispatch): never runs on push or pull_request.
-# Restricted comparator sources/binaries must be fetched inside ephemeral
-# runner steps from secret/private inputs and MUST NOT be committed or
-# checked out into the public repository workspace.
+# Restricted comparator sources/binaries are fetched, built, and executed
+# inside ephemeral runner-temp directories and cleaned up before job exit;
+# neither sources nor raw corpora are committed or retained in the workspace.
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,11 @@ on:
         required: true
         default: "max"
         type: string
+      comparators:
+        description: "Comma-separated comparator keys to run (e.g., pgn-reader,pgnparser,chessmate)"
+        required: true
+        default: "pgn-reader,pgnparser,chessmate"
+        type: string
 
 permissions:
   contents: read
@@ -29,18 +34,15 @@ permissions:
 jobs:
   restricted-paired-bench:
     name: Restricted-lane paired bench (self-hosted / secret-gated)
-    # Use a private/self-hosted runner or GitHub environment with secret
-    # credentials/corpus access; never expose private repos or 101M corpora
-    # on public unauthenticated runners.
     runs-on: [self-hosted, linux, x64]
     environment: restricted-bench
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
 
-      - name: Validate inputs
+      - name: Validate inputs and runner preconditions
         shell: bash
         run: |
           set -euo pipefail
@@ -52,6 +54,13 @@ jobs:
             echo "RESTRICTED_CORPUS_PATH must be provided by the runner environment/secret"
             exit 1
           fi
+          if [ -n "${RESTRICTED_CORPUS_SHA256:-}" ]; then
+            ACTUAL_SHA="$(sha256sum "$RESTRICTED_CORPUS_PATH" | awk '{print $1}')"
+            if [ "$ACTUAL_SHA" != "$RESTRICTED_CORPUS_SHA256" ]; then
+              echo "Corpus SHA-256 mismatch: expected=$RESTRICTED_CORPUS_SHA256 actual=$ACTUAL_SHA"
+              exit 1
+            fi
+          fi
 
       - name: Install Rust 1.97.1
         run: rustup toolchain install 1.97.1 --profile minimal
@@ -59,63 +68,150 @@ jobs:
       - name: Build PgnVault replay binary (GigaChess =0.6.0)
         run: cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_replay_bin
 
-      - name: Build restricted comparators in ephemeral runner temp dir
+      - name: Ephemeral build & paired interleaved execution (summary metrics only)
         shell: bash
         env:
-          RESTRICTED_REPO_URL: ${{ secrets.RESTRICTED_COMPARATOR_REPO_URL }}
-          RESTRICTED_REPO_REF: ${{ secrets.RESTRICTED_COMPARATOR_REF }}
-        run: |
-          set -euo pipefail
-          EPHEMERAL_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/restricted-cmp.XXXXXX")"
-          trap 'rm -rf "$EPHEMERAL_DIR"' EXIT
-
-          if [ -n "${RESTRICTED_REPO_URL:-}" ]; then
-            git clone --depth 1 --branch "${RESTRICTED_REPO_REF:-main}" "$RESTRICTED_REPO_URL" "$EPHEMERAL_DIR/src"
-            # Build comparator binaries into $RUNNER_TEMP/bin (outside workspace)
-            mkdir -p "${RUNNER_TEMP:-/tmp}/cmp-bin"
-            # Example: cargo build --release --manifest-path "$EPHEMERAL_DIR/src/Cargo.toml" --target-dir "$EPHEMERAL_DIR/target"
-            echo "Ephemeral comparator build hook ready (no source retained in repo)."
-          else
-            echo "No RESTRICTED_COMPARATOR_REPO_URL secret configured; skipping external comparator build."
-          fi
-
-      - name: Run paired PgnVault (GigaChess) benchmark & emit summary metrics only
-        shell: bash
+          RESTRICTED_COMPARATOR_MANIFEST_JSON: ${{ secrets.RESTRICTED_COMPARATOR_MANIFEST_JSON }}
+          RESTRICTED_CORPUS_PATH: ${{ env.RESTRICTED_CORPUS_PATH }}
+          RESTRICTED_CORPUS_PLIES: ${{ vars.RESTRICTED_CORPUS_PLIES }}
         run: |
           set -euo pipefail
           mkdir -p bench-out
+          EPHEMERAL_ROOT="$(mktemp -d "${RUNNER_TEMP:-/tmp}/restricted-lane.XXXXXX")"
+          BIN_DIR="$EPHEMERAL_ROOT/bin"
+          SRC_DIR="$EPHEMERAL_ROOT/src"
+          mkdir -p "$BIN_DIR" "$SRC_DIR"
+          trap 'rm -rf "$EPHEMERAL_ROOT"' EXIT
+
+          # Manifest format (JSON object keyed by comparator name):
+          # {
+          #   "pgn-reader": { "git_url": "...", "ref": "...", "build_cmd": "...", "bin_rel": "...", "args": [...] },
+          #   "pgnparser":  { "git_url": "...", "ref": "...", "build_cmd": "...", "bin_rel": "...", "args": [...] },
+          #   "chessmate":  { "git_url": "...", "ref": "...", "build_cmd": "...", "bin_rel": "...", "args": [...] }
+          # }
+          # Optional prebuilt binary paths may also be supplied via:
+          #   RESTRICTED_BIN_PGN_READER, RESTRICTED_BIN_PGNPARSER, RESTRICTED_BIN_CHESSMATE
+          # (strictly outside the repository checkout; never copied into $PWD).
+
+          python3 - "$SRC_DIR" "$BIN_DIR" "${{ inputs.comparators }}" > "$EPHEMERAL_ROOT/commands.json" << 'PY'
+          import json, os, shlex, subprocess, sys
+
+          src_root, bin_root, requested_csv = sys.argv[1:4]
+          requested = [x.strip() for x in requested_csv.split(",") if x.strip()]
+          manifest_raw = os.environ.get("RESTRICTED_COMPARATOR_MANIFEST_JSON", "").strip()
+          manifest = json.loads(manifest_raw) if manifest_raw else {}
+
+          env_bin_map = {
+              "pgn-reader": os.environ.get("RESTRICTED_BIN_PGN_READER", "").strip(),
+              "pgnparser": os.environ.get("RESTRICTED_BIN_PGNPARSER", "").strip(),
+              "chessmate": os.environ.get("RESTRICTED_BIN_CHESSMATE", "").strip(),
+          }
+
+          commands = {}
+          for name in requested:
+              prebuilt = env_bin_map.get(name, "")
+              if prebuilt and os.path.isfile(prebuilt):
+                  commands[name] = {"argv": [prebuilt], "source": "prebuilt-env"}
+                  continue
+
+              spec = manifest.get(name)
+              if not spec:
+                  print(f"WARN: no manifest entry or prebuilt binary for comparator '{name}'; skipping.", file=sys.stderr)
+                  continue
+
+              repo_dir = os.path.join(src_root, name)
+              git_url = spec["git_url"]
+              ref = spec.get("ref", "HEAD")
+              subprocess.run(
+                  ["git", "clone", "--depth", "1", "--branch", ref, git_url, repo_dir],
+                  check=True,
+                  env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+              )
+
+              build_cmd = spec["build_cmd"]
+              subprocess.run(build_cmd, shell=True, cwd=repo_dir, check=True)
+
+              bin_path = os.path.join(repo_dir, spec["bin_rel"])
+              staged_bin = os.path.join(bin_root, name)
+              subprocess.run(["cp", bin_path, staged_bin], check=True)
+              os.chmod(staged_bin, 0o755)
+              # Scrub cloned source tree immediately so only the ephemeral binary remains
+              subprocess.run(["rm", "-rf", repo_dir], check=True)
+
+              args = spec.get("args", [])
+              commands[name] = {"argv": [staged_bin, *args], "source": "ephemeral-build"}
+
+          print(json.dumps(commands))
+          PY
+
           BIN_B="$PWD/target/release/pgnvault_replay_bin"
           CORPUS="$RESTRICTED_CORPUS_PATH"
           ROUNDS="${{ inputs.rounds }}"
           PROFILE="${{ inputs.corpus_profile }}"
+          WORKERS="${{ inputs.workers }}"
 
-          python3 - "$BIN_B" "$CORPUS" "$ROUNDS" "$PROFILE" > bench-out/summary.json << 'PY'
+          python3 "$EPHEMERAL_ROOT/commands.json" "$BIN_B" "$CORPUS" "$ROUNDS" "$PROFILE" "$WORKERS" > bench-out/summary.json << 'PY'
           import json, os, statistics, subprocess, sys, time
 
-          bin_b, corpus, rounds_s, profile = sys.argv[1:5]
+          cmd_path, bin_b, corpus, rounds_s, profile, workers = sys.argv[1:7]
           rounds = int(rounds_s)
           corpus_bytes = os.path.getsize(corpus)
-          samples_ns = []
-          out_bytes = 0
+          plies_env = os.environ.get("RESTRICTED_CORPUS_PLIES", "").strip()
+          total_plies = int(plies_env) if plies_env.isdigit() and int(plies_env) > 0 else None
+
+          comparators = json.load(open(cmd_path))
+          targets = [("pgnvault-core-gigachess", [bin_b])]
+          for name, spec in comparators.items():
+              targets.append((name, spec["argv"]))
+
+          samples = {name: [] for name, _ in targets}
+          out_sizes = {name: None for name, _ in targets}
+          exits = {name: [] for name, _ in targets}
 
           for r in range(rounds):
-              t0 = time.perf_counter_ns()
-              proc = subprocess.run([bin_b, corpus], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-              samples_ns.append(time.perf_counter_ns() - t0)
-              out_bytes = len(proc.stdout)
+              order = targets[r % len(targets):] + targets[:r % len(targets)]
+              if (r // len(targets)) % 2:
+                  order = list(reversed(order))
+              for name, argv in order:
+                  t0 = time.perf_counter_ns()
+                  proc = subprocess.run([*argv, corpus], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                  dt_ns = time.perf_counter_ns() - t0
+                  exits[name].append(proc.returncode)
+                  if proc.returncode == 0:
+                      samples[name].append(dt_ns)
+                      out_sizes[name] = len(proc.stdout)
 
-          med_ns = statistics.median(samples_ns)
+          mib = corpus_bytes / (1024.0 * 1024.0)
+          results = {}
+          for name, _ in targets:
+              if not samples[name]:
+                  results[name] = {"status": "failed", "exits": exits[name]}
+                  continue
+              med_ns = statistics.median(samples[name])
+              med_s = med_ns / 1e9
+              entry = {
+                  "status": "measured",
+                  "rounds_ok": len(samples[name]),
+                  "median_wall_s": med_s,
+                  "mib_per_s": mib / med_s,
+                  "output_bytes": out_sizes[name],
+              }
+              if total_plies:
+                  entry["m_plies_per_s"] = (total_plies / 1e6) / med_s
+              results[name] = entry
+
           summary = {
               "profile": profile,
               "rounds": rounds,
+              "workers": workers,
               "corpus_bytes": corpus_bytes,
-              "output_bytes": out_bytes,
-              "median_wall_s": med_ns / 1e9,
-              "mib_per_s": (corpus_bytes / (1024 * 1024)) / (med_ns / 1e9),
-              "note": "Summary metrics only; no source or raw corpus retained."
+              "corpus_plies": total_plies,
+              "results": results,
+              "note": "Summary metrics only; restricted sources and raw corpus are never retained."
           }
           print(json.dumps(summary, indent=2))
           PY
+
           cat bench-out/summary.json
 
       - name: Upload summary metrics artifact (no source/corpus)
