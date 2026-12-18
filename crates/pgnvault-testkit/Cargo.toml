@@ -1,0 +1,23 @@
+[package]
+name = "pgnvault-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Independently authored golden fixtures, streaming/fault harnesses, and normative guards for PgnVault"
+
+[dependencies]
+gigachess = { workspace = true }
+pgnvault-core = { workspace = true }
+pgnvault-driver = { workspace = true }
+pgnvault = { workspace = true, features = ["driver"] }
+chessdb = { workspace = true }
+chessdb-exec = { workspace = true }
+
+[dev-dependencies]
+chessdb-conformance = { workspace = true }
+
+[[bench]]
+name = "throughput_bench"
+harness = false

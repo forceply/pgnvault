@@ -1,0 +1,19 @@
+[package]
+name = "pgnvault-driver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "ForcePly-native direct PGN ChessDB driver (Q0–Q3) over pgnvault-core, chessdb =0.5.0, and chessdb-exec =0.5.0"
+
+[features]
+default = []
+pext = ["pgnvault-core/pext", "gigachess/pext"]
+replay-foundation = ["pgnvault-core/replay-foundation", "gigachess/replay-foundation"]
+
+[dependencies]
+pgnvault-core = { workspace = true }
+gigachess = { workspace = true }
+chessdb = { workspace = true }
+chessdb-exec = { workspace = true }
