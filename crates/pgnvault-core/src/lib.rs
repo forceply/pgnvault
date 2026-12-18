@@ -1,0 +1,48 @@
+//! ForcePly-native PGN processing core (`P0`–`P8`).
+//!
+//! Implements structural scanning (`P0`), header extraction (`P1`), seven-counter
+//! statistics (`P2`), raw/normalized lexical projection (`P3`), strict Edwards 1994 SAN
+//! resolution (`REQ-GC-01` Option A), mainline & RAV semantic replay (`P4`/`P5`),
+//! passthrough & canonical PGN writers (`P6`), bounded & certified compressed streaming (`P7`),
+//! and deterministic parallel execution (`P8`) over `gigachess =0.6.0`.
+
+#![forbid(unsafe_code)]
+
+pub mod lex;
+pub mod nag;
+pub mod parallel;
+pub mod policy;
+pub mod replay;
+pub mod san;
+pub mod scan;
+pub mod source;
+pub mod stats;
+pub mod writer;
+
+pub use gigachess;
+pub use lex::{
+    BorrowedLexEvent, CommentStyle, LexEvent, LexedRecord, lex_record, split_symbolic_nag,
+    visit_record_normalized,
+};
+pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
+pub use parallel::{ParallelConfig, ParallelMode, parallel_replay, parallel_stats};
+pub use policy::{
+    AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CommentWhitespace, CoverageLevel,
+    CoverageReport, Diagnostic, DiagnosticKind, DuplicateTagPolicy, GameTermination, LexMode,
+    ParseMode, RecordId, RecordStatus, ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
+};
+pub use replay::{
+    AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
+    VariationLine, canonical_board96, normalize_legal_ep, replay_pgn, replay_record,
+};
+pub use san::{ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play};
+pub use scan::{
+    DecodedTag, OwnedTag, ParseOptions, PartitionSummary, RawTag, RecordSpan, SelectedTag,
+    UTF8_BOM, extract_record_tags, scan_partition, scan_partition_with_observer, select_tag_value,
+};
+pub use source::{
+    CertifiedGzipReader, CertifiedZstdRawReader, CompressionCodec, InputForm, scan_gzip_stream,
+    scan_partition_reader, scan_partition_reader_with_observer, scan_zstd_raw_stream,
+};
+pub use stats::{StatsCounters, compute_stats, count_record_stats};
+pub use writer::{CanonicalWriter, CanonicalWriterConfig, LineEnding, PassthroughWriter};

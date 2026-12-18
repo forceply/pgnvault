@@ -1,10 +1,23 @@
-[package]
-name = "pgnvault"
+[workspace]
+resolver = "2"
+members = [
+    "crates/pgnvault-core",
+    "crates/pgnvault-driver",
+    "crates/pgnvault",
+    "crates/pgnvault-testkit",
+]
+
+[workspace.package]
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
-publish = false
 repository = "https://github.com/forceply/pgnvault"
-description = "Exploratory PGN processing and ChessDB integration research"
 
-[dependencies]
+[workspace.dependencies]
+gigachess = { version = "=0.6.0", default-features = false }
+chessdb = { version = "=0.5.0", default-features = false }
+chessdb-exec = { version = "=0.5.0", default-features = false }
+chessdb-conformance = { version = "=0.5.0", default-features = false }
+pgnvault-core = { path = "crates/pgnvault-core" }
+pgnvault-driver = { path = "crates/pgnvault-driver" }
+pgnvault = { path = "crates/pgnvault" }
