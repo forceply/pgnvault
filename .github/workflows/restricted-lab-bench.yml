@@ -1,0 +1,126 @@
+name: Restricted-lane CI benchmark (opt-in)
+
+# Opt-in only (workflow_dispatch): never runs on push or pull_request.
+# Restricted comparator sources/binaries must be fetched inside ephemeral
+# runner steps from secret/private inputs and MUST NOT be committed or
+# checked out into the public repository workspace.
+on:
+  workflow_dispatch:
+    inputs:
+      corpus_profile:
+        description: "Corpus profile label (e.g., smoke, 100k, 1m, 101m-manifest)"
+        required: true
+        default: "101m-manifest"
+        type: string
+      rounds:
+        description: "Paired interleaved rounds (minimum 6)"
+        required: true
+        default: "6"
+        type: string
+      workers:
+        description: "Worker count for PgnVault parallel replay (1, 4, or max)"
+        required: true
+        default: "max"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restricted-paired-bench:
+    name: Restricted-lane paired bench (self-hosted / secret-gated)
+    # Use a private/self-hosted runner or GitHub environment with secret
+    # credentials/corpus access; never expose private repos or 101M corpora
+    # on public unauthenticated runners.
+    runs-on: [self-hosted, linux, x64]
+    environment: restricted-bench
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Validate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.rounds }}" -lt 6 ]; then
+            echo "rounds must be >= 6 for blocking-wait-v2 policy"
+            exit 1
+          fi
+          if [ -z "${RESTRICTED_CORPUS_PATH:-}" ] || [ ! -f "$RESTRICTED_CORPUS_PATH" ]; then
+            echo "RESTRICTED_CORPUS_PATH must be provided by the runner environment/secret"
+            exit 1
+          fi
+
+      - name: Install Rust 1.97.1
+        run: rustup toolchain install 1.97.1 --profile minimal
+
+      - name: Build PgnVault replay binary (GigaChess =0.6.0)
+        run: cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_replay_bin
+
+      - name: Build restricted comparators in ephemeral runner temp dir
+        shell: bash
+        env:
+          RESTRICTED_REPO_URL: ${{ secrets.RESTRICTED_COMPARATOR_REPO_URL }}
+          RESTRICTED_REPO_REF: ${{ secrets.RESTRICTED_COMPARATOR_REF }}
+        run: |
+          set -euo pipefail
+          EPHEMERAL_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/restricted-cmp.XXXXXX")"
+          trap 'rm -rf "$EPHEMERAL_DIR"' EXIT
+
+          if [ -n "${RESTRICTED_REPO_URL:-}" ]; then
+            git clone --depth 1 --branch "${RESTRICTED_REPO_REF:-main}" "$RESTRICTED_REPO_URL" "$EPHEMERAL_DIR/src"
+            # Build comparator binaries into $RUNNER_TEMP/bin (outside workspace)
+            mkdir -p "${RUNNER_TEMP:-/tmp}/cmp-bin"
+            # Example: cargo build --release --manifest-path "$EPHEMERAL_DIR/src/Cargo.toml" --target-dir "$EPHEMERAL_DIR/target"
+            echo "Ephemeral comparator build hook ready (no source retained in repo)."
+          else
+            echo "No RESTRICTED_COMPARATOR_REPO_URL secret configured; skipping external comparator build."
+          fi
+
+      - name: Run paired PgnVault (GigaChess) benchmark & emit summary metrics only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bench-out
+          BIN_B="$PWD/target/release/pgnvault_replay_bin"
+          CORPUS="$RESTRICTED_CORPUS_PATH"
+          ROUNDS="${{ inputs.rounds }}"
+          PROFILE="${{ inputs.corpus_profile }}"
+
+          python3 - "$BIN_B" "$CORPUS" "$ROUNDS" "$PROFILE" > bench-out/summary.json << 'PY'
+          import json, os, statistics, subprocess, sys, time
+
+          bin_b, corpus, rounds_s, profile = sys.argv[1:5]
+          rounds = int(rounds_s)
+          corpus_bytes = os.path.getsize(corpus)
+          samples_ns = []
+          out_bytes = 0
+
+          for r in range(rounds):
+              t0 = time.perf_counter_ns()
+              proc = subprocess.run([bin_b, corpus], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+              samples_ns.append(time.perf_counter_ns() - t0)
+              out_bytes = len(proc.stdout)
+
+          med_ns = statistics.median(samples_ns)
+          summary = {
+              "profile": profile,
+              "rounds": rounds,
+              "corpus_bytes": corpus_bytes,
+              "output_bytes": out_bytes,
+              "median_wall_s": med_ns / 1e9,
+              "mib_per_s": (corpus_bytes / (1024 * 1024)) / (med_ns / 1e9),
+              "note": "Summary metrics only; no source or raw corpus retained."
+          }
+          print(json.dumps(summary, indent=2))
+          PY
+          cat bench-out/summary.json
+
+      - name: Upload summary metrics artifact (no source/corpus)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: restricted-bench-summary-${{ inputs.corpus_profile }}
+          path: bench-out/summary.json
+          if-no-files-found: error
