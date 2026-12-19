@@ -858,6 +858,9 @@ pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, Co
                 if split_symbolic_nag_bytes(tok).1.is_some() {
                     counters.nags += 1;
                 }
+                if pos < total && input[pos] == b' ' {
+                    pos += 1;
+                }
             }
             CLS_DIGIT => {
                 if !in_record {
@@ -872,10 +875,26 @@ pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, Co
                 }
                 in_movetext = true;
 
+                let start = pos;
+                pos += 1;
+                while pos < total && input[pos].is_ascii_digit() {
+                    pos += 1;
+                }
+                if pos >= total || input[pos] == b'.' || TOKEN_DELIM_LUT[input[pos] as usize] {
+                    while pos < total && input[pos] == b'.' {
+                        pos += 1;
+                    }
+                    if pos < total && input[pos] == b' ' {
+                        pos += 1;
+                    }
+                    continue;
+                }
+
                 if rav_depth == 0
-                    && let Some((_marker, len)) = match_termination_at(input, pos)
+                    && (input[pos] == b'-' || input[pos] == b'/')
+                    && let Some((_marker, len)) = match_termination_at(input, start)
                 {
-                    pos += len;
+                    pos = start + len;
                     counters.results += 1;
                     if rec_had_error {
                         report.error_records += 1;
@@ -888,18 +907,6 @@ pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, Co
                     rec_had_unclosed = false;
                     tag_count = 0;
                     move_count = 0;
-                    continue;
-                }
-
-                let start = pos;
-                pos += 1;
-                while pos < total && input[pos].is_ascii_digit() {
-                    pos += 1;
-                }
-                if pos >= total || input[pos] == b'.' || TOKEN_DELIM_LUT[input[pos] as usize] {
-                    while pos < total && input[pos] == b'.' {
-                        pos += 1;
-                    }
                     continue;
                 }
 

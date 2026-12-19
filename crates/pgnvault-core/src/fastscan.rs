@@ -1,21 +1,9 @@
-//! Safe SWAR (`u64`) and 256-byte LUT byte-scanning primitives (`#![forbid(unsafe_code)]`).
+//! Safe auto-vectorized 16-byte SIMD and 256-byte LUT byte-scanning primitives
+//! (`#![forbid(unsafe_code)]`).
 //!
-//! All multi-byte SWAR helpers are gated on little-endian targets where borrow
-//! propagation cannot affect the lowest matching byte index (`trailing_zeros() >> 3`),
-//! with an exact scalar fallback on big-endian targets.
-
-const LO_U64: u64 = 0x0101_0101_0101_0101;
-const HI_U64: u64 = 0x8080_8080_8080_8080;
-
-#[inline(always)]
-const fn has_zero_byte(x: u64) -> u64 {
-    x.wrapping_sub(LO_U64) & !x & HI_U64
-}
-
-#[inline(always)]
-const fn has_byte(x: u64, b: u8) -> u64 {
-    has_zero_byte(x ^ LO_U64.wrapping_mul(b as u64))
-}
+//! Fixed-size 16-byte chunk loops with bitwise reductions compile directly into
+//! SSE2/AVX2 (`pcmpeqb`/`por`/`pmovmskb`) on x86_64 and NEON (`cmeq.16b`/`orr`)
+//! on ARM64 with zero `unsafe` code.
 
 /// 256-byte lookup table: true for PGN ASCII whitespace (`' '`, `'\t'`, `'\n'`, `'\r'`, `0x0B`, `0x0C`).
 pub const WS_LUT: [bool; 256] = {
@@ -113,72 +101,74 @@ pub const MOVETEXT_CLASS: [u8; 256] = {
 #[inline]
 pub fn find_nl_or_nul(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
-    let mut or_acc = 0u64;
+    let mut hi: u8 = 0;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w) | has_byte(w, b'\n');
-            if m != 0 {
-                let off = (m.trailing_zeros() >> 3) as usize;
-                let mut non_ascii = (or_acc & HI_U64) != 0;
-                for &b in &chunk[..off] {
-                    non_ascii |= b >= 0x80;
-                }
-                return (i + off, non_ascii);
-            }
-            or_acc |= w;
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        let mut chunk_hi = 0u8;
+        for &b in arr {
+            hit |= (b == b'\n') | (b == 0);
+            chunk_hi |= b;
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == b'\n' || b == 0 {
+                    return (i + k, (hi & 0x80) != 0);
+                }
+                hi |= b;
+            }
+        }
+        hi |= chunk_hi;
+        i += 16;
     }
 
-    let mut non_ascii = (or_acc & HI_U64) != 0;
     while i < bytes.len() {
         let b = bytes[i];
-        if b == 0 || b == b'\n' {
-            return (i, non_ascii);
+        if b == b'\n' || b == 0 {
+            return (i, (hi & 0x80) != 0);
         }
-        non_ascii |= b >= 0x80;
+        hi |= b;
         i += 1;
     }
-    (bytes.len(), non_ascii)
+    (bytes.len(), (hi & 0x80) != 0)
 }
 
 /// Scan for the first `0x00` or `b'}'` in `bytes`. Returns `(index, has_non_ascii_before)`.
 #[inline]
 pub fn find_brace_end_or_nul(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
-    let mut or_acc = 0u64;
+    let mut hi: u8 = 0;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w) | has_byte(w, b'}');
-            if m != 0 {
-                let off = (m.trailing_zeros() >> 3) as usize;
-                let mut non_ascii = (or_acc & HI_U64) != 0;
-                for &b in &chunk[..off] {
-                    non_ascii |= b >= 0x80;
-                }
-                return (i + off, non_ascii);
-            }
-            or_acc |= w;
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        let mut chunk_hi = 0u8;
+        for &b in arr {
+            hit |= (b == b'}') | (b == 0);
+            chunk_hi |= b;
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == b'}' || b == 0 {
+                    return (i + k, (hi & 0x80) != 0);
+                }
+                hi |= b;
+            }
+        }
+        hi |= chunk_hi;
+        i += 16;
     }
 
-    let mut non_ascii = (or_acc & HI_U64) != 0;
     while i < bytes.len() {
         let b = bytes[i];
-        if b == 0 || b == b'}' {
-            return (i, non_ascii);
+        if b == b'}' || b == 0 {
+            return (i, (hi & 0x80) != 0);
         }
-        non_ascii |= b >= 0x80;
+        hi |= b;
         i += 1;
     }
-    (bytes.len(), non_ascii)
+    (bytes.len(), (hi & 0x80) != 0)
 }
 
 /// Scan inside a quoted tag value for `0x00`, `b'"'`, `b'\\'`, or `b'\n'`.
@@ -186,36 +176,37 @@ pub fn find_brace_end_or_nul(bytes: &[u8]) -> (usize, bool) {
 #[inline]
 pub fn find_tag_quote_special(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
-    let mut or_acc = 0u64;
+    let mut hi: u8 = 0;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w) | has_byte(w, b'"') | has_byte(w, b'\\') | has_byte(w, b'\n');
-            if m != 0 {
-                let off = (m.trailing_zeros() >> 3) as usize;
-                let mut non_ascii = (or_acc & HI_U64) != 0;
-                for &b in &chunk[..off] {
-                    non_ascii |= b >= 0x80;
-                }
-                return (i + off, non_ascii);
-            }
-            or_acc |= w;
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        let mut chunk_hi = 0u8;
+        for &b in arr {
+            hit |= (b == b'"') | (b == b'\\') | (b == b'\n') | (b == 0);
+            chunk_hi |= b;
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == b'"' || b == b'\\' || b == b'\n' || b == 0 {
+                    return (i + k, (hi & 0x80) != 0);
+                }
+                hi |= b;
+            }
+        }
+        hi |= chunk_hi;
+        i += 16;
     }
 
-    let mut non_ascii = (or_acc & HI_U64) != 0;
     while i < bytes.len() {
         let b = bytes[i];
-        if b == 0 || b == b'"' || b == b'\\' || b == b'\n' {
-            return (i, non_ascii);
+        if b == b'"' || b == b'\\' || b == b'\n' || b == 0 {
+            return (i, (hi & 0x80) != 0);
         }
-        non_ascii |= b >= 0x80;
+        hi |= b;
         i += 1;
     }
-    (bytes.len(), non_ascii)
+    (bytes.len(), (hi & 0x80) != 0)
 }
 
 /// Scan outside quotes inside `[...]` for `0x00`, `b'"'`, `b']'`, or `b'\n'`.
@@ -223,21 +214,25 @@ pub fn find_tag_quote_special(bytes: &[u8]) -> (usize, bool) {
 pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     let mut i = 0usize;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w) | has_byte(w, b'"') | has_byte(w, b']') | has_byte(w, b'\n');
-            if m != 0 {
-                return i + (m.trailing_zeros() >> 3) as usize;
-            }
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        for &b in arr {
+            hit |= (b == b'"') | (b == b']') | (b == b'\n') | (b == 0);
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == b'"' || b == b']' || b == b'\n' || b == 0 {
+                    return i + k;
+                }
+            }
+        }
+        i += 16;
     }
 
     while i < bytes.len() {
         let b = bytes[i];
-        if b == 0 || b == b'"' || b == b']' || b == b'\n' {
+        if b == b'"' || b == b']' || b == b'\n' || b == 0 {
             return i;
         }
         i += 1;
@@ -245,33 +240,38 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Fast SWAR scan inside `P0` movetext at `rav_depth == 0`.
-/// Stops at the first byte that can change structural state:
-/// `0x00`, `>= 0x80` (catches non-leading BOM `0xEF`), `-` (catches `1-0`/`0-1`/`1/2-1/2`),
-/// `*`, `[`, `{`, `;`, `(`, `)`, `%`.
+/// Auto-vectorized 16-byte SIMD scan inside `P0` movetext at `rav_depth == 0`.
+/// Stops at `0x00`, `>= 0x80`, `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     let mut i = 0usize;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w)
-                | (w & HI_U64)
-                | has_byte(w, b'-')
-                | has_byte(w, b'*')
-                | has_byte(w, b'[')
-                | has_byte(w, b'{')
-                | has_byte(w, b';')
-                | has_byte(w, b'(')
-                | has_byte(w, b')')
-                | has_byte(w, b'%');
-            if m != 0 {
-                return i + (m.trailing_zeros() >> 3) as usize;
-            }
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        for &b in arr {
+            hit |= (b == 0)
+                | (b >= 0x80)
+                | (b == b'-')
+                | (b == b'*')
+                | (b == b'[')
+                | (b == b'{')
+                | (b == b';')
+                | (b == b'(')
+                | (b == b')')
+                | (b == b'%');
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == 0
+                    || b >= 0x80
+                    || matches!(b, b'-' | b'*' | b'[' | b'{' | b';' | b'(' | b')' | b'%')
+                {
+                    return i + k;
+                }
+            }
+        }
+        i += 16;
     }
 
     while i < bytes.len() {
@@ -285,28 +285,32 @@ pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Fast SWAR scan inside `P0` movetext at `rav_depth > 0`.
+/// Auto-vectorized 16-byte SIMD scan inside `P0` movetext at `rav_depth > 0`.
 /// Stops at `0x00`, `>= 0x80`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_nested(bytes: &[u8]) -> usize {
     let mut i = 0usize;
 
-    #[cfg(target_endian = "little")]
-    {
-        for chunk in bytes.chunks_exact(8) {
-            let w = u64::from_le_bytes(chunk.try_into().unwrap());
-            let m = has_zero_byte(w)
-                | (w & HI_U64)
-                | has_byte(w, b'{')
-                | has_byte(w, b';')
-                | has_byte(w, b'(')
-                | has_byte(w, b')')
-                | has_byte(w, b'%');
-            if m != 0 {
-                return i + (m.trailing_zeros() >> 3) as usize;
-            }
-            i += 8;
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        for &b in arr {
+            hit |= (b == 0)
+                | (b >= 0x80)
+                | (b == b'{')
+                | (b == b';')
+                | (b == b'(')
+                | (b == b')')
+                | (b == b'%');
         }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == 0 || b >= 0x80 || matches!(b, b'{' | b';' | b'(' | b')' | b'%') {
+                    return i + k;
+                }
+            }
+        }
+        i += 16;
     }
 
     while i < bytes.len() {
@@ -324,16 +328,16 @@ pub fn find_p0_movetext_special_nested(bytes: &[u8]) -> usize {
 #[inline(always)]
 pub fn scan_tag_name(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
-    let mut non_ascii = false;
+    let mut hi: u8 = 0;
     while i < bytes.len() {
         let b = bytes[i];
         if WS_LUT[b as usize] || b == b'"' || b == b']' || b == 0 {
-            return (i, non_ascii);
+            return (i, (hi & 0x80) != 0);
         }
-        non_ascii |= b >= 0x80;
+        hi |= b;
         i += 1;
     }
-    (bytes.len(), non_ascii)
+    (bytes.len(), (hi & 0x80) != 0)
 }
 
 /// Scan a movetext token until `TOKEN_STOP_LUT[b]` (delimiter or NUL).
@@ -341,16 +345,16 @@ pub fn scan_tag_name(bytes: &[u8]) -> (usize, bool) {
 #[inline(always)]
 pub fn scan_token(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
-    let mut non_ascii = false;
+    let mut hi: u8 = 0;
     while i < bytes.len() {
         let b = bytes[i];
         if TOKEN_STOP_LUT[b as usize] {
-            return (i, non_ascii);
+            return (i, (hi & 0x80) != 0);
         }
-        non_ascii |= b >= 0x80;
+        hi |= b;
         i += 1;
     }
-    (bytes.len(), non_ascii)
+    (bytes.len(), (hi & 0x80) != 0)
 }
 
 /// Byte-level split of trailing Edwards 1994 symbolic NAG (`!`, `?`, `!!`, `??`, `!?`, `?!`).

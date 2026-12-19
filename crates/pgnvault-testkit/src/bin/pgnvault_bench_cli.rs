@@ -459,13 +459,16 @@ fn main() {
                 "{{\"mode\":\"legal-par\",\"workers\":{workers},\"games\":{games},\"plies\":{plies},\"errors\":{errors},\"fingerprint\":{fp},\"ns\":{ns}}}"
             );
         }
-        "replay-full" | "replay-full-par" => {
+        "replay-compact" | "replay-compact-par" | "replay-full" | "replay-full-par" => {
+            let compact = mode.starts_with("replay-compact");
+            let parallel = mode.ends_with("-par");
             let replay_cfg = ReplayConfig {
                 variant_mode: VariantMode::AutoFromTag,
                 parse_options: opts,
+                materialize_ply_board96: !compact,
                 ..ReplayConfig::default()
             };
-            let (recs, rep) = if mode == "replay-full" {
+            let (recs, rep) = if !parallel {
                 replay_pgn(&data, &replay_cfg)
             } else {
                 parallel_replay(
@@ -481,14 +484,14 @@ fn main() {
             let mut plies = 0u64;
             let mut fp = FNV_OFFSET;
             for r in &recs {
-                let gp = r.mainline.len() as u64;
+                let gp = (r.moves2_mainline.len() / 2) as u64;
                 plies += gp;
                 fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
             }
             let ns = t0.elapsed().as_nanos();
             println!(
                 "{{\"mode\":\"{mode}\",\"workers\":{},\"games\":{},\"plies\":{plies},\"errors\":{},\"fingerprint\":{fp},\"ns\":{ns}}}",
-                if mode == "replay-full" { 1 } else { workers },
+                if !parallel { 1 } else { workers },
                 recs.len(),
                 rep.error_records
             );

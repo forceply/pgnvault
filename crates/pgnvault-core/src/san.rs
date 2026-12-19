@@ -175,6 +175,70 @@ fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<cha
         return Err(SanError::Malformed);
     }
 
+    // Fast path: 4-byte capture or disambiguated piece move ("Nxf3", "exd5", "Nbd2", "R1e2")
+    if clen == 4 && core_bytes[2] != b'=' {
+        let second = core_bytes[1];
+        if let Some(role) = parse_piece_role(first) {
+            let to = parse_square_pair(core_bytes[2], core_bytes[3]).ok_or(SanError::Malformed)?;
+            if second == b'x' {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: None,
+                        from_rank: None,
+                        is_capture: true,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            if let Some(f) = parse_file(second) {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: Some(f),
+                        from_rank: None,
+                        is_capture: false,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            if let Some(r) = parse_rank(second) {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: None,
+                        from_rank: Some(r),
+                        is_capture: false,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            return Err(SanError::Malformed);
+        }
+        if second == b'x' {
+            let from_file = parse_file(first).ok_or(SanError::Malformed)?;
+            let to = parse_square_pair(core_bytes[2], core_bytes[3]).ok_or(SanError::Malformed)?;
+            return Ok((
+                ParsedSan::Normal {
+                    role: Role::Pawn,
+                    from_file: Some(from_file),
+                    from_rank: None,
+                    is_capture: true,
+                    to,
+                    promotion: None,
+                },
+                parsed_suffix,
+            ));
+        }
+        return Err(SanError::Malformed);
+    }
+
     // Castling O-O-O
     if first == b'O' {
         if core_bytes == b"O-O-O" {

@@ -1,6 +1,7 @@
 //! Fused semantic mainline & variation replay engine (`N05`, `N06`, profiles `P4`/`P5`).
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use gigachess::types::NO_EP;
 use gigachess::{BOARD96_SIZE, Board, Board96Fields, Move, Variant};
@@ -11,8 +12,19 @@ use crate::policy::{
     DiagnosticKind, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
     ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
 };
-use crate::san::{SanError, resolve_san_strict_and_play};
+use crate::san::{SanError, resolve_san_strict_and_play, resolve_san_strict_and_play_fast_bytes};
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
+
+/// Cached canonical `Board96` bytes for standard starting position (avoids redundant `to_board96()`).
+#[inline]
+pub fn startpos_board96() -> [u8; BOARD96_SIZE] {
+    static CACHE: OnceLock<[u8; BOARD96_SIZE]> = OnceLock::new();
+    *CACHE.get_or_init(|| {
+        Board::startpos()
+            .to_board96()
+            .expect("standard startpos must encode to Board96")
+    })
+}
 
 /// Resolved move paired with its canonical `moves2` word and post-move `Board96` snapshot.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -56,6 +68,13 @@ pub struct ReplayConfig {
     pub suffix_policy: SuffixPolicy,
     pub variant_mode: VariantMode,
     pub parse_options: ParseOptions,
+    /// When `true` (default), materializes a canonical 96-byte `Board96` snapshot after
+    /// every ply into `ResolvedPly::board96_after`.
+    /// When `false` (`ReplayConfig::compact()`), skips per-ply `Board96` materialization
+    /// and per-ply Zobrist hashing, using `Board96` strictly at game/branch start and
+    /// final canonical endpoints while still populating exact `moves2`, tags, variations,
+    /// annotations, `start_board96`, `final_board96_canonical`, and `final_zobrist_canonical`.
+    pub materialize_ply_board96: bool,
 }
 
 impl Default for ReplayConfig {
@@ -65,6 +84,19 @@ impl Default for ReplayConfig {
             suffix_policy: SuffixPolicy::ValidatePresent,
             variant_mode: VariantMode::AutoFromTag,
             parse_options: ParseOptions::default(),
+            materialize_ply_board96: true,
+        }
+    }
+}
+
+impl ReplayConfig {
+    /// High-throughput replay configuration that computes `Board96` strictly where needed
+    /// (start and final canonical positions of each game/branch) and stores compact 2-byte
+    /// `moves2` per ply without materializing 96-byte intermediate snapshots.
+    pub fn compact() -> Self {
+        Self {
+            materialize_ply_board96: false,
+            ..Self::default()
         }
     }
 }
@@ -127,6 +159,20 @@ pub fn normalize_legal_ep(board: &Board) -> Board {
         chess960: board.is_chess960(),
     };
     Board::from_board96_fields(fields).expect("legal-EP-normalized Board96Fields must be valid")
+}
+
+/// Encode a `Board` (including cache-free fast-replayed boards) into canonical
+/// legal-EP-normalized `Board96` bytes (`N05`, `Erratum C4(d)`).
+#[inline]
+pub fn canonical_board96_refresh(board: &Board) -> ([u8; BOARD96_SIZE], u64) {
+    let mut b = *board;
+    let _ = b.refresh_caches();
+    let norm = normalize_legal_ep(&b);
+    let b96 = norm
+        .to_board96()
+        .expect("refreshed playable Board must encode to Board96");
+    let z = norm.zobrist();
+    (b96, z)
 }
 
 /// Encode a `Board` into canonical legal-EP-normalized `Board96` bytes (`N05`, `Erratum C4(d)`).
@@ -276,6 +322,28 @@ fn resolve_starting_board(
     }
 }
 
+#[inline]
+fn resolve_starting_board_fast(
+    tags: &[OwnedTag],
+    record_id: RecordId,
+    config: &ReplayConfig,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<(Board, [u8; BOARD96_SIZE], bool), ()> {
+    let mut has_fen_or_setup = false;
+    for t in tags {
+        if t.name == "FEN" || t.name == "SetUp" {
+            has_fen_or_setup = true;
+            break;
+        }
+    }
+    if !has_fen_or_setup {
+        return Ok((Board::startpos(), startpos_board96(), false));
+    }
+    let (b, had_err) = resolve_starting_board(tags, record_id, config, diagnostics)?;
+    let b96 = canonical_board96(&b);
+    Ok((b, b96, had_err))
+}
+
 struct BranchFrame {
     branch_id: u32,
     parent_branch_id: u32,
@@ -324,6 +392,7 @@ pub fn replay_record(
     };
     let resolve_variations = !matches!(config.semantic_level, SemanticLevel::LexicalOnly);
     let skip_semantics = matches!(config.semantic_level, SemanticLevel::LexicalOnly);
+    let materialize_ply_b96 = config.materialize_ply_board96;
 
     let ensure_init = |initialized: &mut bool,
                        tags: &[OwnedTag],
@@ -335,17 +404,22 @@ pub fn replay_record(
         if *initialized {
             return Ok(());
         }
-        let (start_board, fen_err) = resolve_starting_board(tags, record_id, config, diags)?;
+        let (start_board, b96, fen_err) =
+            resolve_starting_board_fast(tags, record_id, config, diags)?;
         *had_error |= fen_err;
-        *start_b96 = canonical_board96(&start_board);
+        *start_b96 = b96;
         stack.push(BranchFrame {
             branch_id: 0,
             parent_branch_id: 0,
-            start_board96: *start_b96,
+            start_board96: b96,
             board: start_board,
             pre_last_move_board: start_board,
-            plies: Vec::with_capacity(32),
-            moves2_bytes: Vec::with_capacity(64),
+            plies: if materialize_ply_b96 {
+                Vec::with_capacity(32)
+            } else {
+                Vec::new()
+            },
+            moves2_bytes: Vec::with_capacity(128),
             attach: AttachmentPoint::BeforeFirstMove,
         });
         *initialized = true;
@@ -381,24 +455,35 @@ pub fn replay_record(
                     }
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    match resolve_san_strict_and_play(
-                        &mut frame.board,
-                        &text,
-                        effective_suffix_policy,
-                    ) {
+                    let resolved_res = if materialize_ply_b96 {
+                        resolve_san_strict_and_play(
+                            &mut frame.board,
+                            &text,
+                            effective_suffix_policy,
+                        )
+                    } else {
+                        resolve_san_strict_and_play_fast_bytes(
+                            &mut frame.board,
+                            text.as_bytes(),
+                            effective_suffix_policy,
+                        )
+                    };
+                    match resolved_res {
                         Ok(resolved) => {
                             frame.pre_last_move_board = pre;
-                            let ply_index = (frame.plies.len() as u32) + 1;
+                            let ply_index = (frame.moves2_bytes.len() as u32 / 2) + 1;
                             let le = resolved.mv.word().to_le_bytes();
-                            let b96 = canonical_board96(&frame.board);
                             frame.moves2_bytes.extend_from_slice(&le);
-                            frame.plies.push(ResolvedPly {
-                                branch_id: frame.branch_id,
-                                ply_index,
-                                mv: resolved.mv,
-                                moves2_le: le,
-                                board96_after: b96,
-                            });
+                            if materialize_ply_b96 {
+                                let b96 = canonical_board96(&frame.board);
+                                frame.plies.push(ResolvedPly {
+                                    branch_id: frame.branch_id,
+                                    ply_index,
+                                    mv: resolved.mv,
+                                    moves2_le: le,
+                                    board96_after: b96,
+                                });
+                            }
                             frame.attach = AttachmentPoint::AfterMove {
                                 ply: ply_index,
                                 branch_id: frame.branch_id,
@@ -442,10 +527,15 @@ pub fn replay_record(
                     let branch_id = next_branch_id;
                     next_branch_id += 1;
                     if resolve_variations {
+                        let fork_b96 = if materialize_ply_b96 {
+                            canonical_board96(&fork_board)
+                        } else {
+                            canonical_board96_refresh(&fork_board).0
+                        };
                         stack.push(BranchFrame {
                             branch_id,
                             parent_branch_id: parent_id,
-                            start_board96: canonical_board96(&fork_board),
+                            start_board96: fork_b96,
                             board: fork_board,
                             pre_last_move_board: fork_board,
                             plies: Vec::new(),
@@ -477,7 +567,11 @@ pub fn replay_record(
                     } else {
                         let closed = stack.pop().unwrap();
                         let closed_id = closed.branch_id;
-                        let final_b96 = canonical_board96(&closed.board);
+                        let final_b96 = if materialize_ply_b96 {
+                            canonical_board96(&closed.board)
+                        } else {
+                            canonical_board96_refresh(&closed.board).0
+                        };
                         finished_variations.push(VariationLine {
                             branch_id: closed.branch_id,
                             parent_branch_id: closed.parent_branch_id,
@@ -557,7 +651,11 @@ pub fn replay_record(
 
     while stack.len() > 1 {
         let closed = stack.pop().unwrap();
-        let final_b96 = canonical_board96(&closed.board);
+        let final_b96 = if materialize_ply_b96 {
+            canonical_board96(&closed.board)
+        } else {
+            canonical_board96_refresh(&closed.board).0
+        };
         finished_variations.push(VariationLine {
             branch_id: closed.branch_id,
             parent_branch_id: closed.parent_branch_id,
@@ -573,11 +671,15 @@ pub fn replay_record(
     }
 
     let main_frame = stack.pop().unwrap();
-    let final_norm = normalize_legal_ep(&main_frame.board);
-    let final_b96 = final_norm
-        .to_board96()
-        .expect("final board must encode to Board96");
-    let final_zobrist = final_norm.zobrist_full();
+    let (final_b96, final_zobrist) = if materialize_ply_b96 {
+        let final_norm = normalize_legal_ep(&main_frame.board);
+        let b96 = final_norm
+            .to_board96()
+            .expect("final board must encode to Board96");
+        (b96, final_norm.zobrist())
+    } else {
+        canonical_board96_refresh(&main_frame.board)
+    };
 
     let status = if had_error {
         RecordStatus::RecoveredWithErrors(termination)

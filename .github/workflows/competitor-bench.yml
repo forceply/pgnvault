@@ -367,16 +367,28 @@ jobs:
           g++ -std=c++20 -O3 -DNDEBUG -I"$DISS_DIR/include" "$EPHEMERAL/disservin.cpp" -o "$BIN_DIR/cmp-disservin"
           rm -rf "$DISS_DIR" "$EPHEMERAL/disservin.cpp"
 
-          # 3. Run paired interleaved benchmark (6 rounds) on lichess-100k
+          # 3. Build winapiadmin/pgnparser (AGPL-3.0, C++ mmap 7-counter stats) strictly in $EPHEMERAL
+          # Clean-room rule: ephemeral black-box CLI build only; source deleted immediately after staging binary.
+          WINAPI_DIR="$EPHEMERAL/winapi-src"
+          WINAPI_SLUG="winapiadmin/pgnparser"
+          git clone --quiet "https://github.com/${WINAPI_SLUG}.git" "$WINAPI_DIR"
+          git -C "$WINAPI_DIR" checkout --quiet 75edbbe048bd99c2fc2609dc4a7e60a0a3985779
+          cmake -S "$WINAPI_DIR" -B "$WINAPI_DIR/build" -DCMAKE_BUILD_TYPE=Release -DPGNPARSER_BUILD_TESTS=OFF -DPGNPARSER_BUILD_EXPORT=OFF >/dev/null
+          cmake --build "$WINAPI_DIR/build" --target pgnparser_count_games -j "$(nproc)" >/dev/null
+          cp "$WINAPI_DIR/build/pgnparser_count_games" "$BIN_DIR/cmp-winapi"
+          rm -rf "$WINAPI_DIR"
+
+          # 4. Run paired interleaved benchmark (6 rounds) on lichess-100k
           CORPUS="$RUNNER_TEMP/corpus/lichess-100k.pgn"
           PV_BIN="$PWD/target/release/pgnvault_bench_cli"
           PR_BIN="$BIN_DIR/cmp-pgn-reader"
           DS_BIN="$BIN_DIR/cmp-disservin"
+          WA_BIN="$BIN_DIR/cmp-winapi"
 
-          python3 - "$CORPUS" "$PV_BIN" "$PR_BIN" "$DS_BIN" "${{ matrix.runner }}" "bench-out/results.json" << 'PY'
-          import json, os, platform, statistics, subprocess, sys, tempfile, time
+          python3 - "$CORPUS" "$PV_BIN" "$PR_BIN" "$DS_BIN" "$WA_BIN" "${{ matrix.runner }}" "bench-out/results.json" << 'PY'
+          import json, os, platform, re, statistics, subprocess, sys, tempfile, time
 
-          corpus, pv_bin, pr_bin, ds_bin, runner, out_json = sys.argv[1:7]
+          corpus, pv_bin, pr_bin, ds_bin, wa_bin, runner, out_json = sys.argv[1:8]
           corpus_bytes = os.path.getsize(corpus)
           expected_games = 100000
           expected_plies = 6717385
@@ -385,30 +397,33 @@ jobs:
 
           cases = [
               # Skip / boundary scan
-              ("skip", "pgn-reader (file)",            [pr_bin, corpus, "skip", "file"]),
-              ("skip", "pgn-reader (resident)",        [pr_bin, corpus, "skip", "resident"]),
-              ("skip", "pgnvault-core (P0 file)",      [pv_bin, corpus, "skip", "file"]),
-              ("skip", "pgnvault-core (P0 resident)",  [pv_bin, corpus, "skip", "resident"]),
-              # 7-Counter Stats
-              ("stats", "pgn-reader (file)",           [pr_bin, corpus, "stats", "file"]),
-              ("stats", "pgn-reader (resident)",       [pr_bin, corpus, "stats", "resident"]),
-              ("stats", "pgnvault-core (P2 file)",     [pv_bin, corpus, "stats", "file"]),
-              ("stats", "pgnvault-core (P2 resident)", [pv_bin, corpus, "stats", "resident"]),
-              ("stats", "pgnvault-core (P8 par)",      [pv_bin, corpus, "stats-par"]),
+              ("skip", "pgn-reader (file)",               [pr_bin, corpus, "skip", "file"]),
+              ("skip", "pgn-reader (resident)",           [pr_bin, corpus, "skip", "resident"]),
+              ("skip", "pgnvault-core (P0 file)",         [pv_bin, corpus, "skip", "file"]),
+              ("skip", "pgnvault-core (P0 resident)",     [pv_bin, corpus, "skip", "resident"]),
+              # 7-Counter Stats (including winapiadmin/pgnparser C++ mmap)
+              ("stats", "winapi/pgnparser (C++ mmap)",    [wa_bin, corpus]),
+              ("stats", "pgn-reader (file)",              [pr_bin, corpus, "stats", "file"]),
+              ("stats", "pgn-reader (resident)",          [pr_bin, corpus, "stats", "resident"]),
+              ("stats", "pgnvault-core (P2 file)",        [pv_bin, corpus, "stats", "file"]),
+              ("stats", "pgnvault-core (P2 resident)",    [pv_bin, corpus, "stats", "resident"]),
+              ("stats", "pgnvault-core (P8 par)",         [pv_bin, corpus, "stats-par"]),
               # Lexical (mainline SAN tokenization)
-              ("lexical", "pgn-reader (resident)",     [pr_bin, corpus, "lexical", "resident"]),
-              ("lexical", "disservin (C++20)",         [ds_bin, corpus, "lexical"]),
-              ("lexical", "pgnvault-core (P3 file)",   [pv_bin, corpus, "lexical", "file"]),
-              ("lexical", "pgnvault-core (P3 res)",    [pv_bin, corpus, "lexical", "resident"]),
-              # Legal Replay (apples-to-apples streaming visitor + parallel + full owning)
+              ("lexical", "pgn-reader (resident)",        [pr_bin, corpus, "lexical", "resident"]),
+              ("lexical", "disservin (C++20)",            [ds_bin, corpus, "lexical"]),
+              ("lexical", "pgnvault-core (P3 file)",      [pv_bin, corpus, "lexical", "file"]),
+              ("lexical", "pgnvault-core (P3 res)",       [pv_bin, corpus, "lexical", "resident"]),
+              # Legal Replay (apples-to-apples streaming visitor + compact Board96 + full Board96)
               ("legal", "pgn-reader+shakmaty (file)",     [pr_bin, corpus, "legal", "file"]),
               ("legal", "pgn-reader+shakmaty (resident)", [pr_bin, corpus, "legal", "resident"]),
               ("legal", "disservin (C++20)",              [ds_bin, corpus, "legal"]),
               ("legal", "pgnvault-core (P4 file 1w)",     [pv_bin, corpus, "legal", "file"]),
               ("legal", "pgnvault-core (P4 res 1w)",      [pv_bin, corpus, "legal", "resident"]),
               ("legal", "pgnvault-core (P8 stream par)",  [pv_bin, corpus, "legal-par"]),
-              ("legal", "pgnvault-core (P4/P5 full 1w)",  [pv_bin, corpus, "replay-full"]),
-              ("legal", "pgnvault-core (P8 full par)",    [pv_bin, corpus, "replay-full-par"]),
+              ("legal", "pgnvault-core (compact B96 1w)", [pv_bin, corpus, "replay-compact"]),
+              ("legal", "pgnvault-core (compact B96 4w)", [pv_bin, corpus, "replay-compact-par"]),
+              ("legal", "pgnvault-core (full B96 1w)",    [pv_bin, corpus, "replay-full"]),
+              ("legal", "pgnvault-core (full B96 4w)",    [pv_bin, corpus, "replay-full-par"]),
           ]
 
           records = { (grp, name): [] for grp, name, _ in cases }
@@ -432,10 +447,35 @@ jobs:
                       )
                       wall_ns = time.perf_counter_ns() - t0
                       u_s, s_s, rss_kib = open(metrics_file).read().split()
-                      payload = json.loads(proc.stdout.strip().splitlines()[-1])
+                      if name.startswith("winapi/"):
+                          combined = proc.stdout + "\n" + proc.stderr
+                          m = re.search(
+                              r"Stats: \{ games: (\d+), tags: (\d+), sans: (\d+), nags: (\d+), comments: (\d+), variations: (\d+), outcomes: (\d+)\}",
+                              combined,
+                          )
+                          assert m, f"winapi output unparseable: {combined!r}"
+                          g, tg, sn, ng, cm, vr, oc = map(int, m.groups())
+                          tm = re.search(r"Time = ([0-9.]+)", combined)
+                          int_ns = round(float(tm.group(1)) * 1e9) if tm else wall_ns
+                          payload = {
+                              "mode": "stats",
+                              "games": g,
+                              "tags": tg,
+                              "san": sn,
+                              "nags": ng,
+                              "comments": cm,
+                              "variations": vr,
+                              "results": oc,
+                              "errors": 0,
+                              "ns": int_ns,
+                          }
+                      else:
+                          payload = json.loads(proc.stdout.strip().splitlines()[-1])
 
                       assert payload["games"] == expected_games, f"{name}: games={payload['games']}"
                       assert payload.get("errors", 0) == 0, f"{name}: errors={payload.get('errors')}"
+                      if grp == "stats":
+                          assert payload["san"] == expected_plies, f"{name}: san={payload['san']}"
                       if grp in ("lexical", "legal"):
                           assert payload["plies"] == expected_plies, f"{name}: plies={payload['plies']}"
                           assert payload["fingerprint"] == expected_fp, f"{name}: fp={payload['fingerprint']}"

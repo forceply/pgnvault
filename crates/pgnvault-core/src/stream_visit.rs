@@ -453,6 +453,10 @@ impl StreamState {
                             break;
                         }
                     }
+                    // Skip the single space separating almost every SAN token from the next
+                    if pos < total && input[pos] == b' ' {
+                        pos += 1;
+                    }
                 }
                 CLS_DIGIT => {
                     let start = pos;
@@ -460,7 +464,34 @@ impl StreamState {
                         pos = start;
                         break;
                     }
+                    // Fast path (~97% of digit tokens): move numbers like `1.`, `12.`, `34...`
+                    let mut end = start + 1;
+                    while end < total && input[end].is_ascii_digit() {
+                        end += 1;
+                    }
+                    if !IS_EOF && end >= total {
+                        pos = start;
+                        break;
+                    }
+                    if end >= total || input[end] == b'.' || TOKEN_DELIM_LUT[input[end] as usize] {
+                        while end < total && input[end] == b'.' {
+                            end += 1;
+                        }
+                        if !IS_EOF && end >= total {
+                            pos = start;
+                            break;
+                        }
+                        ensure_record_and_movetext!(start);
+                        pos = end;
+                        if pos < total && input[pos] == b' ' {
+                            pos += 1;
+                        }
+                        continue;
+                    }
+
+                    // Only check termination markers when followed by `-` or `/` (`1-0`, `0-1`, `1/2-1/2`)
                     if rav_depth == 0
+                        && (input[end] == b'-' || input[end] == b'/')
                         && let Some((marker, len)) = match_termination_at(input, start)
                     {
                         ensure_record_and_movetext!(start);
@@ -485,27 +516,6 @@ impl StreamState {
                             fatal_stop = true;
                             break;
                         }
-                        continue;
-                    }
-
-                    let mut end = start + 1;
-                    while end < total && input[end].is_ascii_digit() {
-                        end += 1;
-                    }
-                    if !IS_EOF && end >= total {
-                        pos = start;
-                        break;
-                    }
-                    if end >= total || input[end] == b'.' || TOKEN_DELIM_LUT[input[end] as usize] {
-                        while end < total && input[end] == b'.' {
-                            end += 1;
-                        }
-                        if !IS_EOF && end >= total {
-                            pos = start;
-                            break;
-                        }
-                        ensure_record_and_movetext!(start);
-                        pos = end;
                         continue;
                     }
 
@@ -685,8 +695,14 @@ impl StreamState {
                                         }
                                     }
                                     b'"' => {
-                                        in_quote = false;
                                         p += 1;
+                                        // Canonical fast path: `"]` directly ends the tag!
+                                        if p < total && input[p] == b']' {
+                                            p += 1;
+                                            closed = true;
+                                            break;
+                                        }
+                                        in_quote = false;
                                     }
                                     b'\n' => {
                                         rec_had_error = true;
@@ -767,6 +783,9 @@ impl StreamState {
                             report.error_records += 1;
                             fatal_stop = true;
                             break;
+                        }
+                        if pos < total && input[pos] == b'\n' {
+                            pos += 1;
                         }
                         continue;
                     }

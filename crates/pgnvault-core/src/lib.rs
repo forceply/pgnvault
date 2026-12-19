@@ -35,7 +35,8 @@ pub use policy::{
 };
 pub use replay::{
     AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
-    VariationLine, canonical_board96, normalize_legal_ep, replay_pgn, replay_record,
+    VariationLine, canonical_board96, canonical_board96_refresh, normalize_legal_ep, replay_pgn,
+    replay_record, startpos_board96,
 };
 pub use san::{
     ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play,
