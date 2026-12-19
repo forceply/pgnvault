@@ -385,23 +385,27 @@ jobs:
 
           cases = [
               # Skip / boundary scan
-              ("skip", "pgn-reader (file)",     [pr_bin, corpus, "skip", "file"]),
-              ("skip", "pgn-reader (resident)", [pr_bin, corpus, "skip", "resident"]),
-              ("skip", "pgnvault-core (P0 1w)", [pv_bin, corpus, "skip"]),
+              ("skip", "pgn-reader (file)",            [pr_bin, corpus, "skip", "file"]),
+              ("skip", "pgn-reader (resident)",        [pr_bin, corpus, "skip", "resident"]),
+              ("skip", "pgnvault-core (P0 file)",      [pv_bin, corpus, "skip", "file"]),
+              ("skip", "pgnvault-core (P0 resident)",  [pv_bin, corpus, "skip", "resident"]),
               # 7-Counter Stats
-              ("stats", "pgn-reader (file)",     [pr_bin, corpus, "stats", "file"]),
-              ("stats", "pgn-reader (resident)", [pr_bin, corpus, "stats", "resident"]),
-              ("stats", "pgnvault-core (P2 1w)", [pv_bin, corpus, "stats"]),
-              ("stats", "pgnvault-core (P8 par)",[pv_bin, corpus, "stats-par"]),
+              ("stats", "pgn-reader (file)",           [pr_bin, corpus, "stats", "file"]),
+              ("stats", "pgn-reader (resident)",       [pr_bin, corpus, "stats", "resident"]),
+              ("stats", "pgnvault-core (P2 file)",     [pv_bin, corpus, "stats", "file"]),
+              ("stats", "pgnvault-core (P2 resident)", [pv_bin, corpus, "stats", "resident"]),
+              ("stats", "pgnvault-core (P8 par)",      [pv_bin, corpus, "stats-par"]),
               # Lexical (mainline SAN tokenization)
-              ("lexical", "pgn-reader (resident)", [pr_bin, corpus, "lexical", "resident"]),
-              ("lexical", "disservin (C++20)",     [ds_bin, corpus, "lexical"]),
-              ("lexical", "pgnvault-core (P3 1w)", [pv_bin, corpus, "lexical"]),
+              ("lexical", "pgn-reader (resident)",     [pr_bin, corpus, "lexical", "resident"]),
+              ("lexical", "disservin (C++20)",         [ds_bin, corpus, "lexical"]),
+              ("lexical", "pgnvault-core (P3 file)",   [pv_bin, corpus, "lexical", "file"]),
+              ("lexical", "pgnvault-core (P3 res)",    [pv_bin, corpus, "lexical", "resident"]),
               # Legal Replay (apples-to-apples streaming visitor + parallel + full owning)
               ("legal", "pgn-reader+shakmaty (file)",     [pr_bin, corpus, "legal", "file"]),
               ("legal", "pgn-reader+shakmaty (resident)", [pr_bin, corpus, "legal", "resident"]),
               ("legal", "disservin (C++20)",              [ds_bin, corpus, "legal"]),
-              ("legal", "pgnvault-core (P4 stream 1w)",   [pv_bin, corpus, "legal"]),
+              ("legal", "pgnvault-core (P4 file 1w)",     [pv_bin, corpus, "legal", "file"]),
+              ("legal", "pgnvault-core (P4 res 1w)",      [pv_bin, corpus, "legal", "resident"]),
               ("legal", "pgnvault-core (P8 stream par)",  [pv_bin, corpus, "legal-par"]),
               ("legal", "pgnvault-core (P4/P5 full 1w)",  [pv_bin, corpus, "replay-full"]),
               ("legal", "pgnvault-core (P8 full par)",    [pv_bin, corpus, "replay-full-par"]),

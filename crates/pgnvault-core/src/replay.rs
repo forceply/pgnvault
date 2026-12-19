@@ -577,7 +577,7 @@ pub fn replay_record(
     let final_b96 = final_norm
         .to_board96()
         .expect("final board must encode to Board96");
-    let final_zobrist = final_norm.zobrist();
+    let final_zobrist = final_norm.zobrist_full();
 
     let status = if had_error {
         RecordStatus::RecoveredWithErrors(termination)
