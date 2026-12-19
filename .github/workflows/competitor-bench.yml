@@ -1,0 +1,500 @@
+name: PgnVault vs SOTA Competitor Benchmark (lichess-100k)
+
+# Runs ONLY on bench/* branches or manual dispatch (never on main or PRs).
+# Comparator sources are fetched/compiled strictly inside $RUNNER_TEMP and
+# scrubbed on exit; zero restricted code enters the repository.
+on:
+  push:
+    branches: ['bench/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Paired Benchmark (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.97.1 & GNU time
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time zstd g++
+
+      - name: Prepare immutable lichess-100k corpus (6.72M plies, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          CORPUS_DIR="$RUNNER_TEMP/corpus"
+          mkdir -p "$CORPUS_DIR"
+          ARC="$CORPUS_DIR/lichess_2013-01.pgn.zst"
+          PGN="$CORPUS_DIR/lichess-100k.pgn"
+
+          curl -fsSL --retry 3 -o "$ARC" \
+            "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst"
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $ARC" | sha256sum -c -
+
+          python3 - "$ARC" "$PGN" << 'PY'
+          import hashlib, subprocess, sys
+          arc, out_path = sys.argv[1:3]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count = 0
+          buf = []
+          h = hashlib.sha256()
+          with open(out_path, "wb") as f:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and buf:
+                      count += 1
+                      if count <= 100000:
+                          chunk = b"".join(buf)
+                          f.write(chunk)
+                          h.update(chunk)
+                      buf = []
+                  if not buf and not line.strip():
+                      continue
+                  buf.append(line)
+              if buf:
+                  count += 1
+                  if count <= 100000:
+                      chunk = b"".join(buf)
+                      f.write(chunk)
+                      h.update(chunk)
+          rc = proc.wait()
+          assert rc == 0, f"zstd failed: {rc}"
+          assert count == 121332, f"unexpected total games: {count}"
+          digest = h.hexdigest()
+          expected = "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a"
+          assert digest == expected, f"corpus sha256 mismatch: {digest} != {expected}"
+          print(f"Verified lichess-100k: 100000 games, sha256={digest}")
+          PY
+          rm -f "$ARC"
+
+      - name: Build PgnVault benchmark binary (pgnvault-core + gigachess =0.6.0)
+        run: cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
+
+      - name: Build & run ephemeral competitors + PgnVault paired benchmark (6 interleaved rounds)
+        run: |
+          set -euo pipefail
+          EPHEMERAL="$(mktemp -d "$RUNNER_TEMP/ephemeral.XXXXXX")"
+          BIN_DIR="$EPHEMERAL/bin"
+          mkdir -p "$BIN_DIR" bench-out
+          trap 'rm -rf "$EPHEMERAL"' EXIT
+
+          # 1. Build pgn-reader 0.29.2 + shakmaty 0.30.3 strictly in $EPHEMERAL (public API only)
+          PR_DIR="$EPHEMERAL/pgn-reader-harness"
+          mkdir -p "$PR_DIR/src"
+          cat > "$PR_DIR/Cargo.toml" << 'EOF'
+          [package]
+          name = "cmp-pgn-reader"
+          version = "0.1.0"
+          edition = "2024"
+
+          [dependencies]
+          pgn-reader = "=0.29.2"
+          EOF
+
+          cat > "$PR_DIR/src/main.rs" << 'EOF'
+          use std::fs;
+          use std::io;
+          use std::ops::ControlFlow;
+          use std::time::Instant;
+
+          use pgn_reader::shakmaty::{Chess, Position};
+          use pgn_reader::{Nag, Outcome, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
+
+          const FNV_OFFSET: u64 = 14_695_981_039_346_656_037;
+          const FNV_PRIME: u64 = 1_099_511_628_211;
+
+          struct SkipVisitor;
+          impl Visitor for SkipVisitor {
+              type Tags = ();
+              type Movetext = ();
+              type Output = ();
+              fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+                  ControlFlow::Break(())
+              }
+              fn begin_movetext(&mut self, _: Self::Tags) -> ControlFlow<Self::Output, Self::Movetext> {
+                  ControlFlow::Break(())
+              }
+              fn end_game(&mut self, _: Self::Movetext) -> Self::Output {}
+          }
+
+          #[derive(Default)]
+          struct StatsAcc {
+              tags: u64,
+              san: u64,
+              nags: u64,
+              comments: u64,
+              variations: u64,
+              results: u64,
+          }
+          struct StatsVisitor;
+          impl Visitor for StatsVisitor {
+              type Tags = u64;
+              type Movetext = StatsAcc;
+              type Output = StatsAcc;
+              fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+                  ControlFlow::Continue(0)
+              }
+              fn tag(&mut self, tags: &mut Self::Tags, _name: &[u8], _value: RawTag<'_>) -> ControlFlow<Self::Output> {
+                  *tags += 1;
+                  ControlFlow::Continue(())
+              }
+              fn begin_movetext(&mut self, tags: Self::Tags) -> ControlFlow<Self::Output, Self::Movetext> {
+                  ControlFlow::Continue(StatsAcc { tags, ..Default::default() })
+              }
+              fn san(&mut self, m: &mut Self::Movetext, _san_plus: SanPlus) -> ControlFlow<Self::Output> {
+                  m.san += 1;
+                  ControlFlow::Continue(())
+              }
+              fn nag(&mut self, m: &mut Self::Movetext, _nag: Nag) -> ControlFlow<Self::Output> {
+                  m.nags += 1;
+                  ControlFlow::Continue(())
+              }
+              fn comment(&mut self, m: &mut Self::Movetext, _c: RawComment<'_>) -> ControlFlow<Self::Output> {
+                  m.comments += 1;
+                  ControlFlow::Continue(())
+              }
+              fn begin_variation(&mut self, m: &mut Self::Movetext) -> ControlFlow<Self::Output, Skip> {
+                  m.variations += 1;
+                  ControlFlow::Continue(Skip(false))
+              }
+              fn outcome(&mut self, m: &mut Self::Movetext, _o: Outcome) -> ControlFlow<Self::Output> {
+                  m.results += 1;
+                  ControlFlow::Continue(())
+              }
+              fn end_game(&mut self, m: Self::Movetext) -> Self::Output {
+                  m
+              }
+          }
+
+          struct LexicalVisitor;
+          impl Visitor for LexicalVisitor {
+              type Tags = ();
+              type Movetext = u64;
+              type Output = u64;
+              fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+                  ControlFlow::Continue(())
+              }
+              fn begin_movetext(&mut self, _: Self::Tags) -> ControlFlow<Self::Output, Self::Movetext> {
+                  ControlFlow::Continue(0)
+              }
+              fn san(&mut self, m: &mut Self::Movetext, _san_plus: SanPlus) -> ControlFlow<Self::Output> {
+                  *m += 1;
+                  ControlFlow::Continue(())
+              }
+              fn end_game(&mut self, m: Self::Movetext) -> Self::Output {
+                  m
+              }
+          }
+
+          struct LegalVisitor {
+              errors: u64,
+          }
+          impl Visitor for LegalVisitor {
+              type Tags = ();
+              type Movetext = (Chess, u64);
+              type Output = u64;
+              fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+                  ControlFlow::Continue(())
+              }
+              fn begin_movetext(&mut self, _: Self::Tags) -> ControlFlow<Self::Output, Self::Movetext> {
+                  ControlFlow::Continue((Chess::default(), 0))
+              }
+              fn san(&mut self, m: &mut Self::Movetext, san_plus: SanPlus) -> ControlFlow<Self::Output> {
+                  match san_plus.san.to_move(&m.0) {
+                      Ok(mv) => {
+                          m.0.play_unchecked(mv);
+                          m.1 += 1;
+                          ControlFlow::Continue(())
+                      }
+                      Err(_) => {
+                          self.errors += 1;
+                          ControlFlow::Break(m.1)
+                      }
+                  }
+              }
+              fn end_game(&mut self, m: Self::Movetext) -> Self::Output {
+                  m.1
+              }
+          }
+
+          fn run_with<R: io::Read>(mut reader: Reader<R>, mode: &str) {
+              let t0 = Instant::now();
+              match mode {
+                  "skip" => {
+                      let mut v = SkipVisitor;
+                      let mut games = 0u64;
+                      while reader.read_game(&mut v).unwrap().is_some() {
+                          games += 1;
+                      }
+                      let ns = t0.elapsed().as_nanos();
+                      println!("{{\"mode\":\"skip\",\"games\":{games},\"errors\":0,\"ns\":{ns}}}");
+                  }
+                  "stats" => {
+                      let mut v = StatsVisitor;
+                      let mut games = 0u64;
+                      let mut tot = StatsAcc::default();
+                      while let Some(st) = reader.read_game(&mut v).unwrap() {
+                          games += 1;
+                          tot.tags += st.tags;
+                          tot.san += st.san;
+                          tot.nags += st.nags;
+                          tot.comments += st.comments;
+                          tot.variations += st.variations;
+                          tot.results += st.results;
+                      }
+                      let ns = t0.elapsed().as_nanos();
+                      println!(
+                          "{{\"mode\":\"stats\",\"games\":{games},\"tags\":{},\"san\":{},\"nags\":{},\"comments\":{},\"variations\":{},\"results\":{},\"errors\":0,\"ns\":{ns}}}",
+                          tot.tags, tot.san, tot.nags, tot.comments, tot.variations, tot.results
+                      );
+                  }
+                  "lexical" => {
+                      let mut v = LexicalVisitor;
+                      let mut games = 0u64;
+                      let mut plies = 0u64;
+                      let mut fp = FNV_OFFSET;
+                      while let Some(gp) = reader.read_game(&mut v).unwrap() {
+                          games += 1;
+                          plies += gp;
+                          fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
+                      }
+                      let ns = t0.elapsed().as_nanos();
+                      println!("{{\"mode\":\"lexical\",\"games\":{games},\"plies\":{plies},\"errors\":0,\"fingerprint\":{fp},\"ns\":{ns}}}");
+                  }
+                  "legal" => {
+                      let mut v = LegalVisitor { errors: 0 };
+                      let mut games = 0u64;
+                      let mut plies = 0u64;
+                      let mut fp = FNV_OFFSET;
+                      while let Some(gp) = reader.read_game(&mut v).unwrap() {
+                          games += 1;
+                          plies += gp;
+                          fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
+                      }
+                      let ns = t0.elapsed().as_nanos();
+                      println!("{{\"mode\":\"legal\",\"games\":{games},\"plies\":{plies},\"errors\":{},\"fingerprint\":{fp},\"ns\":{ns}}}", v.errors);
+                  }
+                  other => panic!("unknown mode: {other}"),
+              }
+          }
+
+          fn main() {
+              let mut args = std::env::args().skip(1);
+              let path = args.next().expect("path");
+              let mode = args.next().expect("mode");
+              let io_mode = args.next().unwrap_or_else(|| "resident".into());
+              if io_mode == "file" {
+                  let f = fs::File::open(&path).expect("open");
+                  run_with(Reader::new(f), &mode);
+              } else {
+                  let data = fs::read(&path).expect("read");
+                  run_with(Reader::new(io::Cursor::new(&data)), &mode);
+              }
+          }
+          EOF
+
+          cargo +1.97.1 build --release --manifest-path "$PR_DIR/Cargo.toml"
+          cp "$PR_DIR/target/release/cmp-pgn-reader" "$BIN_DIR/cmp-pgn-reader"
+          rm -rf "$PR_DIR"
+
+          # 2. Build Disservin/chess-library (MIT C++20) strictly in $EPHEMERAL
+          DISS_DIR="$EPHEMERAL/disservin-src"
+          git clone --quiet https://github.com/Disservin/chess-library.git "$DISS_DIR"
+          git -C "$DISS_DIR" checkout --quiet e6ef6b7a54a38534864f4cdafe8354162cd3e23e
+          cat > "$EPHEMERAL/disservin.cpp" << 'EOF'
+          #include "chess.hpp"
+          #include <chrono>
+          #include <cstdint>
+          #include <fstream>
+          #include <iostream>
+          #include <sstream>
+          #include <string>
+          #include <string_view>
+
+          class Counter : public chess::pgn::Visitor {
+          public:
+              uint64_t games = 0, plies = 0, n = 0, errors = 0, digest = 14695981039346656037ull;
+              bool legal;
+              chess::Board board;
+              explicit Counter(bool l) : legal(l) {}
+              void startPgn() override { n = 0; if (legal) board = chess::Board(); }
+              void header(std::string_view, std::string_view) override {}
+              void startMoves() override {}
+              void move(std::string_view san, std::string_view) override {
+                  if (san.empty()) return;
+                  ++n;
+                  if (legal) {
+                      auto m = chess::uci::parseSan(board, san);
+                      board.makeMove(m);
+                  }
+              }
+              void endPgn() override {
+                  ++games;
+                  plies += n;
+                  digest = (digest ^ n) * 1099511628211ull;
+              }
+          };
+
+          int main(int argc, char** argv) {
+              if (argc < 3) return 1;
+              std::ifstream f(argv[1], std::ios::binary);
+              if (!f) return 1;
+              std::string data((std::istreambuf_iterator<char>(f)), {});
+              std::istringstream input(std::move(data));
+              Counter v(std::string_view(argv[2]) == "legal");
+              auto t = std::chrono::steady_clock::now();
+              chess::pgn::StreamParser parser(input);
+              if (parser.readGames(v)) return 2;
+              auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                  std::chrono::steady_clock::now() - t
+              ).count();
+              std::cout << "{\"mode\":\"" << argv[2] << "\",\"games\":" << v.games
+                        << ",\"plies\":" << v.plies << ",\"errors\":" << v.errors
+                        << ",\"fingerprint\":" << v.digest << ",\"ns\":" << ns << "}\n";
+          }
+          EOF
+          g++ -std=c++20 -O3 -DNDEBUG -I"$DISS_DIR/include" "$EPHEMERAL/disservin.cpp" -o "$BIN_DIR/cmp-disservin"
+          rm -rf "$DISS_DIR" "$EPHEMERAL/disservin.cpp"
+
+          # 3. Run paired interleaved benchmark (6 rounds) on lichess-100k
+          CORPUS="$RUNNER_TEMP/corpus/lichess-100k.pgn"
+          PV_BIN="$PWD/target/release/pgnvault_bench_cli"
+          PR_BIN="$BIN_DIR/cmp-pgn-reader"
+          DS_BIN="$BIN_DIR/cmp-disservin"
+
+          python3 - "$CORPUS" "$PV_BIN" "$PR_BIN" "$DS_BIN" "${{ matrix.runner }}" "bench-out/results.json" << 'PY'
+          import json, os, platform, statistics, subprocess, sys, tempfile, time
+
+          corpus, pv_bin, pr_bin, ds_bin, runner, out_json = sys.argv[1:7]
+          corpus_bytes = os.path.getsize(corpus)
+          expected_games = 100000
+          expected_plies = 6717385
+          expected_fp = 14859471912084667124
+          rounds = 6
+
+          cases = [
+              # Skip / boundary scan
+              ("skip", "pgn-reader (file)",     [pr_bin, corpus, "skip", "file"]),
+              ("skip", "pgn-reader (resident)", [pr_bin, corpus, "skip", "resident"]),
+              ("skip", "pgnvault-core (P0 1w)", [pv_bin, corpus, "skip"]),
+              # 7-Counter Stats
+              ("stats", "pgn-reader (file)",     [pr_bin, corpus, "stats", "file"]),
+              ("stats", "pgn-reader (resident)", [pr_bin, corpus, "stats", "resident"]),
+              ("stats", "pgnvault-core (P2 1w)", [pv_bin, corpus, "stats"]),
+              ("stats", "pgnvault-core (P8 par)",[pv_bin, corpus, "stats-par"]),
+              # Lexical (mainline SAN tokenization)
+              ("lexical", "pgn-reader (resident)", [pr_bin, corpus, "lexical", "resident"]),
+              ("lexical", "disservin (C++20)",     [ds_bin, corpus, "lexical"]),
+              ("lexical", "pgnvault-core (P3 1w)", [pv_bin, corpus, "lexical"]),
+              # Legal Replay (apples-to-apples streaming visitor + parallel + full owning)
+              ("legal", "pgn-reader+shakmaty (file)",     [pr_bin, corpus, "legal", "file"]),
+              ("legal", "pgn-reader+shakmaty (resident)", [pr_bin, corpus, "legal", "resident"]),
+              ("legal", "disservin (C++20)",              [ds_bin, corpus, "legal"]),
+              ("legal", "pgnvault-core (P4 stream 1w)",   [pv_bin, corpus, "legal"]),
+              ("legal", "pgnvault-core (P8 stream par)",  [pv_bin, corpus, "legal-par"]),
+              ("legal", "pgnvault-core (P4/P5 full 1w)",  [pv_bin, corpus, "replay-full"]),
+              ("legal", "pgnvault-core (P8 full par)",    [pv_bin, corpus, "replay-full-par"]),
+          ]
+
+          records = { (grp, name): [] for grp, name, _ in cases }
+
+          with tempfile.TemporaryDirectory() as tmp:
+              metrics_file = os.path.join(tmp, "metrics.txt")
+              for r in range(rounds):
+                  order = cases[r % len(cases):] + cases[:r % len(cases)]
+                  if (r // len(cases)) % 2:
+                      order = list(reversed(order))
+                  for grp, name, argv in order:
+                      if os.path.exists(metrics_file):
+                          os.remove(metrics_file)
+                      t0 = time.perf_counter_ns()
+                      proc = subprocess.run(
+                          ["/usr/bin/time", "-f", "%U %S %M", "-o", metrics_file, *argv],
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE,
+                          text=True,
+                          check=True,
+                      )
+                      wall_ns = time.perf_counter_ns() - t0
+                      u_s, s_s, rss_kib = open(metrics_file).read().split()
+                      payload = json.loads(proc.stdout.strip().splitlines()[-1])
+
+                      assert payload["games"] == expected_games, f"{name}: games={payload['games']}"
+                      assert payload.get("errors", 0) == 0, f"{name}: errors={payload.get('errors')}"
+                      if grp in ("lexical", "legal"):
+                          assert payload["plies"] == expected_plies, f"{name}: plies={payload['plies']}"
+                          assert payload["fingerprint"] == expected_fp, f"{name}: fp={payload['fingerprint']}"
+
+                      records[(grp, name)].append({
+                          "round": r,
+                          "wall_ns": wall_ns,
+                          "internal_ns": int(payload["ns"]),
+                          "user_s": float(u_s),
+                          "sys_s": float(s_s),
+                          "rss_kib": int(rss_kib),
+                          "payload": payload,
+                      })
+
+          summary = {
+              "runner": runner,
+              "arch": platform.machine(),
+              "cpus": os.cpu_count(),
+              "corpus": "lichess-100k",
+              "games": expected_games,
+              "plies": expected_plies,
+              "bytes": corpus_bytes,
+              "rounds": rounds,
+              "results": [],
+          }
+
+          print(f"\n=========================================================================================================")
+          print(f"PAIRED BENCHMARK: {runner} ({platform.machine()}, {os.cpu_count()} CPUs) | lichess-100k (100k games, 6.72M plies, 76.43 MB, {rounds} interleaved rounds)")
+          print(f"=========================================================================================================")
+          print(f"{'Group':<8} | {'Candidate':<32} | {'Wall ms':>8} | {'Int ms':>8} | {'Wall MB/s':>9} | {'Wall Mp/s':>9} | {'Int Mp/s':>9} | {'RSS MiB':>7}")
+          print(f"{'-'*8}-+-{'-'*32}-+-{'-'*8}-+-{'-'*8}-+-{'-'*9}-+-{'-'*9}-+-{'-'*9}-+-{'-'*7}")
+
+          for grp, name, _ in cases:
+              rows = records[(grp, name)]
+              w_med = statistics.median([x["wall_ns"] for x in rows])
+              i_med = statistics.median([x["internal_ns"] for x in rows])
+              rss_med = statistics.median([x["rss_kib"] for x in rows]) / 1024.0
+              w_s = w_med / 1e9
+              i_s = i_med / 1e9
+              w_mbs = (corpus_bytes / 1e6) / w_s
+              w_mps = (expected_plies / 1e6) / w_s
+              i_mps = (expected_plies / 1e6) / i_s
+              print(f"{grp:<8} | {name:<32} | {w_s*1000:8.1f} | {i_s*1000:8.1f} | {w_mbs:9.2f} | {w_mps:9.2f} | {i_mps:9.2f} | {rss_med:7.1f}")
+              summary["results"].append({
+                  "group": grp,
+                  "candidate": name,
+                  "median_wall_ms": round(w_s * 1000, 3),
+                  "median_internal_ms": round(i_s * 1000, 3),
+                  "wall_mb_s": round(w_mbs, 2),
+                  "wall_m_plies_s": round(w_mps, 2),
+                  "internal_m_plies_s": round(i_mps, 2),
+                  "peak_rss_mib": round(rss_med, 1),
+                  "raw": rows,
+              })
+
+          with open(out_json, "w") as f:
+              json.dump(summary, f, indent=2)
+          print(f"=========================================================================================================\n")
+          PY
+
+      - name: Upload benchmark results JSON
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sota-bench-${{ matrix.runner }}
+          path: bench-out/results.json
+          if-no-files-found: error
