@@ -18,7 +18,7 @@ use gigachess::{Board, Variant};
 use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized};
 use pgnvault_core::policy::{DuplicateTagPolicy, ParseMode, RecordId, VariantMode};
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::san::resolve_san_strict_and_play;
+use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
 use pgnvault_core::scan::{OwnedTag, RecordSpan, select_tag_value};
 
 /// Native PGN projection coverage receipt (`Inventory::NativeSource`).
@@ -494,8 +494,11 @@ pub fn build_indexed_record(
                     ensure_start(&mut start_state, &mut stack, &tags)?;
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    match resolve_san_strict_and_play(&mut frame.board, &text, config.suffix_policy)
-                    {
+                    match resolve_san_strict_and_play_fast_bytes(
+                        &mut frame.board,
+                        text.as_bytes(),
+                        config.suffix_policy,
+                    ) {
                         Ok(res) => {
                             frame.pre_last_move = pre;
                             frame.line.moves.push(Node {

@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+pub(crate) mod fastscan;
 pub mod lex;
 pub mod nag;
 pub mod parallel;
@@ -17,6 +18,7 @@ pub mod san;
 pub mod scan;
 pub mod source;
 pub mod stats;
+pub mod stream_visit;
 pub mod writer;
 
 pub use gigachess;
@@ -33,9 +35,13 @@ pub use policy::{
 };
 pub use replay::{
     AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
-    VariationLine, canonical_board96, normalize_legal_ep, replay_pgn, replay_record,
+    VariationLine, canonical_board96, canonical_board96_refresh, normalize_legal_ep, replay_pgn,
+    replay_record, startpos_board96,
 };
-pub use san::{ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play};
+pub use san::{
+    ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play,
+    resolve_san_strict_and_play_bytes, resolve_san_strict_and_play_fast_bytes,
+};
 pub use scan::{
     DecodedTag, OwnedTag, ParseOptions, PartitionSummary, RawTag, RecordSpan, SelectedTag,
     UTF8_BOM, extract_record_tags, scan_partition, scan_partition_with_observer, select_tag_value,
@@ -45,4 +51,5 @@ pub use source::{
     scan_partition_reader, scan_partition_reader_with_observer, scan_zstd_raw_stream,
 };
 pub use stats::{StatsCounters, compute_stats, count_record_stats};
+pub use stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_reader};
 pub use writer::{CanonicalWriter, CanonicalWriterConfig, LineEnding, PassthroughWriter};

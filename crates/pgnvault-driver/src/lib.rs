@@ -181,12 +181,57 @@ impl PgnDatabase {
             )));
         }
 
-        let mut records = Vec::with_capacity(partition.records.len());
-        for span in partition.records {
-            let slice = &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-            let rec = record_map::build_indexed_record(slice, span, &config)?;
-            records.push(rec);
-        }
+        let records = if partition.records.len() >= 1024 {
+            let workers = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1);
+            if workers > 1 {
+                let chunk_size = partition.records.len().div_ceil(workers);
+                let vec_ref = vec.as_slice();
+                let cfg_ref = &config;
+                let mut chunks_out: Vec<Result<Vec<IndexedPgnRecord>, Error>> =
+                    Vec::with_capacity(workers);
+                std::thread::scope(|s| {
+                    let mut handles = Vec::with_capacity(workers);
+                    for chunk in partition.records.chunks(chunk_size) {
+                        handles.push(s.spawn(move || {
+                            let mut local = Vec::with_capacity(chunk.len());
+                            for &span in chunk {
+                                let slice = &vec_ref[span.trimmed_range.start as usize
+                                    ..span.trimmed_range.end as usize];
+                                local.push(record_map::build_indexed_record(slice, span, cfg_ref)?);
+                            }
+                            Ok::<_, Error>(local)
+                        }));
+                    }
+                    for h in handles {
+                        chunks_out
+                            .push(h.join().expect("pgnvault-driver indexing worker panicked"));
+                    }
+                });
+                let mut merged = Vec::with_capacity(partition.records.len());
+                for chunk_res in chunks_out {
+                    merged.extend(chunk_res?);
+                }
+                merged
+            } else {
+                let mut out = Vec::with_capacity(partition.records.len());
+                for span in partition.records {
+                    let slice =
+                        &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
+                    out.push(record_map::build_indexed_record(slice, span, &config)?);
+                }
+                out
+            }
+        } else {
+            let mut out = Vec::with_capacity(partition.records.len());
+            for span in partition.records {
+                let slice =
+                    &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
+                out.push(record_map::build_indexed_record(slice, span, &config)?);
+            }
+            out
+        };
 
         Ok(Self {
             source: Arc::from(vec.into_boxed_slice()),
@@ -299,9 +344,7 @@ impl<'a> PgnSession<'a> {
                 ExactProbeResult::Continue => {}
             }
             state.advance_move(&board, word);
-            board
-                .play(Move::from_word(word))
-                .map_err(|_| Error::Corrupt("illegal cached move word".into()))?;
+            board.make_move_unchecked(Move::from_word(word));
         }
 
         match state.observe_board(&board) {
@@ -371,9 +414,7 @@ fn walk_line_for_replay(
             state.restore_prefix(&saved_prefix).map_err(Error::from)?;
         }
 
-        board
-            .play(Move::from_word(node.word))
-            .map_err(|_| Error::Corrupt("illegal cached move word".into()))?;
+        board.make_move_unchecked(Move::from_word(node.word));
     }
 
     // Observe terminal board of this line (`next: None`)
