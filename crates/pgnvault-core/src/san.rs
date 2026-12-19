@@ -528,7 +528,7 @@ pub fn resolve_san_strict(
 }
 
 #[inline(always)]
-fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
+fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
     board: &mut Board,
     token_bytes: &[u8],
     suffix_policy: SuffixPolicy,
@@ -542,7 +542,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
     match set {
         CandidateSet::Castle(mv) => {
             if needs_suffix_check {
-                let undo = if MAINTAIN_HASH {
+                let undo = if MAINTAIN_CACHES {
                     board.play(mv).map_err(|_| SanError::Illegal)?
                 } else {
                     board.play_checkered(mv).map_err(|_| SanError::Illegal)?
@@ -558,8 +558,8 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                     actual_suffix: actual,
                 })
             } else {
-                if MAINTAIN_HASH {
-                    board.play_hashed(mv).map_err(|_| SanError::Illegal)?;
+                if MAINTAIN_CACHES {
+                    board.play(mv).map_err(|_| SanError::Illegal)?;
                 } else {
                     board.play_fast(mv).map_err(|_| SanError::Illegal)?;
                 }
@@ -583,7 +583,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                 let cand = Move::new(from_sq, to, promotion);
                 if is_ep {
                     if needs_suffix_check {
-                        let undo = if MAINTAIN_HASH {
+                        let undo = if MAINTAIN_CACHES {
                             board.play(cand).map_err(|_| SanError::Illegal)?
                         } else {
                             board.play_checkered(cand).map_err(|_| SanError::Illegal)?
@@ -599,8 +599,8 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                             actual_suffix: actual,
                         });
                     }
-                    if MAINTAIN_HASH {
-                        board.play_hashed(cand).map_err(|_| SanError::Illegal)?;
+                    if MAINTAIN_CACHES {
+                        board.play(cand).map_err(|_| SanError::Illegal)?;
                     } else {
                         board.play_fast(cand).map_err(|_| SanError::Illegal)?;
                     }
@@ -613,7 +613,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
 
                 let mover = board.turn();
                 if needs_suffix_check {
-                    let undo = if MAINTAIN_HASH {
+                    let undo = if MAINTAIN_CACHES {
                         board.make_move_unchecked(cand)
                     } else {
                         board.make_move_checkered(cand)
@@ -638,8 +638,8 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                         actual_suffix: actual,
                     });
                 } else {
-                    let undo = if MAINTAIN_HASH {
-                        board.make_move_hashed(cand)
+                    let undo = if MAINTAIN_CACHES {
+                        board.make_move_unchecked(cand)
                     } else {
                         board.make_move_fast(cand)
                     };
@@ -649,7 +649,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                         board.occupied(),
                     ) != 0
                     {
-                        if MAINTAIN_HASH {
+                        if MAINTAIN_CACHES {
                             board.unmake_move(cand, undo);
                         } else {
                             board.unmake_move_fast(cand, undo);
@@ -677,7 +677,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
             )?;
 
             if needs_suffix_check {
-                let undo = if MAINTAIN_HASH {
+                let undo = if MAINTAIN_CACHES {
                     board.make_move_unchecked(mv)
                 } else {
                     board.make_move_checkered(mv)
@@ -693,8 +693,8 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_HASH: bool>(
                     actual_suffix: actual,
                 })
             } else {
-                if MAINTAIN_HASH {
-                    board.make_move_hashed(mv);
+                if MAINTAIN_CACHES {
+                    board.make_move_unchecked(mv);
                 } else {
                     board.make_move_fast(mv);
                 }
