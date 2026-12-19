@@ -42,6 +42,9 @@ pub fn parallel_stats(
     options: &ParseOptions,
     preindexed: Option<&PartitionSummary>,
 ) -> (StatsCounters, CoverageReport) {
+    if config.workers <= 1 && (config.mode == ParallelMode::OneShot || preindexed.is_none()) {
+        return crate::stats::compute_stats(input, options);
+    }
     let owned_partition;
     let (partition, mut report) = match (config.mode, preindexed) {
         (ParallelMode::Preindexed, Some(p)) => {

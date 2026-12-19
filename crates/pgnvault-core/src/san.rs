@@ -1,7 +1,8 @@
 //! Strict Edwards 1994 SAN resolution over `gigachess =0.6.0` (`REQ-GC-01`, Option A).
 //!
 //! Uses `gigachess =0.6.0` bitboard & attack primitives (`KNIGHT_ATT`, `KING_ATT`,
-//! `PAWN_ATT`, `bishop_attacks`, `rook_attacks`, `queen_attacks`, `is_legal`) to
+//! `PAWN_ATT`, `bishop_attacks`, `rook_attacks`, `queen_attacks`, `is_legal`,
+//! `make_move_fast`, `make_move_checkered`, `play_fast`, `play_checkered`) to
 //! resolve SAN directly without full move generation, enforcing strict Edwards 1994
 //! §8.2.3 grammar, exact capture flag (`x`), legal-move disambiguation (including
 //! pinned pieces), standard & Chess960 castling, and check/mate [`SuffixPolicy`].
@@ -56,35 +57,30 @@ enum ParsedSan {
     },
 }
 
-#[inline]
+#[inline(always)]
 fn parse_file(b: u8) -> Option<u8> {
-    if (b'a'..=b'h').contains(&b) {
-        Some(b - b'a')
-    } else {
-        None
-    }
+    let f = b.wrapping_sub(b'a');
+    if f < 8 { Some(f) } else { None }
 }
 
-#[inline]
+#[inline(always)]
 fn parse_rank(b: u8) -> Option<u8> {
-    if (b'1'..=b'8').contains(&b) {
-        Some(b - b'1')
+    let r = b.wrapping_sub(b'1');
+    if r < 8 { Some(r) } else { None }
+}
+
+#[inline(always)]
+fn parse_square_pair(f_byte: u8, r_byte: u8) -> Option<Square> {
+    let f = f_byte.wrapping_sub(b'a');
+    let r = r_byte.wrapping_sub(b'1');
+    if f < 8 && r < 8 {
+        Some(Square::from_coords(f, r))
     } else {
         None
     }
 }
 
-#[inline]
-fn parse_square(bytes: &[u8]) -> Option<Square> {
-    if bytes.len() != 2 {
-        return None;
-    }
-    let f = parse_file(bytes[0])?;
-    let r = parse_rank(bytes[1])?;
-    Some(Square::from_coords(f, r))
-}
-
-#[inline]
+#[inline(always)]
 fn parse_piece_role(b: u8) -> Option<Role> {
     match b {
         b'N' => Some(Role::Knight),
@@ -96,7 +92,7 @@ fn parse_piece_role(b: u8) -> Option<Role> {
     }
 }
 
-#[inline]
+#[inline(always)]
 fn parse_promo_role(b: u8) -> Option<Role> {
     match b {
         b'N' => Some(Role::Knight),
@@ -107,45 +103,155 @@ fn parse_promo_role(b: u8) -> Option<Role> {
     }
 }
 
-#[inline]
-fn parse_strict_san_grammar(token: &str) -> Result<(ParsedSan, Option<char>), SanError> {
-    let bytes = token.as_bytes();
-    if bytes.is_empty() {
+#[inline(always)]
+fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<char>), SanError> {
+    let len = bytes.len();
+    if len < 2 {
         return Err(SanError::Malformed);
     }
 
-    // Optional single trailing '+' or '#'
-    let (core_bytes, parsed_suffix) = match *bytes.last().unwrap() {
-        b'+' => (&bytes[..bytes.len() - 1], Some('+')),
-        b'#' => (&bytes[..bytes.len() - 1], Some('#')),
-        _ => (bytes, None),
+    // Fast path for the two most common forms (~65% of all chess moves):
+    // 2-byte quiet pawn push ("e4", "d5") and 3-byte quiet piece move ("Nf3", "Bc4", "O-O")
+    let last = bytes[len - 1];
+    let (core_bytes, parsed_suffix) = if last == b'+' {
+        (&bytes[..len - 1], Some('+'))
+    } else if last == b'#' {
+        (&bytes[..len - 1], Some('#'))
+    } else {
+        (bytes, None)
     };
 
-    if core_bytes.is_empty() {
+    let clen = core_bytes.len();
+    if clen < 2 {
         return Err(SanError::Malformed);
     }
 
     // Reject double suffixes like "++", "+#", etc.
-    if matches!(core_bytes.last(), Some(b'+' | b'#')) {
+    let clast = core_bytes[clen - 1];
+    if clast == b'+' || clast == b'#' {
         return Err(SanError::Malformed);
     }
 
-    // Castling: strict Edwards 1994 uppercase 'O' only.
-    if core_bytes == b"O-O" {
-        return Ok((ParsedSan::Castle { kingside: true }, parsed_suffix));
+    let first = core_bytes[0];
+
+    // Fast path: 2-byte quiet pawn push (e.g. "e4", "d5")
+    if clen == 2 {
+        let to = parse_square_pair(first, clast).ok_or(SanError::Malformed)?;
+        return Ok((
+            ParsedSan::Normal {
+                role: Role::Pawn,
+                from_file: None,
+                from_rank: None,
+                is_capture: false,
+                to,
+                promotion: None,
+            },
+            parsed_suffix,
+        ));
     }
-    if core_bytes == b"O-O-O" {
-        return Ok((ParsedSan::Castle { kingside: false }, parsed_suffix));
+
+    // Fast path: 3-byte quiet piece move or O-O
+    if clen == 3 {
+        if first == b'O' {
+            if core_bytes == b"O-O" {
+                return Ok((ParsedSan::Castle { kingside: true }, parsed_suffix));
+            }
+            return Err(SanError::Malformed);
+        }
+        if let Some(role) = parse_piece_role(first) {
+            let to = parse_square_pair(core_bytes[1], core_bytes[2]).ok_or(SanError::Malformed)?;
+            return Ok((
+                ParsedSan::Normal {
+                    role,
+                    from_file: None,
+                    from_rank: None,
+                    is_capture: false,
+                    to,
+                    promotion: None,
+                },
+                parsed_suffix,
+            ));
+        }
+        return Err(SanError::Malformed);
+    }
+
+    // Fast path: 4-byte capture or disambiguated piece move ("Nxf3", "exd5", "Nbd2", "R1e2")
+    if clen == 4 && core_bytes[2] != b'=' {
+        let second = core_bytes[1];
+        if let Some(role) = parse_piece_role(first) {
+            let to = parse_square_pair(core_bytes[2], core_bytes[3]).ok_or(SanError::Malformed)?;
+            if second == b'x' {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: None,
+                        from_rank: None,
+                        is_capture: true,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            if let Some(f) = parse_file(second) {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: Some(f),
+                        from_rank: None,
+                        is_capture: false,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            if let Some(r) = parse_rank(second) {
+                return Ok((
+                    ParsedSan::Normal {
+                        role,
+                        from_file: None,
+                        from_rank: Some(r),
+                        is_capture: false,
+                        to,
+                        promotion: None,
+                    },
+                    parsed_suffix,
+                ));
+            }
+            return Err(SanError::Malformed);
+        }
+        if second == b'x' {
+            let from_file = parse_file(first).ok_or(SanError::Malformed)?;
+            let to = parse_square_pair(core_bytes[2], core_bytes[3]).ok_or(SanError::Malformed)?;
+            return Ok((
+                ParsedSan::Normal {
+                    role: Role::Pawn,
+                    from_file: Some(from_file),
+                    from_rank: None,
+                    is_capture: true,
+                    to,
+                    promotion: None,
+                },
+                parsed_suffix,
+            ));
+        }
+        return Err(SanError::Malformed);
+    }
+
+    // Castling O-O-O
+    if first == b'O' {
+        if core_bytes == b"O-O-O" {
+            return Ok((ParsedSan::Castle { kingside: false }, parsed_suffix));
+        }
+        return Err(SanError::Malformed);
     }
 
     // Piece move: ^[NBRQK]([a-h])?([1-8])?(x)?([a-h][1-8])$
-    if let Some(role) = parse_piece_role(core_bytes[0]) {
-        let rest = &core_bytes[1..];
-        if rest.len() < 2 {
-            return Err(SanError::Malformed);
-        }
-        let to = parse_square(&rest[rest.len() - 2..]).ok_or(SanError::Malformed)?;
-        let mut prefix = &rest[..rest.len() - 2];
+    if let Some(role) = parse_piece_role(first) {
+        let to = parse_square_pair(core_bytes[clen - 2], core_bytes[clen - 1])
+            .ok_or(SanError::Malformed)?;
+        let mut prefix = &core_bytes[1..clen - 2];
         let is_capture = if prefix.last() == Some(&b'x') {
             prefix = &prefix[..prefix.len() - 1];
             true
@@ -183,20 +289,19 @@ fn parse_strict_san_grammar(token: &str) -> Result<(ParsedSan, Option<char>), Sa
         ));
     }
 
-    // Pawn move:
-    //   Quiet:   ^([a-h][1-8])(=([NBRQ]))?$
-    //   Capture: ^([a-h])x([a-h][1-8])(=([NBRQ]))?$
-    let (move_part, promotion) =
-        if core_bytes.len() >= 2 && core_bytes[core_bytes.len() - 2] == b'=' {
-            let promo = parse_promo_role(*core_bytes.last().unwrap()).ok_or(SanError::Malformed)?;
-            (&core_bytes[..core_bytes.len() - 2], Some(promo))
-        } else {
-            (core_bytes, None)
-        };
+    // Pawn move (capture and/or promotion):
+    //   Quiet promo:   ^([a-h][1-8])=([NBRQ])$
+    //   Capture:       ^([a-h])x([a-h][1-8])(=([NBRQ]))?$
+    let (move_part, promotion) = if clen >= 4 && core_bytes[clen - 2] == b'=' {
+        let promo = parse_promo_role(clast).ok_or(SanError::Malformed)?;
+        (&core_bytes[..clen - 2], Some(promo))
+    } else {
+        (core_bytes, None)
+    };
 
     match move_part.len() {
         2 => {
-            let to = parse_square(move_part).ok_or(SanError::Malformed)?;
+            let to = parse_square_pair(move_part[0], move_part[1]).ok_or(SanError::Malformed)?;
             Ok((
                 ParsedSan::Normal {
                     role: Role::Pawn,
@@ -214,7 +319,7 @@ fn parse_strict_san_grammar(token: &str) -> Result<(ParsedSan, Option<char>), Sa
             if move_part[1] != b'x' {
                 return Err(SanError::Malformed);
             }
-            let to = parse_square(&move_part[2..4]).ok_or(SanError::Malformed)?;
+            let to = parse_square_pair(move_part[2], move_part[3]).ok_or(SanError::Malformed)?;
             Ok((
                 ParsedSan::Normal {
                     role: Role::Pawn,
@@ -231,9 +336,21 @@ fn parse_strict_san_grammar(token: &str) -> Result<(ParsedSan, Option<char>), Sa
     }
 }
 
-/// Bitboard-targeted legal move lookup for parsed strict SAN (zero full-movegen).
-#[inline]
-fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanError> {
+/// Candidate set produced by bitboard attack lookup before legality filtering.
+#[derive(Copy, Clone, Debug)]
+enum CandidateSet {
+    Castle(Move),
+    Normal {
+        candidates: u64,
+        to: Square,
+        promotion: Option<Role>,
+        is_ep: bool,
+    },
+}
+
+/// Compute exact pseudo-legal origin bitboard for parsed strict SAN (zero full-movegen).
+#[inline(always)]
+fn find_candidates(board: &Board, parsed: ParsedSan) -> Result<CandidateSet, SanError> {
     let turn = board.turn();
 
     match parsed {
@@ -244,11 +361,7 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
             }
             let ksq = board.king_square(turn);
             let rsq = board.castling_rook_square(bit);
-            let candidate = Move::quiet(ksq, rsq);
-            if !board.is_legal(candidate) {
-                return Err(SanError::Illegal);
-            }
-            Ok(candidate)
+            Ok(CandidateSet::Castle(Move::quiet(ksq, rsq)))
         }
         ParsedSan::Normal {
             role,
@@ -263,13 +376,11 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
             let occ_us = board.occ_color(turn);
             let occ_them = board.occ_color(turn.other());
 
-            // Cannot land on own piece (castling is handled separately via ParsedSan::Castle).
             if (occ_us & to_bit) != 0 {
                 return Err(SanError::Illegal);
             }
 
             if role == Role::Pawn {
-                // Promotion rank check
                 let to_rank = to.rank();
                 let is_promo_rank = match turn {
                     Color::White => to_rank == 7,
@@ -280,16 +391,17 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
                 }
 
                 let pawns = board.piece_bb(turn, Role::Pawn);
+                let mut is_ep = false;
                 let mut candidates = if is_capture {
-                    // Must capture enemy piece on `to`, or legal en passant on `to`
-                    let target_ok = (occ_them & to_bit) != 0 || board.en_passant() == Some(to);
-                    if !target_ok {
+                    if (occ_them & to_bit) != 0 {
+                        PAWN_ATT[turn.other().index()][to_idx] & pawns
+                    } else if board.en_passant() == Some(to) {
+                        is_ep = true;
+                        PAWN_ATT[turn.other().index()][to_idx] & pawns
+                    } else {
                         return Err(SanError::Illegal);
                     }
-                    // Pawns of `turn` attacking `to` are on squares attacked from `to` by `turn.other()`
-                    PAWN_ATT[turn.other().index()][to_idx] & pawns
                 } else {
-                    // Quiet pawn push: destination must be empty
                     if (occ_them & to_bit) != 0 {
                         return Err(SanError::Illegal);
                     }
@@ -332,22 +444,17 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
                 if let Some(r) = from_rank {
                     candidates &= RANK_1_MASK << (r * 8);
                 }
-
-                let mut matched: Option<Move> = None;
-                while candidates != 0 {
-                    let from_sq = Square::new(pop_lsb(&mut candidates));
-                    let cand = Move::new(from_sq, to, promotion);
-                    if board.is_legal(cand) {
-                        if matched.is_some() {
-                            return Err(SanError::Ambiguous);
-                        }
-                        matched = Some(cand);
-                    }
+                if candidates == 0 {
+                    return Err(SanError::Illegal);
                 }
-                return matched.ok_or(SanError::Illegal);
+                return Ok(CandidateSet::Normal {
+                    candidates,
+                    to,
+                    promotion,
+                    is_ep,
+                });
             }
 
-            // Non-pawn piece: capture flag `x` must match occupancy of `to`
             let target_is_enemy = (occ_them & to_bit) != 0;
             if target_is_enemy != is_capture {
                 return Err(SanError::Illegal);
@@ -374,11 +481,43 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
             if let Some(r) = from_rank {
                 candidates &= RANK_1_MASK << (r * 8);
             }
+            if candidates == 0 {
+                return Err(SanError::Illegal);
+            }
 
+            Ok(CandidateSet::Normal {
+                candidates,
+                to,
+                promotion: None,
+                is_ep: false,
+            })
+        }
+    }
+}
+
+#[inline(always)]
+fn resolve_unique_legal_from_candidates(
+    board: &Board,
+    set: CandidateSet,
+) -> Result<Move, SanError> {
+    match set {
+        CandidateSet::Castle(mv) => {
+            if board.is_legal(mv) {
+                Ok(mv)
+            } else {
+                Err(SanError::Illegal)
+            }
+        }
+        CandidateSet::Normal {
+            mut candidates,
+            to,
+            promotion,
+            ..
+        } => {
             let mut matched: Option<Move> = None;
             while candidates != 0 {
                 let from_sq = Square::new(pop_lsb(&mut candidates));
-                let cand = Move::quiet(from_sq, to);
+                let cand = Move::new(from_sq, to, promotion);
                 if board.is_legal(cand) {
                     if matched.is_some() {
                         return Err(SanError::Ambiguous);
@@ -386,13 +525,12 @@ fn resolve_parsed_move(board: &Board, parsed: ParsedSan) -> Result<Move, SanErro
                     matched = Some(cand);
                 }
             }
-
             matched.ok_or(SanError::Illegal)
         }
     }
 }
 
-#[inline]
+#[inline(always)]
 fn validate_suffix(
     parsed_suffix: Option<char>,
     actual_suffix: Option<char>,
@@ -429,15 +567,16 @@ pub fn resolve_san_strict(
     token: &str,
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    let (parsed, parsed_suffix) = parse_strict_san_grammar(token)?;
-    let mv = resolve_parsed_move(board, parsed)?;
+    let (parsed, parsed_suffix) = parse_strict_san_grammar_bytes(token.as_bytes())?;
+    let set = find_candidates(board, parsed)?;
+    let mv = resolve_unique_legal_from_candidates(board, set)?;
 
     let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
         || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
 
     let actual_suffix = if needs_suffix_check {
         let mut after = *board;
-        after.play(mv).map_err(|_| SanError::Illegal)?;
+        after.make_move_checkered(mv);
         let actual = gigachess::san::check_mate_suffix(&after);
         validate_suffix(parsed_suffix, actual, suffix_policy)?;
         actual
@@ -452,43 +591,222 @@ pub fn resolve_san_strict(
     })
 }
 
-/// Resolve a strict Edwards 1994 SAN token and advance `board` in-place in a single `play()`.
+#[inline(always)]
+fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
+    board: &mut Board,
+    token_bytes: &[u8],
+    suffix_policy: SuffixPolicy,
+) -> Result<ResolvedSan, SanError> {
+    let (parsed, parsed_suffix) = parse_strict_san_grammar_bytes(token_bytes)?;
+    let set = find_candidates(board, parsed)?;
+
+    let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
+        || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
+
+    match set {
+        CandidateSet::Castle(mv) => {
+            if needs_suffix_check {
+                let undo = if MAINTAIN_CACHES {
+                    board.play(mv).map_err(|_| SanError::Illegal)?
+                } else {
+                    board.play_checkered(mv).map_err(|_| SanError::Illegal)?
+                };
+                let actual = gigachess::san::check_mate_suffix(board);
+                if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
+                    board.unmake_move(mv, undo);
+                    return Err(err);
+                }
+                Ok(ResolvedSan {
+                    mv,
+                    parsed_suffix,
+                    actual_suffix: actual,
+                })
+            } else {
+                if MAINTAIN_CACHES {
+                    board.play(mv).map_err(|_| SanError::Illegal)?;
+                } else {
+                    board.play_fast(mv).map_err(|_| SanError::Illegal)?;
+                }
+                Ok(ResolvedSan {
+                    mv,
+                    parsed_suffix,
+                    actual_suffix: None,
+                })
+            }
+        }
+        CandidateSet::Normal {
+            candidates,
+            to,
+            promotion,
+            is_ep,
+        } => {
+            // Single-candidate fast path (~96% of all chess moves): skip redundant `is_legal`
+            // and `is_pseudo_legal` re-verification.
+            if (candidates & (candidates - 1)) == 0 {
+                let from_sq = Square::new(candidates.trailing_zeros() as u8);
+                let cand = Move::new(from_sq, to, promotion);
+                if is_ep {
+                    if needs_suffix_check {
+                        let undo = if MAINTAIN_CACHES {
+                            board.play(cand).map_err(|_| SanError::Illegal)?
+                        } else {
+                            board.play_checkered(cand).map_err(|_| SanError::Illegal)?
+                        };
+                        let actual = gigachess::san::check_mate_suffix(board);
+                        if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
+                            board.unmake_move(cand, undo);
+                            return Err(err);
+                        }
+                        return Ok(ResolvedSan {
+                            mv: cand,
+                            parsed_suffix,
+                            actual_suffix: actual,
+                        });
+                    }
+                    if MAINTAIN_CACHES {
+                        board.play(cand).map_err(|_| SanError::Illegal)?;
+                    } else {
+                        board.play_fast(cand).map_err(|_| SanError::Illegal)?;
+                    }
+                    return Ok(ResolvedSan {
+                        mv: cand,
+                        parsed_suffix,
+                        actual_suffix: None,
+                    });
+                }
+
+                let mover = board.turn();
+                if needs_suffix_check {
+                    let undo = if MAINTAIN_CACHES {
+                        board.make_move_unchecked(cand)
+                    } else {
+                        board.make_move_checkered(cand)
+                    };
+                    if board.attackers_to(
+                        board.king_square(mover).index() as u8,
+                        mover.other(),
+                        board.occupied(),
+                    ) != 0
+                    {
+                        board.unmake_move(cand, undo);
+                        return Err(SanError::Illegal);
+                    }
+                    let actual = gigachess::san::check_mate_suffix(board);
+                    if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
+                        board.unmake_move(cand, undo);
+                        return Err(err);
+                    }
+                    return Ok(ResolvedSan {
+                        mv: cand,
+                        parsed_suffix,
+                        actual_suffix: actual,
+                    });
+                } else {
+                    let undo = if MAINTAIN_CACHES {
+                        board.make_move_unchecked(cand)
+                    } else {
+                        board.make_move_fast(cand)
+                    };
+                    if board.attackers_to(
+                        board.king_square(mover).index() as u8,
+                        mover.other(),
+                        board.occupied(),
+                    ) != 0
+                    {
+                        if MAINTAIN_CACHES {
+                            board.unmake_move(cand, undo);
+                        } else {
+                            board.unmake_move_fast(cand, undo);
+                        }
+                        return Err(SanError::Illegal);
+                    }
+                    return Ok(ResolvedSan {
+                        mv: cand,
+                        parsed_suffix,
+                        actual_suffix: None,
+                    });
+                }
+            }
+
+            // Multi-candidate path (~4% of moves): filter by legality to detect ambiguity
+            // (including pinned-piece disambiguation), then apply without re-checking legality.
+            let mv = resolve_unique_legal_from_candidates(
+                board,
+                CandidateSet::Normal {
+                    candidates,
+                    to,
+                    promotion,
+                    is_ep,
+                },
+            )?;
+
+            if needs_suffix_check {
+                let undo = if MAINTAIN_CACHES {
+                    board.make_move_unchecked(mv)
+                } else {
+                    board.make_move_checkered(mv)
+                };
+                let actual = gigachess::san::check_mate_suffix(board);
+                if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
+                    board.unmake_move(mv, undo);
+                    return Err(err);
+                }
+                Ok(ResolvedSan {
+                    mv,
+                    parsed_suffix,
+                    actual_suffix: actual,
+                })
+            } else {
+                if MAINTAIN_CACHES {
+                    board.make_move_unchecked(mv);
+                } else {
+                    board.make_move_fast(mv);
+                }
+                Ok(ResolvedSan {
+                    mv,
+                    parsed_suffix,
+                    actual_suffix: None,
+                })
+            }
+        }
+    }
+}
+
+/// Resolve a strict Edwards 1994 SAN byte slice and advance `board` in-place while
+/// maintaining the incremental Zobrist hash (compatible with `Board::to_board96()`).
 ///
-/// If suffix validation fails, `board` is restored to its pre-move state before returning `Err`.
+/// Leaves `board` unchanged on any error (including [`SanError::InvalidSuffix`]).
+#[inline]
+pub fn resolve_san_strict_and_play_bytes(
+    board: &mut Board,
+    token_bytes: &[u8],
+    suffix_policy: SuffixPolicy,
+) -> Result<ResolvedSan, SanError> {
+    resolve_san_strict_and_play_impl::<true>(board, token_bytes, suffix_policy)
+}
+
+/// Resolve a strict Edwards 1994 SAN byte slice and advance `board` in-place using
+/// hash-free `make_move_fast` / `make_move_checkered` (`play_fast` / `play_checkered`).
+///
+/// Faster than [`resolve_san_strict_and_play_bytes`] when callers do not need incremental
+/// Zobrist hashes or `Board::to_board96()` on intermediate plies.
+/// Leaves `board` unchanged on any error (including [`SanError::InvalidSuffix`]).
+#[inline]
+pub fn resolve_san_strict_and_play_fast_bytes(
+    board: &mut Board,
+    token_bytes: &[u8],
+    suffix_policy: SuffixPolicy,
+) -> Result<ResolvedSan, SanError> {
+    resolve_san_strict_and_play_impl::<false>(board, token_bytes, suffix_policy)
+}
+
+/// Resolve a strict Edwards 1994 SAN string token and advance `board` in-place while
+/// maintaining the incremental Zobrist hash.
+#[inline]
 pub fn resolve_san_strict_and_play(
     board: &mut Board,
     token: &str,
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    let (parsed, parsed_suffix) = parse_strict_san_grammar(token)?;
-    let mv = resolve_parsed_move(board, parsed)?;
-
-    let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
-        || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
-
-    let pre = if needs_suffix_check {
-        Some(*board)
-    } else {
-        None
-    };
-    board.play(mv).map_err(|_| SanError::Illegal)?;
-
-    let actual_suffix = if needs_suffix_check {
-        let actual = gigachess::san::check_mate_suffix(board);
-        if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
-            if let Some(saved) = pre {
-                *board = saved;
-            }
-            return Err(err);
-        }
-        actual
-    } else {
-        None
-    };
-
-    Ok(ResolvedSan {
-        mv,
-        parsed_suffix,
-        actual_suffix,
-    })
+    resolve_san_strict_and_play_impl::<true>(board, token.as_bytes(), suffix_policy)
 }
