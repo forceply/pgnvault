@@ -194,13 +194,6 @@ const fn swar_splat(b: u8) -> u64 {
     (b as u64).wrapping_mul(SWAR_LO)
 }
 
-/// Borrow-free exact lane-wise zero detection across all 8 bytes of a `u64`.
-/// Sets bit 7 of lane `k` iff byte `k` of `x` is `0x00`, with zero cross-lane interference.
-#[inline(always)]
-const fn swar_has_zero_exact(x: u64) -> u64 {
-    !(((x & SWAR_7F) + SWAR_7F) | x) & SWAR_HI
-}
-
 /// Unmasked SWAR zero-byte term (`(x - 0x01..01) & !x`).
 /// When ORed across predicates and masked once with `SWAR_HI`, the lowest set bit
 /// (`trailing_zeros() >> 3`) identifies the exact first matching byte lane with zero
@@ -284,139 +277,136 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Fast linear-stride 8-byte SWAR block skipper across consecutive canonical tag lines
-/// (`[...]\r?\n`) starting at `bytes[0] == b'['`.
+/// Hybrid 32-byte SIMD + linear-stride 64-bit SWAR quote-parity block skipper across
+/// consecutive canonical ASCII tag lines (`[...]\n` or `[...]\r\n`) starting at `bytes[0] == b'['`.
 ///
 /// Guarantees 100% exactness for `P0` structural scanning (`N01`/`N02`/`N03`/`N09`):
-/// - Stops before any line containing `0x00`, `\\`, multiple `]` bytes, missing `]` at EOL,
-///   or odd quote count before `]`.
-/// - Uses fixed `pos += 8` linear stride with borrow-free exact SWAR zero detection and XOR
-///   quote parity (zero `popcnt`, high OOO ILP across wide x86_64 and ARM64 pipelines).
-/// - Safe for streaming chunks (`!IS_EOF`): only consumes lines whose terminating `\n` is
-///   strictly inside `bytes`.
+/// - The 32-byte lane-wise SIMD pass checks every byte in `[pos..pos+32]` in parallel
+///   (auto-vectorizing to SSE2/AVX2 `pcmpeqb`+`pmovmskb` on x86_64 and NEON `cmeq` on ARM64):
+///   - rejects `0x00`, `>= 0x80` (guarantees pure ASCII for the SWAR check), and `\\`;
+///   - requires every `]` to be `"]\n` and every `\n` to be `]\n[` (stopping before `\n\n`).
+/// - Four branchless 8-byte SWAR words verify exact quote parity (`in_q == 0`) at every `\n`
+///   via prefix-XOR (`p ^= p<<8; p ^= p<<16; p ^= p<<32`), ruling out multi-line quote cancel-out.
+/// - Strictly linear stride (`pos += 32`) with zero pointer chasing and zero per-line branches.
+/// - Safe for streaming chunks (`!IS_EOF`): only commits lines whose terminating `\n` lies
+///   strictly inside `bytes`; an exact canonical finisher handles the final 1–2 tags before
+///   `\n\n`, CRLF lines, and `< 33`-byte tails.
 ///
 /// Returns `(bytes_consumed, last_non_ws_end, tags_skipped)`.
 #[inline]
 pub fn skip_canonical_tag_block(bytes: &[u8], max_tags: usize) -> (usize, usize, usize) {
     const REP_Q: u64 = swar_splat(b'"');
-    const REP_BS: u64 = swar_splat(b'\\');
     const REP_NL: u64 = swar_splat(b'\n');
-    const REP_RB: u64 = swar_splat(b']');
 
     let len = bytes.len();
-    if len < 4 || bytes[0] != b'[' || max_tags == 0 {
+    if len < 3 || bytes[0] != b'[' || max_tags == 0 {
         return (0, 0, 0);
     }
 
-    let mut pos = 0usize;
-    let mut line_start = 0usize;
-    let mut last_good_end = 0usize;
-    let mut last_non_ws_end = 0usize;
+    let mut pos = 1usize;
     let mut tags = 0usize;
+    let mut prev_in_q = 0u64; // 0 or u64::MAX
 
-    let mut q_parity = 0u64;
-    let mut rb_count = 0u32;
-    let mut rb_pos = 0usize;
+    while pos + 33 <= len {
+        let prev: &[u8; 32] = bytes[pos - 1..pos + 31].try_into().unwrap();
+        let curr: &[u8; 32] = bytes[pos..pos + 32].try_into().unwrap();
+        let next: &[u8; 32] = bytes[pos + 1..pos + 33].try_into().unwrap();
 
-    while pos + 8 <= len {
-        let w = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
-        let z0 = swar_has_zero_exact(w);
-        let z_bs = swar_has_zero_exact(w ^ REP_BS);
-        if (z0 | z_bs) != 0 {
-            return (last_good_end, last_non_ws_end, tags);
+        let mut bad = 0u8;
+        let mut nl_cnt = 0u8;
+        for k in 0..32 {
+            let p = prev[k];
+            let c = curr[k];
+            let n = next[k];
+            let is_nl = c == b'\n';
+            let is_rb = c == b']';
+            let b0 = (c.wrapping_sub(1) >= 0x7F) | (c == b'\\');
+            let b_nl = is_nl & ((p != b']') | (n != b'['));
+            let b_rb = is_rb & ((p != b'"') | (n != b'\n'));
+            bad |= u8::from(b0 | b_nl | b_rb);
+            nl_cnt += u8::from(is_nl);
         }
-        let z_q = swar_has_zero_exact(w ^ REP_Q);
-        let z_rb = swar_has_zero_exact(w ^ REP_RB);
-        let mut z_nl = swar_has_zero_exact(w ^ REP_NL);
-
-        if (z_nl | z_rb) == 0 {
-            q_parity ^= z_q;
-            pos += 8;
-            continue;
-        }
-
-        if z_nl == 0 {
-            q_parity ^= z_q;
-            if (z_rb & (z_rb - 1)) != 0 || rb_count != 0 {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-            rb_count = 1;
-            rb_pos = pos + (z_rb.trailing_zeros() >> 3) as usize;
-            pos += 8;
-            continue;
+        if bad != 0 || tags + nl_cnt as usize > max_tags {
+            break;
         }
 
-        let mut prev_bit = 0u32;
-        while z_nl != 0 {
-            let nl_bit = z_nl.trailing_zeros();
-            let lane = (nl_bit >> 3) as usize;
-            let before_nl = (1u64 << nl_bit).wrapping_sub(1);
-            let since_prev = if prev_bit == 0 {
-                u64::MAX
-            } else {
-                !((1u64 << prev_bit).wrapping_sub(1))
-            };
-            let seg_mask = before_nl & since_prev;
-
-            let seg_q = z_q & seg_mask;
-            let seg_rb = z_rb & seg_mask;
-
-            let p = q_parity ^ seg_q;
-            let p = p ^ (p >> 32);
-            let p = p ^ (p >> 16);
-            let p = p ^ (p >> 8);
-            let odd_q = (p & 0x80) != 0;
-
-            let nl_pos = pos + lane;
-            let eol = if nl_pos > line_start && bytes[nl_pos - 1] == b'\r' {
-                nl_pos - 1
-            } else {
-                nl_pos
-            };
-
-            let seg_rb_ok = if seg_rb == 0 {
-                rb_count == 1 && rb_pos + 1 == eol
-            } else {
-                rb_count == 0
-                    && (seg_rb & (seg_rb - 1)) == 0
-                    && (pos + (seg_rb.trailing_zeros() >> 3) as usize) + 1 == eol
-            };
-
-            if odd_q || !seg_rb_ok || eol < line_start + 2 {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-
-            tags += 1;
-            last_good_end = nl_pos + 1;
-            last_non_ws_end = eol;
-
-            if tags >= max_tags || last_good_end >= len || bytes[last_good_end] != b'[' {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-
-            line_start = last_good_end;
-            q_parity = 0;
-            rb_count = 0;
-            prev_bit = nl_bit + 1;
-            z_nl &= z_nl - 1;
+        // Exact per-newline quote-parity check across the 4 u64 words (pure ASCII guaranteed above)
+        let mut bad_q = 0u64;
+        let mut carry = prev_in_q;
+        let mut w_off = 0usize;
+        while w_off < 32 {
+            let w = u64::from_le_bytes(curr[w_off..w_off + 8].try_into().unwrap());
+            let z_q = !(w ^ REP_Q).wrapping_add(SWAR_7F) & SWAR_HI;
+            let z_nl = !(w ^ REP_NL).wrapping_add(SWAR_7F) & SWAR_HI;
+            let mut p = z_q;
+            p ^= p << 8;
+            p ^= p << 16;
+            p ^= p << 32;
+            let in_q = p ^ carry;
+            bad_q |= in_q & z_nl;
+            carry = ((in_q as i64) >> 63) as u64;
+            w_off += 8;
+        }
+        if bad_q != 0 {
+            break;
         }
 
-        if prev_bit < 64 {
-            let rem_mask = !((1u64 << prev_bit).wrapping_sub(1));
-            q_parity = z_q & rem_mask;
-            let rem_rb = z_rb & rem_mask;
-            if rem_rb != 0 {
-                if (rem_rb & (rem_rb - 1)) != 0 {
-                    return (last_good_end, last_non_ws_end, tags);
-                }
-                rb_count = 1;
-                rb_pos = pos + (rem_rb.trailing_zeros() >> 3) as usize;
-            }
-        }
-        pos += 8;
+        tags += nl_cnt as usize;
+        prev_in_q = carry;
+        pos += 32;
     }
 
-    (last_good_end, last_non_ws_end, tags)
+    // Back up to the last committed '\n' (once per tag block, avg ~16 bytes)
+    let (mut good_end, mut good_non_ws) = if tags > 0 {
+        let mut back = pos;
+        while back > 0 && bytes[back - 1] != b'\n' {
+            back -= 1;
+        }
+        (back, back - 1)
+    } else {
+        (0, 0)
+    };
+
+    // Exact canonical ASCII finisher for the last 1–2 tags before `\n\n`, CRLF, and short tails
+    while tags < max_tags && good_end < len && bytes[good_end] == b'[' {
+        let mut p = good_end + 1;
+        let mut in_quote = false;
+        let mut rb_at = usize::MAX;
+        let mut ok_line = false;
+        while p < len {
+            let b = bytes[p];
+            if b == 0 || b == b'\\' || b >= 0x80 {
+                break;
+            }
+            if b == b'"' {
+                in_quote = !in_quote;
+            } else if b == b']' {
+                if in_quote || rb_at != usize::MAX {
+                    break;
+                }
+                rb_at = p;
+            } else if b == b'\n' {
+                let eol = if p > good_end && bytes[p - 1] == b'\r' {
+                    p - 1
+                } else {
+                    p
+                };
+                if !in_quote && rb_at != usize::MAX && rb_at + 1 == eol && eol >= good_end + 2 {
+                    ok_line = true;
+                    tags += 1;
+                    good_end = p + 1;
+                    good_non_ws = eol;
+                }
+                break;
+            }
+            p += 1;
+        }
+        if !ok_line {
+            break;
+        }
+    }
+
+    (good_end, good_non_ws, tags)
 }
 
 /// Auto-vectorized 3-predicate 32-byte SIMD scan inside `P0` movetext at `rav_depth == 0`,
