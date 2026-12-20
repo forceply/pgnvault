@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use crate::fastscan::{
     TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
-    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_fast_end,
-    find_tag_outer_special, find_tag_quote_special,
+    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_outer_special,
+    find_tag_quote_special, skip_canonical_tag_block,
 };
 use crate::policy::{
     BudgetDimension, ByteSpan, CancelToken, CoverageLevel, CoverageReport, Diagnostic,
@@ -375,16 +375,77 @@ where
             break;
         }
 
-        // Fast SWAR movetext loop when inside movetext
+        // Fast SWAR movetext loop when inside movetext (with inline O-O castling dash skip)
         if in_record && in_movetext {
-            let adv = if rav_depth == 0 {
-                find_p0_movetext_special_depth0(&input[pos..])
+            if rav_depth == 0 {
+                loop {
+                    pos += find_p0_movetext_special_depth0(&input[pos..]);
+                    if pos >= total {
+                        break;
+                    }
+                    if input[pos] == b'-' {
+                        // Fast reject castling (`O-O`, `O-O-O`) and non-result dashes (~65% of dashes)
+                        if pos == 0 || !matches!(input[pos - 1], b'1' | b'0' | b'2') {
+                            pos += 1;
+                            continue;
+                        }
+                        if let Some((marker, end_pos)) =
+                            match_termination_at_dash(input, pos, rec_start)
+                        {
+                            pos = end_pos;
+                            rec_last_non_ws_end = end_pos;
+                            let id = RecordId(next_record_id);
+                            let status = if rec_had_error {
+                                report.error_records += 1;
+                                RecordStatus::RecoveredWithErrors(Some(marker))
+                            } else {
+                                RecordStatus::Terminated(marker)
+                            };
+                            let span = RecordSpan {
+                                id,
+                                preceding_gap: ByteSpan::new(gap_start as u64, rec_start as u64),
+                                trimmed_range: ByteSpan::new(
+                                    rec_start as u64,
+                                    rec_last_non_ws_end as u64,
+                                ),
+                                status,
+                                coverage: CoverageLevel::StructuralOnly,
+                            };
+                            report.committed_records += 1;
+                            next_record_id += 1;
+                            gap_start = rec_last_non_ws_end;
+                            in_record = false;
+                            in_movetext = false;
+                            rec_had_error = false;
+                            rec_had_unclosed = false;
+                            tag_count = 0;
+
+                            if observer(span).is_break() {
+                                report.observer_stopped = true;
+                                report.consumed_bytes = rec_last_non_ws_end as u64;
+                                return (
+                                    ByteSpan::new(rec_last_non_ws_end as u64, total as u64),
+                                    report,
+                                );
+                            }
+                            while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                                pos += 1;
+                            }
+                            break;
+                        }
+                        pos += 1;
+                        continue;
+                    }
+                    break;
+                }
+                if !in_record || pos >= total {
+                    continue;
+                }
             } else {
-                find_p0_movetext_special_nested(&input[pos..])
-            };
-            pos += adv;
-            if pos >= total {
-                break;
+                pos += find_p0_movetext_special_nested(&input[pos..]);
+                if pos >= total {
+                    break;
+                }
             }
             let b = input[pos];
             match b {
@@ -400,49 +461,7 @@ where
                     break;
                 }
                 b'-' => {
-                    // Only reachable at rav_depth == 0
-                    if let Some((marker, end_pos)) =
-                        match_termination_at_dash(input, pos, rec_start)
-                    {
-                        pos = end_pos;
-                        rec_last_non_ws_end = end_pos;
-                        let id = RecordId(next_record_id);
-                        let status = if rec_had_error {
-                            report.error_records += 1;
-                            RecordStatus::RecoveredWithErrors(Some(marker))
-                        } else {
-                            RecordStatus::Terminated(marker)
-                        };
-                        let span = RecordSpan {
-                            id,
-                            preceding_gap: ByteSpan::new(gap_start as u64, rec_start as u64),
-                            trimmed_range: ByteSpan::new(
-                                rec_start as u64,
-                                rec_last_non_ws_end as u64,
-                            ),
-                            status,
-                            coverage: CoverageLevel::StructuralOnly,
-                        };
-                        report.committed_records += 1;
-                        next_record_id += 1;
-                        gap_start = rec_last_non_ws_end;
-                        in_record = false;
-                        in_movetext = false;
-                        rec_had_error = false;
-                        rec_had_unclosed = false;
-                        tag_count = 0;
-
-                        if observer(span).is_break() {
-                            report.observer_stopped = true;
-                            report.consumed_bytes = rec_last_non_ws_end as u64;
-                            return (
-                                ByteSpan::new(rec_last_non_ws_end as u64, total as u64),
-                                report,
-                            );
-                        }
-                    } else {
-                        pos += 1;
-                    }
+                    pos += 1;
                     continue;
                 }
                 b'*' => {
@@ -799,27 +818,20 @@ where
                 tag_count = 0;
             }
 
-            // Fast-skip consecutive single-line canonical tags (`[Name "Value"]\n`) in one SIMD pass each
-            if cancel.is_none() {
-                while pos < total && input[pos] == b'[' && tag_count < max_tags {
-                    let (rel, odd_quotes) = find_tag_fast_end(&input[pos + 1..]);
-                    let stop = pos + 1 + rel;
-                    if stop < total && input[stop] == b']' && !odd_quotes {
-                        tag_count += 1;
-                        pos = stop + 1;
-                        rec_last_non_ws_end = pos;
-                        if pos < total && input[pos] == b'\r' {
-                            pos += 1;
-                        }
-                        if pos < total && input[pos] == b'\n' {
-                            pos += 1;
-                        }
-                    } else {
-                        break;
+            // Fast-skip an entire consecutive block of canonical tag lines in one 8-byte SWAR pass
+            if cancel.is_none() && tag_count < max_tags {
+                let (consumed, last_end, skipped) =
+                    skip_canonical_tag_block(&input[pos..], max_tags - tag_count);
+                if skipped > 0 {
+                    tag_count += skipped;
+                    rec_last_non_ws_end = pos + last_end;
+                    pos += consumed;
+                    while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                        pos += 1;
                     }
-                }
-                if pos >= total || input[pos] != b'[' {
-                    continue;
+                    if pos >= total || input[pos] != b'[' {
+                        continue;
+                    }
                 }
             }
 
