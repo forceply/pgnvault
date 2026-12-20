@@ -1535,3 +1535,111 @@ fn driver_mutation_replace_refreshes_metadata_index_and_q0_q3_parity() {
     assert_eq!(results[0], results[1]);
     assert_eq!(results[1], results[2]);
 }
+
+#[test]
+fn driver_mutation_replace_record_updates_attributes_and_preserves_query_parity() {
+    use chessdb::metadata::{NumberField, PlayerSide, RatingKind};
+    use chessdb::query::Eligibility;
+    use chessdb::record::Entity;
+    use chessdb::record::records::RecordKind;
+    use chessdb::write::{DurableBatchWriter, Mutation};
+    use pgnvault_driver::DriverIngestConfig;
+
+    let pgn = concat!(
+        "[Event \"Candidates 2026\"]\n[Site \"Berlin\"]\n[Date \"2026.04.01\"]\n[Round \"1\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"2750\"]\n[BlackElo \"2680\"]\n[ECO \"E60\"]\n[Result \"1-0\"]\n\n1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 1-0\n\n",
+        "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
+    );
+
+    let compact_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
+    let ckpt_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
+            .unwrap();
+    let full_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
+            .unwrap();
+
+    let cancel = Cancel::default();
+    let req = PageRequest::new(10).unwrap();
+
+    let q_games_only = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::White,
+        value: "Sigma".into(),
+        mode: TextMatch::Exact,
+    })))
+    .with_eligibility(Eligibility::Games);
+
+    let q_analysis = Query::new(
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::Event,
+            value: "Engine Lab".into(),
+            mode: TextMatch::Exact,
+        }))
+        .and(Expr::atom(RecordAtom::Metadata(MetadataAtom::Number {
+            field: NumberField::Year,
+            min: Some(2026),
+            max: Some(2026),
+        })))
+        .and(Expr::atom(RecordAtom::Metadata(MetadataAtom::Rating {
+            side: PlayerSide::White,
+            kind: RatingKind::ELO,
+            min: Some(2850),
+            max: None,
+        }))),
+    )
+    .with_eligibility(Eligibility::GamesAndAnalysis);
+
+    let mut results = Vec::new();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let mut rec = db
+            .read(&cancel, |s| {
+                let mut scratch = ();
+                let rr = s.read_record(GameId(0), &mut scratch)?;
+                Ok::<_, chessdb::record::Error>(rr.record)
+            })
+            .unwrap();
+
+        rec.game.header.white = Entity {
+            id: None,
+            name: Some("Sigma".into()),
+        };
+        rec.game.header.event = Entity {
+            id: None,
+            name: Some("Engine Lab".into()),
+        };
+        rec.game.header.white_elo = chessdb::metadata::Fact::Value(2900);
+        rec.attributes.kind = RecordKind::Analysis;
+
+        let snap = db.snapshot();
+        let _ = db
+            .commit_batch(snap, vec![Mutation::ReplaceRecord(rec)], &cancel)
+            .unwrap();
+
+        let out = db
+            .read(&cancel, |s| {
+                let attr_kind = {
+                    let mut scratch = ();
+                    s.read_record(GameId(0), &mut scratch)?
+                        .record
+                        .attributes
+                        .kind
+                };
+                let c_games = s.query_count(&q_games_only)?;
+                let p_games = s.page(&q_games_only, &req, Cancellation::default())?;
+                let c_analysis = s.query_count(&q_analysis)?;
+                let p_analysis = s.page(&q_analysis, &req, Cancellation::default())?;
+                Ok::<_, chessdb::record::Error>((
+                    attr_kind,
+                    (c_games, p_games.ids),
+                    (c_analysis, p_analysis.ids),
+                ))
+            })
+            .unwrap();
+        results.push(out);
+    }
+
+    let expected = (RecordKind::Analysis, (0, Vec::new()), (1, vec![GameId(0)]));
+    assert_eq!(results[0], expected);
+    assert_eq!(results[0], results[1]);
+    assert_eq!(results[1], results[2]);
+}
