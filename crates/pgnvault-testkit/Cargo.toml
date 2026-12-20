@@ -17,6 +17,8 @@ chessdb-exec = { workspace = true }
 
 [dev-dependencies]
 chessdb-conformance = { workspace = true }
+flate2 = { workspace = true }
+ruzstd = { workspace = true }
 
 [[bench]]
 name = "throughput_bench"

@@ -328,7 +328,7 @@ struct LineBuilder {
     line: Line,
 }
 
-fn flatten_line_variations(
+pub(crate) fn flatten_line_variations(
     line: &Line,
     path: &mut Vec<u32>,
     out_vars: &mut Vec<(Vec<u32>, Vec<u16>)>,
@@ -619,6 +619,7 @@ pub fn build_indexed_record(
         "Source",
         "FEN",
         "SetUp",
+        crate::serializer::RECORD_KIND_TAG,
     ];
     let mut extra_tags = BTreeMap::new();
     for t in &tags {
@@ -664,6 +665,11 @@ pub fn build_indexed_record(
     let mut attributes = RecordAttributes::authored(&game)?;
     attributes.annotator = non_empty_opt(get_tag("Annotator")?);
     attributes.source = non_empty_opt(get_tag("Source")?);
+    if let Some(kind_tag) = get_tag(crate::serializer::RECORD_KIND_TAG)?
+        && kind_tag.eq_ignore_ascii_case("analysis")
+    {
+        attributes.kind = chessdb::record::records::RecordKind::Analysis;
+    }
 
     let playable = PlayableRecord { game, attributes };
 

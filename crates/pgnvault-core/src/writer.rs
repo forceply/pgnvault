@@ -2,13 +2,13 @@
 
 use std::io::{self, Write};
 
-use gigachess::Board;
+use gigachess::{Board, Variant};
 
 use crate::lex::{LexEvent, lex_record};
-use crate::policy::{GameTermination, LexMode, RecordId};
+use crate::policy::{GameTermination, LexMode, ParseMode, RecordId, VariantMode};
 use crate::replay::ReplayConfig;
 use crate::san::resolve_san_strict;
-use crate::scan::{OwnedTag, PartitionSummary};
+use crate::scan::{OwnedTag, PartitionSummary, select_tag_value};
 
 /// Edwards 1994 §9 Seven Tag Roster (STR) canonical tag order.
 pub const STR_TAG_ORDER: [&str; 7] = ["Event", "Site", "Date", "Round", "White", "Black", "Result"];
@@ -102,6 +102,32 @@ fn termination_str(t: GameTermination) -> &'static str {
     }
 }
 
+fn detect_writer_variant(tags: &[OwnedTag], replay_config: &ReplayConfig) -> Variant {
+    let policy = replay_config.parse_options.duplicate_tag_policy;
+    match replay_config.variant_mode {
+        VariantMode::Standard => Variant::Standard,
+        VariantMode::Chess960 => Variant::Chess960,
+        VariantMode::AutoFromTag => {
+            if let Ok(Some(val)) = select_tag_value(tags, "Variant", policy) {
+                let lower = val.to_ascii_lowercase();
+                if lower.contains("960") || lower.contains("fischer") {
+                    return Variant::Chess960;
+                }
+            }
+            if let Ok(Some(fen)) = select_tag_value(tags, "FEN", policy)
+                && let Some(castling) = fen.split_whitespace().nth(2)
+                && castling.bytes().any(|b| {
+                    matches!(b, b'A'..=b'H' | b'a'..=b'h')
+                        && !matches!(b, b'K' | b'Q' | b'k' | b'q')
+                })
+            {
+                return Variant::Chess960;
+            }
+            Variant::Standard
+        }
+    }
+}
+
 /// Canonical Edwards 1994 §9 PGN writer (`N07`, profile `P6`).
 pub struct CanonicalWriter {
     config: CanonicalWriterConfig,
@@ -118,6 +144,7 @@ impl CanonicalWriter {
     /// - Canonical SAN rendered via `gigachess::san::move_to_san`.
     /// - Numeric `$N` NAGs (symbolic `!`..`?!` normalized to `$1`..`$6`).
     /// - Single spaces and `max_line_width` wrapping with configured `LineEnding`.
+    /// - Propagates lex, FEN, and (in `ParseMode::Strict`) SAN errors explicitly without fallback.
     pub fn write_record_from_source<W: Write>(
         &self,
         record_bytes: &[u8],
@@ -169,23 +196,51 @@ impl CanonicalWriter {
             }
         }
 
-        for t in &ordered_tags {
-            write!(out, "[{} \"{}\"]{}", t.name, escape_tag_value(&t.value), nl)?;
-        }
-        if !ordered_tags.is_empty() {
-            out.write_all(nl.as_bytes())?;
-        }
+        // Resolve starting board for canonical SAN generation before emitting output
+        let policy = replay_config.parse_options.duplicate_tag_policy;
+        let variant = detect_writer_variant(&all_tags, replay_config);
+        let setup_val = select_tag_value(&all_tags, "SetUp", policy)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "duplicate SetUp tag"))?;
+        let fen_val = select_tag_value(&all_tags, "FEN", policy)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "duplicate FEN tag"))?;
 
-        // Resolve starting board for canonical SAN generation
-        let mut start_board = Board::startpos();
-        if let Some(fen_tag) = ordered_tags.iter().find(|t| t.name == "FEN")
-            && let Ok(b) =
-                gigachess::fen::parse_fen_with_variant(&fen_tag.value, gigachess::Variant::Standard)
-        {
-            start_board = b;
-        }
+        let start_board = match (setup_val, fen_val) {
+            (Some("1"), Some(fen)) => gigachess::fen::parse_fen_with_variant(fen, variant)
+                .map_err(|e| {
+                    io::Error::new(io::ErrorKind::InvalidData, format!("invalid FEN: {e}"))
+                })?,
+            (Some("1"), None) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "[SetUp \"1\"] without [FEN]",
+                ));
+            }
+            (None | Some("0"), Some(fen)) => {
+                if replay_config.parse_options.parse_mode == ParseMode::Strict {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "[FEN] without [SetUp \"1\"]",
+                    ));
+                }
+                gigachess::fen::parse_fen_with_variant(fen, variant).map_err(|e| {
+                    io::Error::new(io::ErrorKind::InvalidData, format!("invalid FEN: {e}"))
+                })?
+            }
+            (_, None) => Board::startpos(),
+            (Some(_), Some(fen)) => {
+                if replay_config.parse_options.parse_mode == ParseMode::Strict {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "unexpected [SetUp] with [FEN]",
+                    ));
+                }
+                gigachess::fen::parse_fen_with_variant(fen, variant).map_err(|e| {
+                    io::Error::new(io::ErrorKind::InvalidData, format!("invalid FEN: {e}"))
+                })?
+            }
+        };
 
-        // Build movetext tokens
+        // Build movetext tokens before writing to `out` so failures never emit partial records
         let mut tokens: Vec<String> = Vec::new();
         let mut stack: Vec<(Board, Board, bool)> = vec![(start_board, start_board, true)];
         let mut result_marker: Option<GameTermination> = None;
@@ -204,24 +259,41 @@ impl CanonicalWriter {
                     }
                     *need_black_num = false;
 
-                    let canonical = if let Ok(res) =
-                        resolve_san_strict(board, text, replay_config.suffix_policy)
-                    {
-                        let s = gigachess::san::move_to_san(board, res.mv)
-                            .map(|cs| cs.to_string())
-                            .unwrap_or_else(|| text.clone());
-                        *pre = *board;
-                        let _ = board.play(res.mv);
-                        s
-                    } else {
-                        text.clone()
-                    };
-                    tokens.push(canonical);
+                    match resolve_san_strict(board, text, replay_config.suffix_policy) {
+                        Ok(res) => {
+                            let s = gigachess::san::move_to_san(board, res.mv)
+                                .map(|cs| cs.to_string())
+                                .ok_or_else(|| {
+                                    io::Error::new(
+                                        io::ErrorKind::InvalidData,
+                                        format!("failed formatting SAN for `{text}`"),
+                                    )
+                                })?;
+                            *pre = *board;
+                            let _ = board.play(res.mv);
+                            tokens.push(s);
+                        }
+                        Err(e) => {
+                            if replay_config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(io::Error::new(
+                                    io::ErrorKind::InvalidData,
+                                    format!("SAN `{text}` failed during canonical write: {e:?}"),
+                                ));
+                            }
+                            tokens.push(text.clone());
+                        }
+                    }
                 }
                 LexEvent::Nag { code, .. } => {
                     tokens.push(format!("${code}"));
                 }
                 LexEvent::Comment { text, .. } => {
+                    if text.contains('}') {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "comment contains unrepresentable `}` delimiter",
+                        ));
+                    }
                     tokens.push(format!("{{{text}}}"));
                     if let Some((_, _, need_black)) = stack.last_mut() {
                         *need_black = true;
@@ -251,13 +323,21 @@ impl CanonicalWriter {
             tokens.push(termination_str(m).into());
         }
 
+        for t in &ordered_tags {
+            write!(out, "[{} \"{}\"]{}", t.name, escape_tag_value(&t.value), nl)?;
+        }
+        if !ordered_tags.is_empty() {
+            out.write_all(nl.as_bytes())?;
+        }
+
         // Emit tokens with max_line_width wrapping
         let mut col = 0usize;
+        let max_width = self.config.max_line_width.max(1);
         for tok in &tokens {
             if col == 0 {
                 out.write_all(tok.as_bytes())?;
                 col = tok.len();
-            } else if col + 1 + tok.len() > self.config.max_line_width {
+            } else if col + 1 + tok.len() > max_width {
                 out.write_all(nl.as_bytes())?;
                 out.write_all(tok.as_bytes())?;
                 col = tok.len();

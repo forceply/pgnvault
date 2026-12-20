@@ -49,8 +49,10 @@ pub use scan::{
     UTF8_BOM, extract_record_tags, scan_partition, scan_partition_with_observer, select_tag_value,
 };
 pub use source::{
-    CertifiedGzipReader, CertifiedZstdRawReader, CompressionCodec, InputForm, scan_gzip_stream,
+    CertifiedGzipReader, CertifiedZstdRawReader, CertifiedZstdReader, CompressionCodec,
+    CompressionLimits, InputForm, scan_gzip_stream, scan_gzip_stream_with_limits,
     scan_partition_reader, scan_partition_reader_with_observer, scan_zstd_raw_stream,
+    scan_zstd_stream, scan_zstd_stream_with_limits,
 };
 pub use stats::{StatsCounters, compute_stats, count_record_stats};
 pub use stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_checked, visit_pgn_reader};
