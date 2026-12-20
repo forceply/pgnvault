@@ -382,8 +382,8 @@ struct DatabaseState {
 
 /// Direct PGN `ChessDB` database handle (`N11`).
 ///
-/// - Memory-only handles constructed via [`PgnDatabase::from_bytes*`] or
-///   [`PgnDatabase::from_reader*`] are strictly read-only (`max_batch_size() == None`,
+/// - Memory-only handles constructed via [`PgnDatabase::from_bytes`] or
+///   [`PgnDatabase::from_reader`] are strictly read-only (`max_batch_size() == None`,
 ///   mutating calls return `Error::ReadOnly`) and never claim false durability.
 /// - File-backed handles opened via [`PgnDatabase::open_path`] or
 ///   [`PgnDatabase::open_with_workspace`] support durable, atomic, crash-recoverable,
