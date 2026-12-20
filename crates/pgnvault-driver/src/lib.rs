@@ -8,11 +8,14 @@
 
 pub mod record_map;
 
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use chessdb::annotation::{Inventory, Predicate as AnnotationPredicate};
 use chessdb::lifecycle::{RecordState, StateSelection};
-use chessdb::metadata::{EcoScheme, Field, NumberField, PlayerSide, RatingKind, TextField};
+use chessdb::metadata::{
+    EcoScheme, Fact, Field, MetadataView, NumberField, PlayerSide, RatingKind, TextField,
+};
 use chessdb::profile::{Profile, SupportedProfile};
 use chessdb::query::{
     BoardAtom, Cancellation, Eligibility, ExactPosition, ExplorerRow, MoveLabels, OpeningRows,
@@ -205,6 +208,54 @@ impl DriverIngestConfig {
     }
 }
 
+/// Disposable, in-memory metadata and ECO lookup index built at snapshot load time.
+/// Never mutates the source PGN bytes and never writes any disk sidecar file.
+#[derive(Clone, Debug, Default)]
+pub struct InMemoryMetadataIndex {
+    pub white_exact: HashMap<String, Vec<u64>>,
+    pub black_exact: HashMap<String, Vec<u64>>,
+    pub eco_exact: BTreeMap<String, Vec<u64>>,
+}
+
+impl InMemoryMetadataIndex {
+    pub fn build(records: &[IndexedPgnRecord]) -> Self {
+        let mut white_exact: HashMap<String, Vec<u64>> = HashMap::new();
+        let mut black_exact: HashMap<String, Vec<u64>> = HashMap::new();
+        let mut eco_exact: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+
+        for rec in records {
+            let gid = rec.id.0;
+            if let Fact::Value(w) = rec.text(TextField::White) {
+                white_exact.entry(w.to_owned()).or_default().push(gid);
+            }
+            if let Fact::Value(b) = rec.text(TextField::Black) {
+                black_exact.entry(b.to_owned()).or_default().push(gid);
+            }
+            if let Fact::Value(eco) = rec.text(TextField::Eco) {
+                eco_exact.entry(eco.to_owned()).or_default().push(gid);
+            }
+        }
+
+        Self {
+            white_exact,
+            black_exact,
+            eco_exact,
+        }
+    }
+
+    pub fn lookup_white_exact(&self, name: &str) -> &[u64] {
+        self.white_exact.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn lookup_black_exact(&self, name: &str) -> &[u64] {
+        self.black_exact.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn lookup_eco_exact(&self, eco: &str) -> &[u64] {
+        self.eco_exact.get(eco).map_or(&[], Vec::as_slice)
+    }
+}
+
 /// Direct PGN `ChessDB` database handle (`N11`).
 #[derive(Clone, Debug)]
 pub struct PgnDatabase {
@@ -212,6 +263,7 @@ pub struct PgnDatabase {
     snapshot: Snapshot,
     snapshot_policy: SnapshotPolicy,
     records: Arc<Vec<IndexedPgnRecord>>,
+    metadata_index: Arc<InMemoryMetadataIndex>,
     /// Sparse/dense mainline `Board96` anchors indexed by `game_id` (`None` when `Compact`).
     /// Each entry is `(ply_stride, boards)` where `boards[i]` is the `Board96` after
     /// `(i + 1) * ply_stride` plies (for `FullSnapshots`, `ply_stride == 1`).
@@ -384,6 +436,7 @@ impl PgnDatabase {
                         merged.push(rec);
                     }
                 }
+                let metadata_index = Arc::new(InMemoryMetadataIndex::build(&merged));
                 let board96_anchors = build_anchors_for_records(&merged, policy);
                 return Ok(Self {
                     source: Arc::from(vec.into_boxed_slice()),
@@ -393,6 +446,7 @@ impl PgnDatabase {
                     },
                     snapshot_policy: policy,
                     records: Arc::new(merged),
+                    metadata_index,
                     board96_anchors,
                 });
             }
@@ -446,6 +500,7 @@ impl PgnDatabase {
             out
         };
 
+        let metadata_index = Arc::new(InMemoryMetadataIndex::build(&records));
         let board96_anchors = build_anchors_for_records(&records, policy);
         Ok(Self {
             source: Arc::from(vec.into_boxed_slice()),
@@ -455,6 +510,7 @@ impl PgnDatabase {
             },
             snapshot_policy: policy,
             records: Arc::new(records),
+            metadata_index,
             board96_anchors,
         })
     }
@@ -481,6 +537,11 @@ impl PgnDatabase {
     /// Snapshot-materialization policy used when building this database.
     pub fn snapshot_policy(&self) -> SnapshotPolicy {
         self.snapshot_policy
+    }
+
+    /// Borrow the disposable in-memory metadata and ECO lookup index.
+    pub fn metadata_index(&self) -> &InMemoryMetadataIndex {
+        &self.metadata_index
     }
 
     /// Total number of `Board96` checkpoint anchors stored across all games.
