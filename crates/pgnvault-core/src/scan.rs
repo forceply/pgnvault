@@ -375,6 +375,35 @@ where
             break;
         }
 
+        // Fast P0 entry: skip canonical tag block and transition straight into movetext skip
+        if !in_record && cancel.is_none() && input[pos] == b'[' {
+            let (consumed, last_end, skipped) = skip_canonical_tag_block(&input[pos..], max_tags);
+            if skipped > 0 {
+                in_record = true;
+                in_movetext = false;
+                rec_start = pos;
+                rec_last_non_ws_end = pos + last_end;
+                rec_had_error = pending_gap_error;
+                pending_gap_error = false;
+                rec_had_unclosed = false;
+                rav_depth = 0;
+                tag_count = skipped;
+                pos += consumed;
+                while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                    pos += 1;
+                }
+                if pos >= total {
+                    break;
+                }
+                let nb = input[pos];
+                if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | 0 | 0xEF) {
+                    in_movetext = true;
+                } else {
+                    continue;
+                }
+            }
+        }
+
         // Fast SWAR movetext loop when inside movetext (with inline O-O castling dash skip)
         if in_record && in_movetext {
             if rav_depth == 0 {

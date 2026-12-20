@@ -187,18 +187,18 @@ pub fn find_brace_end_or_nul(bytes: &[u8]) -> (usize, bool) {
 
 const SWAR_LO: u64 = 0x0101_0101_0101_0101;
 const SWAR_HI: u64 = 0x8080_8080_8080_8080;
-const SWAR_7F: u64 = 0x7F7F_7F7F_7F7F_7F7F;
-
 #[inline(always)]
 const fn swar_splat(b: u8) -> u64 {
     (b as u64).wrapping_mul(SWAR_LO)
 }
 
-/// Borrow-free exact lane-wise zero detection across all 8 bytes of a `u64`.
-/// Sets bit 7 of lane `k` iff byte `k` of `x` is `0x00`, with zero cross-lane interference.
+/// Unmasked SWAR zero-byte term (`(x - 0x01..01) & !x`).
+/// When ORed across predicates and masked once with `SWAR_HI`, the lowest set bit
+/// (`trailing_zeros() >> 3`) identifies the exact first matching byte lane with zero
+/// false positives and zero false negatives.
 #[inline(always)]
-const fn swar_has_zero_exact(x: u64) -> u64 {
-    !(((x & SWAR_7F) + SWAR_7F) | x) & SWAR_HI
+const fn swar_zero_raw(x: u64) -> u64 {
+    x.wrapping_sub(SWAR_LO) & !x
 }
 
 /// Scan inside a quoted tag value for `0x00`, `b'"'`, `b'\\'`, or `b'\n'`.
@@ -218,10 +218,11 @@ pub fn find_tag_quote_special(bytes: &[u8]) -> (usize, bool) {
     while i + 8 <= bytes.len() {
         let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
         let hi = w & SWAR_HI;
-        let hit = swar_has_zero_exact(w)
-            | swar_has_zero_exact(w ^ REP_Q)
-            | swar_has_zero_exact(w ^ REP_BS)
-            | swar_has_zero_exact(w ^ REP_NL);
+        let hit = (swar_zero_raw(w)
+            | swar_zero_raw(w ^ REP_Q)
+            | swar_zero_raw(w ^ REP_BS)
+            | swar_zero_raw(w ^ REP_NL))
+            & SWAR_HI;
         if hit != 0 {
             let lane = (hit.trailing_zeros() >> 3) as usize;
             let before_mask = (1u64 << (lane << 3)).wrapping_sub(1);
@@ -274,16 +275,16 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Fast 8-byte SWAR block skipper across consecutive canonical tag lines (`[...]\r?\n`)
+/// Fast 2-step 8-byte SWAR block skipper across consecutive canonical tag lines (`[... "Value"]\r?\n`)
 /// starting at `bytes[0] == b'['`.
 ///
 /// Guarantees 100% exactness for `P0` structural scanning (`N01`/`N02`/`N03`/`N09`):
-/// - Stops before any line containing `0x00`, `\\`, multiple `]` bytes, missing `]` at EOL,
-///   or odd quote count before `]`.
-/// - Uses borrow-free exact SWAR zero detection and XOR quote parity (zero `popcnt`, zero
-///   per-tag function restarts, identical fast path on x86_64 and ARM64).
-/// - Safe for streaming chunks (`!IS_EOF`): only consumes lines whose terminating `\n` is
-///   strictly inside `bytes`.
+/// - Step 1 scans outside quotes for the first `{0x00, '"', ']', '\n'}` and requires `'\"'`.
+/// - Step 2 scans inside quotes for the first `{0x00, '"', '\\', '\n'}` and requires `'\"'`.
+/// - Step 3 requires `']'` immediately followed by `\r?\n` strictly inside `bytes`
+///   (100% streaming-safe for `!IS_EOF`).
+/// - Any non-canonical tag (escapes, NUL, unclosed, whitespace before `]`, truncated at chunk
+///   end, or budget cap) stops cleanly before that tag so the caller's exact slow path handles it.
 ///
 /// Returns `(bytes_consumed, last_non_ws_end, tags_skipped)`.
 #[inline]
@@ -294,119 +295,112 @@ pub fn skip_canonical_tag_block(bytes: &[u8], max_tags: usize) -> (usize, usize,
     const REP_RB: u64 = swar_splat(b']');
 
     let len = bytes.len();
-    if len < 4 || bytes[0] != b'[' || max_tags == 0 {
-        return (0, 0, 0);
-    }
-
     let mut pos = 0usize;
-    let mut line_start = 0usize;
-    let mut last_good_end = 0usize;
-    let mut last_non_ws_end = 0usize;
     let mut tags = 0usize;
+    let mut last_non_ws_end = 0usize;
 
-    let mut q_parity = 0u64;
-    let mut rb_count = 0u32;
-    let mut rb_pos = 0usize;
-
-    while pos + 8 <= len {
-        let w = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
-        let z0 = swar_has_zero_exact(w);
-        let z_bs = swar_has_zero_exact(w ^ REP_BS);
-        if (z0 | z_bs) != 0 {
-            return (last_good_end, last_non_ws_end, tags);
-        }
-        let z_q = swar_has_zero_exact(w ^ REP_Q);
-        let z_rb = swar_has_zero_exact(w ^ REP_RB);
-        let mut z_nl = swar_has_zero_exact(w ^ REP_NL);
-
-        if (z_nl | z_rb) == 0 {
-            q_parity ^= z_q;
-            pos += 8;
-            continue;
-        }
-
-        if z_nl == 0 {
-            q_parity ^= z_q;
-            if (z_rb & (z_rb - 1)) != 0 || rb_count != 0 {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-            rb_count = 1;
-            rb_pos = pos + (z_rb.trailing_zeros() >> 3) as usize;
-            pos += 8;
-            continue;
-        }
-
-        let mut prev_bit = 0u32;
-        while z_nl != 0 {
-            let nl_bit = z_nl.trailing_zeros();
-            let lane = (nl_bit >> 3) as usize;
-            let before_nl = (1u64 << nl_bit).wrapping_sub(1);
-            let since_prev = if prev_bit == 0 {
-                u64::MAX
-            } else {
-                !((1u64 << prev_bit).wrapping_sub(1))
-            };
-            let seg_mask = before_nl & since_prev;
-
-            let seg_q = z_q & seg_mask;
-            let seg_rb = z_rb & seg_mask;
-
-            let p = q_parity ^ seg_q;
-            let p = p ^ (p >> 32);
-            let p = p ^ (p >> 16);
-            let p = p ^ (p >> 8);
-            let odd_q = (p & 0x80) != 0;
-
-            let nl_pos = pos + lane;
-            let eol = if nl_pos > line_start && bytes[nl_pos - 1] == b'\r' {
-                nl_pos - 1
-            } else {
-                nl_pos
-            };
-
-            let seg_rb_ok = if seg_rb == 0 {
-                rb_count == 1 && rb_pos + 1 == eol
-            } else {
-                rb_count == 0
-                    && (seg_rb & (seg_rb - 1)) == 0
-                    && (pos + (seg_rb.trailing_zeros() >> 3) as usize) + 1 == eol
-            };
-
-            if odd_q || !seg_rb_ok || eol < line_start + 2 {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-
-            tags += 1;
-            last_good_end = nl_pos + 1;
-            last_non_ws_end = eol;
-
-            if tags >= max_tags || last_good_end >= len || bytes[last_good_end] != b'[' {
-                return (last_good_end, last_non_ws_end, tags);
-            }
-
-            line_start = last_good_end;
-            q_parity = 0;
-            rb_count = 0;
-            prev_bit = nl_bit + 1;
-            z_nl &= z_nl - 1;
-        }
-
-        if prev_bit < 64 {
-            let rem_mask = !((1u64 << prev_bit).wrapping_sub(1));
-            q_parity = z_q & rem_mask;
-            let rem_rb = z_rb & rem_mask;
-            if rem_rb != 0 {
-                if (rem_rb & (rem_rb - 1)) != 0 {
-                    return (last_good_end, last_non_ws_end, tags);
+    while pos + 4 <= len && bytes[pos] == b'[' && tags < max_tags {
+        // Step 1: find opening '"' before any ']', '\n', or 0x00
+        let mut p = pos + 1;
+        let mut found_q1 = false;
+        while p + 8 <= len {
+            let w = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+            let hit = (swar_zero_raw(w)
+                | swar_zero_raw(w ^ REP_Q)
+                | swar_zero_raw(w ^ REP_RB)
+                | swar_zero_raw(w ^ REP_NL))
+                & SWAR_HI;
+            if hit != 0 {
+                let lane = (hit.trailing_zeros() >> 3) as usize;
+                if bytes[p + lane] == b'"' {
+                    p = p + lane + 1;
+                    found_q1 = true;
                 }
-                rb_count = 1;
-                rb_pos = pos + (rem_rb.trailing_zeros() >> 3) as usize;
+                break;
+            }
+            p += 8;
+        }
+        if !found_q1 {
+            if p + 8 <= len {
+                break;
+            }
+            while p < len {
+                let b = bytes[p];
+                if b == b'"' {
+                    p += 1;
+                    found_q1 = true;
+                    break;
+                }
+                if b == b']' || b == b'\n' || b == 0 {
+                    break;
+                }
+                p += 1;
+            }
+            if !found_q1 {
+                break;
             }
         }
-        pos += 8;
+
+        // Step 2: find closing '"' before any '\\', '\n', or 0x00
+        let mut found_q2 = false;
+        while p + 8 <= len {
+            let w = u64::from_le_bytes(bytes[p..p + 8].try_into().unwrap());
+            let hit = (swar_zero_raw(w)
+                | swar_zero_raw(w ^ REP_Q)
+                | swar_zero_raw(w ^ REP_BS)
+                | swar_zero_raw(w ^ REP_NL))
+                & SWAR_HI;
+            if hit != 0 {
+                let lane = (hit.trailing_zeros() >> 3) as usize;
+                if bytes[p + lane] == b'"' {
+                    p = p + lane + 1;
+                    found_q2 = true;
+                }
+                break;
+            }
+            p += 8;
+        }
+        if !found_q2 {
+            if p + 8 <= len {
+                break;
+            }
+            while p < len {
+                let b = bytes[p];
+                if b == b'"' {
+                    p += 1;
+                    found_q2 = true;
+                    break;
+                }
+                if b == b'\\' || b == b'\n' || b == 0 {
+                    break;
+                }
+                p += 1;
+            }
+            if !found_q2 {
+                break;
+            }
+        }
+
+        // Step 3: verify `]\r?\n` strictly inside `bytes`
+        if p >= len || bytes[p] != b']' {
+            break;
+        }
+        let eol = p + 1;
+        p = eol;
+        if p < len && bytes[p] == b'\r' {
+            p += 1;
+        }
+        if p < len && bytes[p] == b'\n' {
+            p += 1;
+            tags += 1;
+            last_non_ws_end = eol;
+            pos = p;
+        } else {
+            break;
+        }
     }
 
-    (last_good_end, last_non_ws_end, tags)
+    (pos, last_non_ws_end, tags)
 }
 
 /// Auto-vectorized 3-predicate 32-byte SIMD scan inside `P0` movetext at `rav_depth == 0`,
@@ -540,8 +534,8 @@ pub fn scan_tag_name(bytes: &[u8]) -> (usize, bool) {
     while i + 8 <= bytes.len() {
         let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
         let hi = w & SWAR_HI;
-        let le_sp = ((w | SWAR_HI).wrapping_sub(REP_21) ^ SWAR_HI) & SWAR_HI;
-        let hit = le_sp | swar_has_zero_exact(w ^ REP_Q) | swar_has_zero_exact(w ^ REP_RB);
+        let le_sp = (w | SWAR_HI).wrapping_sub(REP_21) ^ SWAR_HI;
+        let hit = (le_sp | swar_zero_raw(w ^ REP_Q) | swar_zero_raw(w ^ REP_RB)) & SWAR_HI;
         if hit != 0 {
             let lane = (hit.trailing_zeros() >> 3) as usize;
             let b = bytes[i + lane];
