@@ -1372,3 +1372,43 @@ fn driver_concurrent_commit_batch_conflict_and_idempotency() {
     assert!(matches!(conflict_err, chessdb::record::Error::Conflict));
     assert_eq!(db.len(), 4);
 }
+
+#[test]
+fn driver_snapshot_aware_export_passthrough_and_canonical_parity() {
+    use chessdb::write::{DurableBatchWriter, Mutation};
+    use pgnvault_core::writer::CanonicalWriterConfig;
+    use pgnvault_driver::DriverIngestConfig;
+
+    let orig = G12_TRANSPOSITION_CORPUS.to_vec();
+    let db =
+        PgnDatabase::from_bytes_with_config(orig.as_slice(), DriverIngestConfig::checkpointed(2))
+            .unwrap();
+    let snap0 = db.snapshot();
+
+    let pass0 = db.export_passthrough_for_snapshot(snap0).unwrap();
+    let canon0 = db
+        .export_canonical_for_snapshot(snap0, CanonicalWriterConfig::default())
+        .unwrap();
+    assert!(!pass0.is_empty());
+    assert!(!canon0.is_empty());
+    assert_eq!(db.source_bytes(), orig.as_slice());
+
+    // Tombstone GameId(0) and verify snapshot conflict + live export exclusion.
+    let cancel = Cancel::default();
+    let _ = db
+        .commit_batch(snap0, vec![Mutation::Delete(GameId(0))], &cancel)
+        .unwrap();
+    assert!(matches!(
+        db.export_passthrough_for_snapshot(snap0),
+        Err(chessdb::record::Error::Conflict)
+    ));
+
+    let snap1 = db.snapshot();
+    let pass1 = db.export_passthrough_for_snapshot(snap1).unwrap();
+    let canon1 = db
+        .export_canonical_for_snapshot(snap1, CanonicalWriterConfig::default())
+        .unwrap();
+    assert!(pass1.len() < pass0.len());
+    assert!(canon1.len() < canon0.len());
+    assert_eq!(db.source_bytes(), orig.as_slice());
+}

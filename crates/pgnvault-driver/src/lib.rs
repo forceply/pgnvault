@@ -647,6 +647,82 @@ impl PgnDatabase {
         self.snapshot_policy
     }
 
+    /// Export active (non-tombstoned) PGN records bound to `expected` snapshot
+    /// using [`pgnvault_core::writer::PassthroughWriter`] without mutating `source_bytes`.
+    pub fn export_passthrough_for_snapshot(&self, expected: Snapshot) -> Result<Vec<u8>, Error> {
+        let state = self
+            .state
+            .read()
+            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
+        if expected != state.snapshot {
+            return Err(Error::Conflict);
+        }
+        let mut out = Vec::new();
+        let src = self.source.as_ref();
+        for rec in state
+            .records
+            .iter()
+            .filter(|r| !state.deleted_ids.contains(&r.id.0))
+        {
+            let start = rec.span.trimmed_range.start as usize;
+            let end_idx = (rec.span.trimmed_range.end as usize).min(src.len());
+            if start < end_idx {
+                if !out.is_empty() {
+                    out.extend_from_slice(b"\n\n");
+                }
+                out.extend_from_slice(&src[start..end_idx]);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Export active (non-tombstoned) PGN records bound to `expected` snapshot
+    /// using [`pgnvault_core::writer::CanonicalWriter`] without mutating `source_bytes`.
+    pub fn export_canonical_for_snapshot(
+        &self,
+        expected: Snapshot,
+        config: pgnvault_core::writer::CanonicalWriterConfig,
+    ) -> Result<Vec<u8>, Error> {
+        use pgnvault_core::policy::RecordId;
+        use pgnvault_core::replay::ReplayConfig;
+        use pgnvault_core::writer::CanonicalWriter;
+
+        let state = self
+            .state
+            .read()
+            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
+        if expected != state.snapshot {
+            return Err(Error::Conflict);
+        }
+        let writer = CanonicalWriter::new(config);
+        let replay_cfg = ReplayConfig::default();
+        let mut out = Vec::new();
+        let src = self.source.as_ref();
+        for rec in state
+            .records
+            .iter()
+            .filter(|r| !state.deleted_ids.contains(&r.id.0))
+        {
+            let start = rec.span.trimmed_range.start as usize;
+            let end_idx = (rec.span.trimmed_range.end as usize).min(src.len());
+            if start < end_idx {
+                if !out.is_empty() {
+                    out.extend_from_slice(b"\n\n");
+                }
+                writer
+                    .write_record_from_source(
+                        &src[start..end_idx],
+                        rec.span.trimmed_range.start,
+                        RecordId(rec.id.0),
+                        &replay_cfg,
+                        &mut out,
+                    )
+                    .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?;
+            }
+        }
+        Ok(out)
+    }
+
     /// Clone an `Arc` to the disposable in-memory metadata and ECO lookup index.
     pub fn metadata_index(&self) -> Arc<InMemoryMetadataIndex> {
         Arc::clone(
