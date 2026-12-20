@@ -21,3 +21,7 @@ chessdb-conformance = { workspace = true }
 [[bench]]
 name = "throughput_bench"
 harness = false
+
+[[bench]]
+name = "snapshot_policy_bench"
+harness = false
