@@ -654,6 +654,196 @@ pub fn resolve_san_strict(
     })
 }
 
+#[inline]
+fn has_any_legal_evasion(board: &Board, checkers: u64) -> bool {
+    let us = board.turn();
+    let them = us.other();
+    let ksq = board.king_square(us);
+    let k_idx = ksq.index();
+    let k_bit = ksq.bit();
+    let occ = board.occupied();
+    let occ_us = board.occ_color(us);
+
+    // 1. King escape (~80% of checks exit here immediately; only option in double check)
+    let occ_no_king = occ ^ k_bit;
+    let mut king_dsts = KING_ATT[k_idx] & !occ_us;
+    while king_dsts != 0 {
+        let dst = pop_lsb(&mut king_dsts);
+        if board.attackers_to(dst, them, occ_no_king) == 0 {
+            return true;
+        }
+    }
+
+    // Double check: only king moves can be legal
+    if (checkers & (checkers - 1)) != 0 {
+        return false;
+    }
+
+    let checker_sq = checkers.trailing_zeros() as u8;
+    let between = BETWEEN[k_idx][checker_sq as usize];
+    let q_rays = QUEEN_RAYS[k_idx];
+    let pawns = board.piece_bb(us, Role::Pawn);
+
+    // 2. Capture the single checker with any non-king piece (including pawns)
+    let mut caps = board.attackers_to(checker_sq, us, occ) & !k_bit;
+    let checker_is_promo_rank = (checker_sq >> 3) == 0 || (checker_sq >> 3) == 7;
+    while caps != 0 {
+        let from_idx = pop_lsb(&mut caps);
+        let from_bit = 1u64 << from_idx;
+        if (q_rays & from_bit) == 0 {
+            return true;
+        }
+        let promo = if checker_is_promo_rank && (pawns & from_bit) != 0 {
+            Some(Role::Queen)
+        } else {
+            None
+        };
+        if board.is_legal(Move::new(
+            Square::new(from_idx),
+            Square::new(checker_sq),
+            promo,
+        )) {
+            return true;
+        }
+    }
+
+    // 3. En passant capture (either capturing a checking pawn or blocking a slider check on ep_sq)
+    if let Some(ep_sq) = board.en_passant() {
+        let ep_idx = ep_sq.index();
+        let cap_sq = if us == Color::White {
+            ep_idx - 8
+        } else {
+            ep_idx + 8
+        };
+        if cap_sq == checker_sq as usize || (ep_sq.bit() & between) != 0 {
+            let mut ep_pawns = PAWN_ATT[them.index()][ep_idx] & pawns;
+            while ep_pawns != 0 {
+                let from_idx = pop_lsb(&mut ep_pawns);
+                if board.is_legal(Move::quiet(Square::new(from_idx), ep_sq)) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    if between == 0 {
+        return false;
+    }
+
+    // 4. Pawn pushes blocking slider check on `between`
+    let empty = !occ;
+    match us {
+        Color::White => {
+            let mut single = (pawns << 8) & empty & between;
+            while single != 0 {
+                let to_idx = pop_lsb(&mut single);
+                let from_idx = to_idx - 8;
+                let from_bit = 1u64 << from_idx;
+                if (q_rays & from_bit) == 0 {
+                    return true;
+                }
+                let promo = if to_idx >= 56 {
+                    Some(Role::Queen)
+                } else {
+                    None
+                };
+                if board.is_legal(Move::new(Square::new(from_idx), Square::new(to_idx), promo)) {
+                    return true;
+                }
+            }
+            let rank2_pushed = ((pawns & 0x0000_0000_0000_FF00) << 8) & empty;
+            let mut double = (rank2_pushed << 8) & empty & between;
+            while double != 0 {
+                let to_idx = pop_lsb(&mut double);
+                let from_idx = to_idx - 16;
+                let from_bit = 1u64 << from_idx;
+                if (q_rays & from_bit) == 0 {
+                    return true;
+                }
+                if board.is_legal(Move::quiet(Square::new(from_idx), Square::new(to_idx))) {
+                    return true;
+                }
+            }
+        }
+        Color::Black => {
+            let mut single = (pawns >> 8) & empty & between;
+            while single != 0 {
+                let to_idx = pop_lsb(&mut single);
+                let from_idx = to_idx + 8;
+                let from_bit = 1u64 << from_idx;
+                if (q_rays & from_bit) == 0 {
+                    return true;
+                }
+                let promo = if to_idx < 8 { Some(Role::Queen) } else { None };
+                if board.is_legal(Move::new(Square::new(from_idx), Square::new(to_idx), promo)) {
+                    return true;
+                }
+            }
+            let rank7_pushed = ((pawns & 0x00FF_0000_0000_0000) >> 8) & empty;
+            let mut double = (rank7_pushed >> 8) & empty & between;
+            while double != 0 {
+                let to_idx = pop_lsb(&mut double);
+                let from_idx = to_idx + 16;
+                let from_bit = 1u64 << from_idx;
+                if (q_rays & from_bit) == 0 {
+                    return true;
+                }
+                if board.is_legal(Move::quiet(Square::new(from_idx), Square::new(to_idx))) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    // 5. Piece blocks onto `between`
+    let knights = board.piece_bb(us, Role::Knight);
+    let queens = board.piece_bb(us, Role::Queen);
+    let diag_us = board.piece_bb(us, Role::Bishop) | queens;
+    let orth_us = board.piece_bb(us, Role::Rook) | queens;
+    let mut b_mask = between;
+    while b_mask != 0 {
+        let to_idx = pop_lsb(&mut b_mask);
+        let mut blockers = KNIGHT_ATT[to_idx as usize] & knights;
+        if diag_us != 0 {
+            blockers |= bishop_attacks(to_idx, occ) & diag_us;
+        }
+        if orth_us != 0 {
+            blockers |= rook_attacks(to_idx, occ) & orth_us;
+        }
+        while blockers != 0 {
+            let from_idx = pop_lsb(&mut blockers);
+            let from_bit = 1u64 << from_idx;
+            if (q_rays & from_bit) == 0 {
+                return true;
+            }
+            if board.is_legal(Move::quiet(Square::new(from_idx), Square::new(to_idx))) {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+/// Fast early-exit check/mate suffix detector (works even on hash/checkers-free `make_move_fast` boards).
+#[inline]
+fn check_mate_suffix_fast(board: &Board) -> Option<char> {
+    let turn = board.turn();
+    let checkers = board.attackers_to(
+        board.king_square(turn).index() as u8,
+        turn.other(),
+        board.occupied(),
+    );
+    if checkers == 0 {
+        return None;
+    }
+    if has_any_legal_evasion(board, checkers) {
+        Some('+')
+    } else {
+        Some('#')
+    }
+}
+
 #[inline(always)]
 fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
     board: &mut Board,
@@ -672,11 +862,15 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
                 let undo = if MAINTAIN_CACHES {
                     board.play(mv).map_err(|_| SanError::Illegal)?
                 } else {
-                    board.play_checkered(mv).map_err(|_| SanError::Illegal)?
+                    board.play_fast(mv).map_err(|_| SanError::Illegal)?
                 };
-                let actual = gigachess::san::check_mate_suffix(board);
+                let actual = check_mate_suffix_fast(board);
                 if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
-                    board.unmake_move(mv, undo);
+                    if MAINTAIN_CACHES {
+                        board.unmake_move(mv, undo);
+                    } else {
+                        board.unmake_move_fast(mv, undo);
+                    }
                     return Err(err);
                 }
                 Ok(ResolvedSan {
@@ -698,7 +892,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
             }
         }
         CandidateSet::Normal {
-            role,
+            role: _,
             candidates,
             to,
             promotion,
@@ -714,11 +908,15 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
                         let undo = if MAINTAIN_CACHES {
                             board.play(cand).map_err(|_| SanError::Illegal)?
                         } else {
-                            board.play_checkered(cand).map_err(|_| SanError::Illegal)?
+                            board.play_fast(cand).map_err(|_| SanError::Illegal)?
                         };
-                        let actual = gigachess::san::check_mate_suffix(board);
+                        let actual = check_mate_suffix_fast(board);
                         if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
-                            board.unmake_move(cand, undo);
+                            if MAINTAIN_CACHES {
+                                board.unmake_move(cand, undo);
+                            } else {
+                                board.unmake_move_fast(cand, undo);
+                            }
                             return Err(err);
                         }
                         return Ok(ResolvedSan {
@@ -740,24 +938,32 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
                 }
 
                 let mover = board.turn();
-                if needs_suffix_check {
-                    let undo = if MAINTAIN_CACHES {
-                        board.make_move_unchecked(cand)
+                let undo = if MAINTAIN_CACHES {
+                    board.make_move_unchecked(cand)
+                } else {
+                    board.make_move_fast(cand)
+                };
+                if board.attackers_to(
+                    board.king_square(mover).index() as u8,
+                    mover.other(),
+                    board.occupied(),
+                ) != 0
+                {
+                    if MAINTAIN_CACHES {
+                        board.unmake_move(cand, undo);
                     } else {
-                        board.make_move_checkered(cand)
-                    };
-                    if board.attackers_to(
-                        board.king_square(mover).index() as u8,
-                        mover.other(),
-                        board.occupied(),
-                    ) != 0
-                    {
-                        board.unmake_move(cand, undo);
-                        return Err(SanError::Illegal);
+                        board.unmake_move_fast(cand, undo);
                     }
-                    let actual = gigachess::san::check_mate_suffix(board);
+                    return Err(SanError::Illegal);
+                }
+                if needs_suffix_check {
+                    let actual = check_mate_suffix_fast(board);
                     if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
-                        board.unmake_move(cand, undo);
+                        if MAINTAIN_CACHES {
+                            board.unmake_move(cand, undo);
+                        } else {
+                            board.unmake_move_fast(cand, undo);
+                        }
                         return Err(err);
                     }
                     return Ok(ResolvedSan {
@@ -765,31 +971,12 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
                         parsed_suffix,
                         actual_suffix: actual,
                     });
-                } else {
-                    let undo = if MAINTAIN_CACHES {
-                        board.make_move_unchecked(cand)
-                    } else {
-                        board.make_move_fast(cand)
-                    };
-                    if board.attackers_to(
-                        board.king_square(mover).index() as u8,
-                        mover.other(),
-                        board.occupied(),
-                    ) != 0
-                    {
-                        if MAINTAIN_CACHES {
-                            board.unmake_move(cand, undo);
-                        } else {
-                            board.unmake_move_fast(cand, undo);
-                        }
-                        return Err(SanError::Illegal);
-                    }
-                    return Ok(ResolvedSan {
-                        mv: cand,
-                        parsed_suffix,
-                        actual_suffix: None,
-                    });
                 }
+                return Ok(ResolvedSan {
+                    mv: cand,
+                    parsed_suffix,
+                    actual_suffix: None,
+                });
             }
 
             // Multi-candidate path (~4% of moves): filter by legality to detect ambiguity
@@ -797,7 +984,7 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
             let mv = resolve_unique_legal_from_candidates(
                 board,
                 CandidateSet::Normal {
-                    role,
+                    role: Role::Pawn,
                     candidates,
                     to,
                     promotion,
@@ -809,11 +996,15 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
                 let undo = if MAINTAIN_CACHES {
                     board.make_move_unchecked(mv)
                 } else {
-                    board.make_move_checkered(mv)
+                    board.make_move_fast(mv)
                 };
-                let actual = gigachess::san::check_mate_suffix(board);
+                let actual = check_mate_suffix_fast(board);
                 if let Err(err) = validate_suffix(parsed_suffix, actual, suffix_policy) {
-                    board.unmake_move(mv, undo);
+                    if MAINTAIN_CACHES {
+                        board.unmake_move(mv, undo);
+                    } else {
+                        board.unmake_move_fast(mv, undo);
+                    }
                     return Err(err);
                 }
                 Ok(ResolvedSan {

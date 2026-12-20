@@ -9,10 +9,10 @@ use std::ops::ControlFlow;
 
 use crate::fastscan::{
     CLS_ALPHA, CLS_DIGIT, CLS_DOLLAR, CLS_DOT, CLS_LBRACE, CLS_LBRACK, CLS_LPAREN, CLS_NON_ASCII,
-    CLS_NUL, CLS_PERCENT, CLS_RPAREN, CLS_SEMI, CLS_STAR, CLS_SYM_NAG, CLS_WS, MOVETEXT_CLASS,
-    TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
-    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_fast_end,
-    find_tag_outer_special, find_tag_quote_special, scan_tag_name, scan_token,
+    CLS_NUL, CLS_PERCENT, CLS_RPAREN, CLS_SEMI, CLS_STAR, CLS_SYM_NAG, CLS_WS, FAST_SAN_CONT_LUT,
+    MOVETEXT_CLASS, TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
+    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_outer_special,
+    find_tag_quote_special, scan_tag_name, scan_token, skip_canonical_tag_block,
     split_symbolic_nag_bytes, symbolic_to_nag_bytes,
 };
 use crate::lex::CommentStyle;
@@ -282,88 +282,113 @@ impl StreamState {
                 break;
             }
 
-            // Fast SWAR skip when visitor does not want movetext
+            // Fast SWAR skip when visitor does not want movetext (with inline O-O castling skip)
             if !wants_movetext && in_record && in_movetext {
                 if rav_depth == 0 {
-                    let swar_start = pos;
-                    pos += find_p0_movetext_special_depth0(&input[pos..]);
-                    if pos >= total {
-                        if !IS_EOF {
-                            pos = total.saturating_sub(4).max(swar_start);
+                    let mut ended_or_break = false;
+                    loop {
+                        let swar_start = pos;
+                        pos += find_p0_movetext_special_depth0(&input[pos..]);
+                        if pos >= total {
+                            if !IS_EOF {
+                                pos = total.saturating_sub(4).max(swar_start);
+                            }
+                            ended_or_break = true;
+                            break;
+                        }
+                        if input[pos] == b'-' {
+                            let prev_b = if pos >= 1 { input[pos - 1] } else { prev_byte };
+                            // Fast reject castling (`O-O`, `O-O-O`) and non-result dashes (~65% of dashes)
+                            if !matches!(prev_b, b'1' | b'0' | b'2') {
+                                pos += 1;
+                                continue;
+                            }
+                            if !IS_EOF && pos + 5 > total {
+                                pos = pos.saturating_sub(4).max(swar_start);
+                                ended_or_break = true;
+                                break;
+                            }
+                            let term = if pos >= 1 && pos + 1 < total {
+                                let prev = input[pos - 1];
+                                let next = input[pos + 1];
+                                let before_1 = if pos >= 2 { input[pos - 2] } else { prev_byte };
+                                if prev == b'1'
+                                    && next == b'0'
+                                    && (stream_offset + (pos - 1) as u64 == rec_start_offset
+                                        || TOKEN_DELIM_LUT[before_1 as usize])
+                                    && (pos + 2 == total
+                                        || TOKEN_DELIM_LUT[input[pos + 2] as usize])
+                                {
+                                    Some((GameTermination::WhiteWins, pos + 2))
+                                } else if prev == b'0'
+                                    && next == b'1'
+                                    && (stream_offset + (pos - 1) as u64 == rec_start_offset
+                                        || TOKEN_DELIM_LUT[before_1 as usize])
+                                    && (pos + 2 == total
+                                        || TOKEN_DELIM_LUT[input[pos + 2] as usize])
+                                {
+                                    Some((GameTermination::BlackWins, pos + 2))
+                                } else if prev == b'2'
+                                    && next == b'1'
+                                    && pos >= 3
+                                    && pos + 4 <= total
+                                    && input[pos - 3] == b'1'
+                                    && input[pos - 2] == b'/'
+                                    && input[pos + 2] == b'/'
+                                    && input[pos + 3] == b'2'
+                                    && {
+                                        let before_3 =
+                                            if pos >= 4 { input[pos - 4] } else { prev_byte };
+                                        stream_offset + (pos - 3) as u64 == rec_start_offset
+                                            || TOKEN_DELIM_LUT[before_3 as usize]
+                                    }
+                                    && (pos + 4 == total
+                                        || TOKEN_DELIM_LUT[input[pos + 4] as usize])
+                                {
+                                    Some((GameTermination::Draw, pos + 4))
+                                } else {
+                                    None
+                                }
+                            } else {
+                                None
+                            };
+                            if let Some((marker, end_pos)) = term {
+                                pos = end_pos;
+                                let id = RecordId(next_record_id);
+                                let status = if rec_had_error {
+                                    report.error_records += 1;
+                                    RecordStatus::RecoveredWithErrors(Some(marker))
+                                } else {
+                                    RecordStatus::Terminated(marker)
+                                };
+                                report.committed_records += 1;
+                                next_record_id += 1;
+                                in_record = false;
+                                in_movetext = false;
+                                rec_had_error = false;
+                                rec_had_unclosed = false;
+                                tag_count = 0;
+                                move_count = 0;
+                                if visitor.end_game(id, status).is_break() {
+                                    report.observer_stopped = true;
+                                    fatal_stop = true;
+                                    ended_or_break = true;
+                                    break;
+                                }
+                                while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                                    pos += 1;
+                                }
+                                break;
+                            }
+                            pos += 1;
+                            continue;
                         }
                         break;
                     }
-                    if input[pos] == b'-' {
-                        if !IS_EOF && pos + 5 > total {
-                            pos = pos.saturating_sub(4).max(swar_start);
-                            break;
-                        }
-                        let term = if pos >= 1 && pos + 1 < total {
-                            let prev = input[pos - 1];
-                            let next = input[pos + 1];
-                            let before_1 = if pos >= 2 { input[pos - 2] } else { prev_byte };
-                            if prev == b'1'
-                                && next == b'0'
-                                && (stream_offset + (pos - 1) as u64 == rec_start_offset
-                                    || TOKEN_DELIM_LUT[before_1 as usize])
-                                && (pos + 2 == total || TOKEN_DELIM_LUT[input[pos + 2] as usize])
-                            {
-                                Some((GameTermination::WhiteWins, pos + 2))
-                            } else if prev == b'0'
-                                && next == b'1'
-                                && (stream_offset + (pos - 1) as u64 == rec_start_offset
-                                    || TOKEN_DELIM_LUT[before_1 as usize])
-                                && (pos + 2 == total || TOKEN_DELIM_LUT[input[pos + 2] as usize])
-                            {
-                                Some((GameTermination::BlackWins, pos + 2))
-                            } else if prev == b'2'
-                                && next == b'1'
-                                && pos >= 3
-                                && pos + 4 <= total
-                                && input[pos - 3] == b'1'
-                                && input[pos - 2] == b'/'
-                                && input[pos + 2] == b'/'
-                                && input[pos + 3] == b'2'
-                                && {
-                                    let before_3 =
-                                        if pos >= 4 { input[pos - 4] } else { prev_byte };
-                                    stream_offset + (pos - 3) as u64 == rec_start_offset
-                                        || TOKEN_DELIM_LUT[before_3 as usize]
-                                }
-                                && (pos + 4 == total || TOKEN_DELIM_LUT[input[pos + 4] as usize])
-                            {
-                                Some((GameTermination::Draw, pos + 4))
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        };
-                        if let Some((marker, end_pos)) = term {
-                            pos = end_pos;
-                            let id = RecordId(next_record_id);
-                            let status = if rec_had_error {
-                                report.error_records += 1;
-                                RecordStatus::RecoveredWithErrors(Some(marker))
-                            } else {
-                                RecordStatus::Terminated(marker)
-                            };
-                            report.committed_records += 1;
-                            next_record_id += 1;
-                            in_record = false;
-                            in_movetext = false;
-                            rec_had_error = false;
-                            rec_had_unclosed = false;
-                            tag_count = 0;
-                            move_count = 0;
-                            if visitor.end_game(id, status).is_break() {
-                                report.observer_stopped = true;
-                                fatal_stop = true;
-                                break;
-                            }
-                            continue;
-                        }
-                        pos += 1;
+                    if ended_or_break {
+                        break;
+                    }
+                    if !in_record || pos >= total {
                         continue;
                     }
                 } else {
@@ -371,6 +396,89 @@ impl StreamState {
                     if pos >= total {
                         break;
                     }
+                }
+            }
+
+            // Tight inner ASCII movetext loop at rav_depth == 0 when visitor wants movetext:
+            // eliminates per-token outer-loop dispatch, cancel checks, and cold diagnostic code.
+            if wants_movetext && in_record && in_movetext && rav_depth == 0 && cancel.is_none() {
+                let limit = if IS_EOF {
+                    total
+                } else {
+                    total.saturating_sub(16)
+                };
+                let mut rem_moves = max_moves.saturating_sub(move_count);
+                let mut moves_done = 0usize;
+                let mut stopped = false;
+                while pos < limit {
+                    let b = input[pos];
+                    if b == b' ' || b == b'\n' || b == b'\r' {
+                        pos += 1;
+                        continue;
+                    }
+                    if b.is_ascii_alphabetic() {
+                        if rem_moves == 0 {
+                            break;
+                        }
+                        let start = pos;
+                        let mut p = pos + 1;
+                        while p < total && FAST_SAN_CONT_LUT[input[p] as usize] {
+                            p += 1;
+                        }
+                        if (!IS_EOF && p >= total)
+                            || (p < total && (input[p] == 0 || input[p] >= 0x80))
+                        {
+                            break;
+                        }
+                        let last = input[p - 1];
+                        let (san_bytes, sym_nag) = if last == b'!' || last == b'?' {
+                            split_symbolic_nag_bytes(&input[start..p])
+                        } else {
+                            (&input[start..p], None)
+                        };
+                        moves_done += 1;
+                        rem_moves -= 1;
+                        pos = p;
+                        if visitor.san(san_bytes, sym_nag).is_break() {
+                            stopped = true;
+                            break;
+                        }
+                        if pos < total && input[pos] == b' ' {
+                            pos += 1;
+                        }
+                        continue;
+                    }
+                    if b.is_ascii_digit() {
+                        let mut p = pos + 1;
+                        while p < total && input[p].is_ascii_digit() {
+                            p += 1;
+                        }
+                        if p < total && input[p] == b'.' {
+                            p += 1;
+                            while p < total && input[p] == b'.' {
+                                p += 1;
+                            }
+                            if !IS_EOF && p >= total {
+                                break;
+                            }
+                            pos = p;
+                            if pos < total && input[pos] == b' ' {
+                                pos += 1;
+                            }
+                            continue;
+                        }
+                        break;
+                    }
+                    break;
+                }
+                move_count += moves_done;
+                if stopped {
+                    report.observer_stopped = true;
+                    fatal_stop = true;
+                    break;
+                }
+                if pos >= total {
+                    break;
                 }
             }
 
@@ -657,45 +765,35 @@ impl StreamState {
                     }
 
                     if !wants_tags {
-                        // Fast-skip consecutive canonical tags (`[Name "Value"]\n`) in one SIMD pass each.
-                        if cancel.is_none() {
-                            while pos < total && input[pos] == b'[' && tag_count < max_tags {
-                                let (rel, odd_quotes) = find_tag_fast_end(&input[pos + 1..]);
-                                let stop = pos + 1 + rel;
-                                if stop < total && input[stop] == b']' && !odd_quotes {
-                                    if !in_record {
-                                        in_record = true;
-                                        in_movetext = false;
-                                        rec_start_offset = stream_offset + pos as u64;
-                                        rec_had_error = pending_gap_error;
-                                        pending_gap_error = false;
-                                        rec_had_unclosed = false;
-                                        rav_depth = 0;
-                                        tag_count = 0;
-                                        move_count = 0;
-                                        if visitor.begin_game(RecordId(next_record_id)).is_break() {
-                                            report.observer_stopped = true;
-                                            fatal_stop = true;
-                                            break;
-                                        }
+                        // Fast-skip an entire block of consecutive canonical tag lines in one 8-byte SWAR pass.
+                        if cancel.is_none() && tag_count < max_tags {
+                            let (consumed, _, skipped) =
+                                skip_canonical_tag_block(&input[pos..], max_tags - tag_count);
+                            if skipped > 0 {
+                                if !in_record {
+                                    in_record = true;
+                                    in_movetext = false;
+                                    rec_start_offset = stream_offset + pos as u64;
+                                    rec_had_error = pending_gap_error;
+                                    pending_gap_error = false;
+                                    rec_had_unclosed = false;
+                                    rav_depth = 0;
+                                    tag_count = 0;
+                                    move_count = 0;
+                                    if visitor.begin_game(RecordId(next_record_id)).is_break() {
+                                        report.observer_stopped = true;
+                                        fatal_stop = true;
+                                        break;
                                     }
-                                    tag_count += 1;
-                                    pos = stop + 1;
-                                    if pos < total && input[pos] == b'\r' {
-                                        pos += 1;
-                                    }
-                                    if pos < total && input[pos] == b'\n' {
-                                        pos += 1;
-                                    }
-                                } else {
-                                    break;
                                 }
-                            }
-                            if fatal_stop {
-                                break;
-                            }
-                            if pos >= total || input[pos] != b'[' {
-                                continue;
+                                tag_count += skipped;
+                                pos += consumed;
+                                while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                                    pos += 1;
+                                }
+                                if pos >= total || input[pos] != b'[' {
+                                    continue;
+                                }
                             }
                         }
 
@@ -832,7 +930,7 @@ impl StreamState {
                     }
 
                     // Full tag extraction (`wants_tags == true`):
-                    // Tight canonical fast loop for `[Name "Value"]\n` lines (~99.9% of tags).
+                    // Tight 8-byte SWAR canonical loop for `[Name "Value"]\n` lines (~99.9% of tags).
                     if cancel.is_none() {
                         while pos < total && input[pos] == b'[' && tag_count < max_tags {
                             let ns = pos + 1;
@@ -890,6 +988,9 @@ impl StreamState {
                         }
                         if fatal_stop {
                             break;
+                        }
+                        while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                            pos += 1;
                         }
                         if pos >= total || input[pos] != b'[' {
                             continue;

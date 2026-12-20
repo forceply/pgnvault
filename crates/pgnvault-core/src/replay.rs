@@ -12,7 +12,7 @@ use crate::policy::{
     DiagnosticKind, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
     ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
 };
-use crate::san::{FastReplayBoard, SanError, resolve_san_strict_and_play};
+use crate::san::{SanError, resolve_san_strict_and_play, resolve_san_strict_and_play_fast_bytes};
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
 
 /// Cached canonical `Board96` bytes for standard starting position (avoids redundant `to_board96()`).
@@ -348,8 +348,8 @@ struct BranchFrame {
     branch_id: u32,
     parent_branch_id: u32,
     start_board96: [u8; BOARD96_SIZE],
-    board: FastReplayBoard,
-    pre_last_move_board: FastReplayBoard,
+    board: Board,
+    pre_last_move_board: Board,
     plies: Vec<ResolvedPly>,
     moves2_bytes: Vec<u8>,
     attach: AttachmentPoint,
@@ -408,20 +408,12 @@ pub fn replay_record(
             resolve_starting_board_fast(tags, record_id, config, diags)?;
         *had_error |= fen_err;
         *start_b96 = b96;
-        let start_frb = if materialize_ply_b96 {
-            FastReplayBoard {
-                board: start_board,
-                in_check: false,
-            }
-        } else {
-            FastReplayBoard::from_board(start_board)
-        };
         stack.push(BranchFrame {
             branch_id: 0,
             parent_branch_id: 0,
             start_board96: b96,
-            board: start_frb,
-            pre_last_move_board: start_frb,
+            board: start_board,
+            pre_last_move_board: start_board,
             plies: if materialize_ply_b96 {
                 Vec::with_capacity(32)
             } else {
@@ -465,14 +457,16 @@ pub fn replay_record(
                     let pre = frame.board;
                     let resolved_res = if materialize_ply_b96 {
                         resolve_san_strict_and_play(
-                            &mut frame.board.board,
+                            &mut frame.board,
                             &text,
                             effective_suffix_policy,
                         )
                     } else {
-                        frame
-                            .board
-                            .play_san_bytes(text.as_bytes(), effective_suffix_policy)
+                        resolve_san_strict_and_play_fast_bytes(
+                            &mut frame.board,
+                            text.as_bytes(),
+                            effective_suffix_policy,
+                        )
                     };
                     match resolved_res {
                         Ok(resolved) => {
@@ -481,7 +475,7 @@ pub fn replay_record(
                             let le = resolved.mv.word().to_le_bytes();
                             frame.moves2_bytes.extend_from_slice(&le);
                             if materialize_ply_b96 {
-                                let b96 = canonical_board96(&frame.board.board);
+                                let b96 = canonical_board96(&frame.board);
                                 frame.plies.push(ResolvedPly {
                                     branch_id: frame.branch_id,
                                     ply_index,
@@ -534,9 +528,9 @@ pub fn replay_record(
                     next_branch_id += 1;
                     if resolve_variations {
                         let fork_b96 = if materialize_ply_b96 {
-                            canonical_board96(&fork_board.board)
+                            canonical_board96(&fork_board)
                         } else {
-                            canonical_board96_refresh(&fork_board.board).0
+                            canonical_board96_refresh(&fork_board).0
                         };
                         stack.push(BranchFrame {
                             branch_id,
@@ -574,9 +568,9 @@ pub fn replay_record(
                         let closed = stack.pop().unwrap();
                         let closed_id = closed.branch_id;
                         let final_b96 = if materialize_ply_b96 {
-                            canonical_board96(&closed.board.board)
+                            canonical_board96(&closed.board)
                         } else {
-                            canonical_board96_refresh(&closed.board.board).0
+                            canonical_board96_refresh(&closed.board).0
                         };
                         finished_variations.push(VariationLine {
                             branch_id: closed.branch_id,
@@ -658,9 +652,9 @@ pub fn replay_record(
     while stack.len() > 1 {
         let closed = stack.pop().unwrap();
         let final_b96 = if materialize_ply_b96 {
-            canonical_board96(&closed.board.board)
+            canonical_board96(&closed.board)
         } else {
-            canonical_board96_refresh(&closed.board.board).0
+            canonical_board96_refresh(&closed.board).0
         };
         finished_variations.push(VariationLine {
             branch_id: closed.branch_id,
@@ -678,13 +672,13 @@ pub fn replay_record(
 
     let main_frame = stack.pop().unwrap();
     let (final_b96, final_zobrist) = if materialize_ply_b96 {
-        let final_norm = normalize_legal_ep(&main_frame.board.board);
+        let final_norm = normalize_legal_ep(&main_frame.board);
         let b96 = final_norm
             .to_board96()
             .expect("final board must encode to Board96");
         (b96, final_norm.zobrist())
     } else {
-        canonical_board96_refresh(&main_frame.board.board)
+        canonical_board96_refresh(&main_frame.board)
     };
 
     let status = if had_error {

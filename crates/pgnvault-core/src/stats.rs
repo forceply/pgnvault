@@ -2,9 +2,10 @@
 
 use crate::fastscan::{
     CLS_ALPHA, CLS_DIGIT, CLS_DOLLAR, CLS_DOT, CLS_LBRACE, CLS_LBRACK, CLS_LPAREN, CLS_NON_ASCII,
-    CLS_NUL, CLS_PERCENT, CLS_RPAREN, CLS_SEMI, CLS_STAR, CLS_SYM_NAG, CLS_WS, MOVETEXT_CLASS,
-    TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul, find_tag_quote_special,
-    scan_tag_name, scan_token, split_symbolic_nag_bytes, symbolic_to_nag_bytes,
+    CLS_NUL, CLS_PERCENT, CLS_RPAREN, CLS_SEMI, CLS_STAR, CLS_SYM_NAG, CLS_WS, FAST_SAN_CONT_LUT,
+    MOVETEXT_CLASS, TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
+    find_tag_quote_special, scan_tag_name, scan_token, split_symbolic_nag_bytes,
+    symbolic_to_nag_bytes,
 };
 use crate::policy::{
     BudgetDimension, ByteSpan, CoverageReport, Diagnostic, DiagnosticKind, ParseMode, RecordId,
@@ -804,6 +805,74 @@ pub(crate) fn compute_stats_checked(
             break;
         }
 
+        // Tight inner ASCII movetext loop at rav_depth == 0: avoids per-token outer-loop dispatch,
+        // cancel checks, and cold diagnostic code (~99% of movetext bytes in real corpora).
+        if in_record && in_movetext && rav_depth == 0 && cancel.is_none() {
+            let mut san_add = 0u64;
+            let mut nag_add = 0u64;
+            let mut rem_moves = max_moves.saturating_sub(move_count);
+            while pos < total {
+                let b = input[pos];
+                if b == b' ' || b == b'\n' || b == b'\r' {
+                    pos += 1;
+                    continue;
+                }
+                if b.is_ascii_alphabetic() {
+                    if rem_moves == 0 {
+                        break;
+                    }
+                    let start = pos;
+                    let mut p = pos + 1;
+                    while p < total && FAST_SAN_CONT_LUT[input[p] as usize] {
+                        p += 1;
+                    }
+                    if p < total && (input[p] == 0 || input[p] >= 0x80) {
+                        break;
+                    }
+                    let last = input[p - 1];
+                    if (last == b'!' || last == b'?')
+                        && split_symbolic_nag_bytes(&input[start..p]).1.is_some()
+                    {
+                        nag_add += 1;
+                    }
+                    san_add += 1;
+                    rem_moves -= 1;
+                    pos = p;
+                    if pos < total && input[pos] == b' ' {
+                        pos += 1;
+                    }
+                    continue;
+                }
+                if b.is_ascii_digit() {
+                    let mut p = pos + 1;
+                    while p < total && input[p].is_ascii_digit() {
+                        p += 1;
+                    }
+                    if p < total && input[p] == b'.' {
+                        p += 1;
+                        while p < total && input[p] == b'.' {
+                            p += 1;
+                        }
+                        pos = p;
+                        if pos < total && input[pos] == b' ' {
+                            pos += 1;
+                        }
+                        continue;
+                    }
+                    break;
+                }
+                break;
+            }
+            if san_add > 0 {
+                counters.san += san_add;
+                counters.nags += nag_add;
+                move_count += san_add as usize;
+            }
+            if pos >= total {
+                break;
+            }
+        }
+
         let b = input[pos];
         match MOVETEXT_CLASS[b as usize] {
             CLS_WS => {
@@ -1046,7 +1115,7 @@ pub(crate) fn compute_stats_checked(
                     move_count = 0;
                 }
 
-                // Tight canonical fast loop for consecutive `[Name "Value"]\n` lines
+                // Tight 8-byte SWAR canonical loop for consecutive `[Name "Value"]\n` lines
                 if cancel.is_none() {
                     while pos < total && input[pos] == b'[' && tag_count < max_tags {
                         let ns = pos + 1;
@@ -1081,6 +1150,9 @@ pub(crate) fn compute_stats_checked(
                         if pos < total && input[pos] == b'\n' {
                             pos += 1;
                         }
+                    }
+                    while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                        pos += 1;
                     }
                     if pos >= total || input[pos] != b'[' {
                         continue;
