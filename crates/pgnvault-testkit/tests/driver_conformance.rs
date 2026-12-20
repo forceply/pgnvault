@@ -1274,3 +1274,101 @@ fn driver_source_immutability_and_snapshot_roundtrip_after_mutations_and_tombsto
     );
     assert_eq!(reloaded.source_bytes(), orig_bytes.as_slice());
 }
+
+#[test]
+fn driver_concurrent_commit_batch_conflict_and_idempotency() {
+    use chessdb::record::{Entity, Header};
+    use chessdb::write::{DurableBatchWriter, IdempotentBatchWriter, Mutation, MutationKey};
+    use pgnvault_driver::DriverIngestConfig;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    let db = Arc::new(
+        PgnDatabase::from_bytes_with_config(
+            G12_TRANSPOSITION_CORPUS,
+            DriverIngestConfig::checkpointed(2),
+        )
+        .unwrap(),
+    );
+    let snap0 = db.snapshot();
+
+    let base_header = db
+        .read(&Cancel::default(), |s| {
+            let mut scratch = ();
+            let rr = s.read_record(GameId(0), &mut scratch)?;
+            Ok::<_, chessdb::record::Error>(rr.record.game.header.clone())
+        })
+        .unwrap();
+
+    let make_insert = |label: &str| {
+        Mutation::Insert(Game {
+            header: Header {
+                id: GameId(999),
+                white: Entity {
+                    id: None,
+                    name: Some(label.into()),
+                },
+                ..base_header.clone()
+            },
+            start: Start::Standard,
+            line: Line {
+                initial_comments: Vec::new(),
+                moves: Vec::new(),
+            },
+        })
+    };
+
+    // Concurrent commit_batch calls racing on the same snapshot: exactly 1 succeeds, 3 conflict.
+    let workers = 4usize;
+    let barrier = Arc::new(Barrier::new(workers));
+    let mut handles = Vec::with_capacity(workers);
+    for w in 0..workers {
+        let db = Arc::clone(&db);
+        let barrier = Arc::clone(&barrier);
+        let mutation = make_insert(&format!("Worker-{w}"));
+        handles.push(thread::spawn(move || {
+            barrier.wait();
+            db.commit_batch(snap0, vec![mutation], &Cancel::default())
+        }));
+    }
+
+    let mut ok_count = 0usize;
+    let mut conflict_count = 0usize;
+    for h in handles {
+        match h.join().unwrap() {
+            Ok(receipt) => {
+                ok_count += 1;
+                assert_eq!(receipt.inserted, vec![GameId(2)]);
+                assert_eq!(receipt.snapshot.generation, snap0.generation + 1);
+            }
+            Err(chessdb::record::Error::Conflict) => conflict_count += 1,
+            Err(other) => panic!("unexpected commit_batch error: {other:?}"),
+        }
+    }
+    assert_eq!(ok_count, 1);
+    assert_eq!(conflict_count, workers - 1);
+    assert_eq!(db.len(), 3);
+
+    // Idempotent replay with identical key & mutations returns original receipt without re-inserting.
+    let snap1 = db.snapshot();
+    let key = MutationKey([42u8; 16]);
+    let batch = vec![make_insert("IdempotentWhite")];
+    let r1 = db
+        .commit_idempotent(snap1, key, batch.clone(), &Cancel::default())
+        .unwrap();
+    assert_eq!(r1.inserted, vec![GameId(3)]);
+    assert_eq!(db.len(), 4);
+
+    let r2 = db
+        .commit_idempotent(snap1, key, batch.clone(), &Cancel::default())
+        .unwrap();
+    assert_eq!(r2, r1);
+    assert_eq!(db.len(), 4);
+
+    // Reusing the same MutationKey with a different snapshot returns Error::Conflict.
+    let conflict_err = db
+        .commit_idempotent(snap0, key, batch, &Cancel::default())
+        .unwrap_err();
+    assert!(matches!(conflict_err, chessdb::record::Error::Conflict));
+    assert_eq!(db.len(), 4);
+}
