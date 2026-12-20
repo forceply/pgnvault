@@ -33,7 +33,7 @@ use chessdb::record::records::PlayableRecord;
 use chessdb::record::records::RecordAttributes;
 use chessdb::record::{Cancel, Error, Game, Line};
 use chessdb::write::{
-    CommitReceipt, DurableBatchWriter, IdempotentBatchWriter, Mutation, MutationKey,
+    CommitReceipt, DurableBatchWriter, IdempotentBatchWriter, ImportReport, Mutation, MutationKey,
 };
 use chessdb::{
     BorrowedHeader, BorrowedMainline, BorrowedVariations, GameId, OccurrenceRef, VariationLine,
@@ -559,6 +559,24 @@ impl PgnDatabase {
     /// Access the verbatim source bytes of this snapshot.
     pub fn source_bytes(&self) -> &[u8] {
         &self.source
+    }
+
+    /// Load a [`PgnDatabase`] from any [`std::io::Read`] stream, returning both the
+    /// database handle and an [`ImportReport`] recording committed record count and snapshot.
+    pub fn from_reader<R: std::io::Read>(
+        mut reader: R,
+        ingest: DriverIngestConfig,
+    ) -> Result<(Self, ImportReport), Error> {
+        let mut buf = Vec::new();
+        reader
+            .read_to_end(&mut buf)
+            .map_err(|e| Error::Invalid(format!("failed reading PGN stream: {e}")))?;
+        let db = Self::from_bytes_with_ingest(buf, ingest, 1)?;
+        let report = ImportReport {
+            committed: db.len() as u64,
+            snapshot: db.snapshot(),
+        };
+        Ok((db, report))
     }
 
     /// Snapshot identity bound to this database handle.
