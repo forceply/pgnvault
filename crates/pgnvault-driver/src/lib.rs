@@ -34,7 +34,7 @@ use chessdb_exec::query::{
     ExactPositionProbe, ExactProbeResult, ExplorerCollector, ExplorerOutput, MatchCount,
     PageCollector, PreparedOpeningRows, PreparedOpeningRowsBuilder, ReplayPlan, ReplayState,
 };
-use gigachess::{Board, Move};
+use gigachess::{BOARD96_SIZE, Board, Move};
 use pgnvault_core::parallel::find_speculative_game_splits;
 use pgnvault_core::policy::{ByteSpan, RecordId};
 use pgnvault_core::replay::ReplayConfig;
@@ -150,18 +150,128 @@ impl chessdb::query::Capabilities for PgnCapabilities {
     }
 }
 
+/// Snapshot-materialization policy for [`PgnDatabase`] ingest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SnapshotPolicy {
+    /// Stores no per-ply `Board96` anchors; replays from `start_board` + `mainline_words`
+    /// on demand for minimum ingest memory footprint.
+    #[default]
+    Compact,
+    /// Stores a `Board96` checkpoint anchor every `every_plies` mainline plies (clamped to
+    /// at least `1`) to accelerate mid-game seek/replay with bounded extra memory.
+    Checkpointed { every_plies: u16 },
+    /// Stores a `Board96` snapshot after every mainline ply for `O(1)` mid-game lookup.
+    FullSnapshots,
+}
+
+/// Configuration for ingesting PGN bytes into a [`PgnDatabase`].
+#[derive(Clone, Debug)]
+pub struct DriverIngestConfig {
+    pub replay: ReplayConfig,
+    pub snapshot_policy: SnapshotPolicy,
+}
+
+impl Default for DriverIngestConfig {
+    fn default() -> Self {
+        Self {
+            replay: ReplayConfig::compact(),
+            snapshot_policy: SnapshotPolicy::Compact,
+        }
+    }
+}
+
+impl DriverIngestConfig {
+    /// Compact ingest configuration (`ReplayConfig::compact()` + [`SnapshotPolicy::Compact`]).
+    pub fn compact() -> Self {
+        Self::default()
+    }
+
+    /// Checkpointed ingest configuration storing `Board96` anchors every `every_plies` plies.
+    pub fn checkpointed(every_plies: u16) -> Self {
+        Self {
+            replay: ReplayConfig::default(),
+            snapshot_policy: SnapshotPolicy::Checkpointed {
+                every_plies: every_plies.max(1),
+            },
+        }
+    }
+
+    /// Full-snapshot ingest configuration materializing every mainline ply's `Board96`.
+    pub fn full_snapshots() -> Self {
+        Self {
+            replay: ReplayConfig::default(),
+            snapshot_policy: SnapshotPolicy::FullSnapshots,
+        }
+    }
+}
+
 /// Direct PGN `ChessDB` database handle (`N11`).
 #[derive(Clone, Debug)]
 pub struct PgnDatabase {
     source: Arc<[u8]>,
     snapshot: Snapshot,
+    snapshot_policy: SnapshotPolicy,
     records: Arc<Vec<IndexedPgnRecord>>,
+    /// Sparse/dense mainline `Board96` anchors indexed by `game_id` (`None` when `Compact`).
+    /// Each entry is `(ply_stride, boards)` where `boards[i]` is the `Board96` after
+    /// `(i + 1) * ply_stride` plies (for `FullSnapshots`, `ply_stride == 1`).
+    board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
+}
+
+fn build_anchors_for_records(
+    records: &[IndexedPgnRecord],
+    policy: SnapshotPolicy,
+) -> Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>> {
+    let stride: u16 = match policy {
+        SnapshotPolicy::Compact => return Arc::new(Vec::new()),
+        SnapshotPolicy::Checkpointed { every_plies } => every_plies.max(1),
+        SnapshotPolicy::FullSnapshots => 1,
+    };
+    let stride_usize = stride as usize;
+    let mut out = Vec::with_capacity(records.len());
+    for rec in records {
+        let mut board = rec.start_board;
+        let mut anchors = Vec::new();
+        for (idx, &word) in rec.mainline_words.iter().enumerate() {
+            let mv = Move::from_word(word);
+            let _ = board.play(mv);
+            let ply_num = idx + 1;
+            if ply_num.is_multiple_of(stride_usize)
+                && let Ok(b96) = board.to_board96()
+            {
+                anchors.push(b96);
+            }
+        }
+        out.push((stride, anchors));
+    }
+    Arc::new(out)
 }
 
 impl PgnDatabase {
-    /// Open an immutable in-memory PGN snapshot with generation `1`.
+    /// Open an immutable in-memory PGN snapshot with generation `1` using [`ReplayConfig`].
+    ///
+    /// Maps `config.materialize_ply_board96 == false` to [`SnapshotPolicy::Compact`] and
+    /// `true` to [`SnapshotPolicy::FullSnapshots`] for backwards compatibility.
     pub fn from_bytes(bytes: impl Into<Vec<u8>>, config: ReplayConfig) -> Result<Self, Error> {
-        Self::from_bytes_with_generation(bytes, config, 1)
+        let policy = if config.materialize_ply_board96 {
+            SnapshotPolicy::FullSnapshots
+        } else {
+            SnapshotPolicy::Compact
+        };
+        let ingest = DriverIngestConfig {
+            replay: config,
+            snapshot_policy: policy,
+        };
+        Self::from_bytes_with_ingest(bytes, ingest, 1)
+    }
+
+    /// Open an immutable in-memory PGN snapshot with explicit [`DriverIngestConfig`] and
+    /// generation `1`.
+    pub fn from_bytes_with_config(
+        bytes: impl Into<Vec<u8>>,
+        config: DriverIngestConfig,
+    ) -> Result<Self, Error> {
+        Self::from_bytes_with_ingest(bytes, config, 1)
     }
 
     /// Open an immutable in-memory PGN snapshot with an explicit generation number
@@ -171,6 +281,27 @@ impl PgnDatabase {
         config: ReplayConfig,
         generation: u64,
     ) -> Result<Self, Error> {
+        let policy = if config.materialize_ply_board96 {
+            SnapshotPolicy::FullSnapshots
+        } else {
+            SnapshotPolicy::Compact
+        };
+        let ingest = DriverIngestConfig {
+            replay: config,
+            snapshot_policy: policy,
+        };
+        Self::from_bytes_with_ingest(bytes, ingest, generation)
+    }
+
+    /// Open an immutable in-memory PGN snapshot with explicit [`DriverIngestConfig`] and
+    /// generation number.
+    pub fn from_bytes_with_ingest(
+        bytes: impl Into<Vec<u8>>,
+        ingest: DriverIngestConfig,
+        generation: u64,
+    ) -> Result<Self, Error> {
+        let config = ingest.replay;
+        let policy = ingest.snapshot_policy;
         let vec = bytes.into();
         let source_hash = fingerprint_128(&vec);
 
@@ -253,13 +384,16 @@ impl PgnDatabase {
                         merged.push(rec);
                     }
                 }
+                let board96_anchors = build_anchors_for_records(&merged, policy);
                 return Ok(Self {
                     source: Arc::from(vec.into_boxed_slice()),
                     snapshot: Snapshot {
                         source: source_hash,
                         generation,
                     },
+                    snapshot_policy: policy,
                     records: Arc::new(merged),
+                    board96_anchors,
                 });
             }
         }
@@ -312,13 +446,16 @@ impl PgnDatabase {
             out
         };
 
+        let board96_anchors = build_anchors_for_records(&records, policy);
         Ok(Self {
             source: Arc::from(vec.into_boxed_slice()),
             snapshot: Snapshot {
                 source: source_hash,
                 generation,
             },
+            snapshot_policy: policy,
             records: Arc::new(records),
+            board96_anchors,
         })
     }
 
@@ -339,6 +476,35 @@ impl PgnDatabase {
     /// Snapshot identity bound to this database handle.
     pub fn snapshot(&self) -> Snapshot {
         self.snapshot
+    }
+
+    /// Snapshot-materialization policy used when building this database.
+    pub fn snapshot_policy(&self) -> SnapshotPolicy {
+        self.snapshot_policy
+    }
+
+    /// Total number of `Board96` checkpoint anchors stored across all games.
+    pub fn anchor_count(&self) -> usize {
+        self.board96_anchors.iter().map(|(_, v)| v.len()).sum()
+    }
+
+    /// Return the `Board96` snapshot after `ply` (1-based) for `game_id` if available
+    /// from an anchor, or `None` when no anchor covers that ply.
+    pub fn anchored_board96_after_ply(
+        &self,
+        game_id: u64,
+        ply: usize,
+    ) -> Option<[u8; BOARD96_SIZE]> {
+        if ply == 0 {
+            return None;
+        }
+        let (stride, anchors) = self.board96_anchors.get(game_id as usize)?;
+        let stride = (*stride).max(1) as usize;
+        if !ply.is_multiple_of(stride) {
+            return None;
+        }
+        let idx = (ply / stride).checked_sub(1)?;
+        anchors.get(idx).copied()
     }
 }
 

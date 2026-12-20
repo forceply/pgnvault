@@ -498,3 +498,79 @@ fn q0_q1_q2_q3_queries_and_borrowed_profiles_work_end_to_end() {
     })
     .unwrap();
 }
+
+#[test]
+fn driver_ingest_policies_compact_checkpointed_and_full_parity() {
+    use pgnvault_driver::{DriverIngestConfig, SnapshotPolicy};
+
+    let compact_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+    let ckpt_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+    let full_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::full_snapshots(),
+    )
+    .unwrap();
+
+    assert_eq!(compact_db.snapshot_policy(), SnapshotPolicy::Compact);
+    assert_eq!(
+        ckpt_db.snapshot_policy(),
+        SnapshotPolicy::Checkpointed { every_plies: 2 }
+    );
+    assert_eq!(full_db.snapshot_policy(), SnapshotPolicy::FullSnapshots);
+
+    assert_eq!(compact_db.anchor_count(), 0);
+    assert!(ckpt_db.anchor_count() > 0);
+    assert!(full_db.anchor_count() > ckpt_db.anchor_count());
+
+    // Zero-stride clamp check
+    let clamped_cfg = DriverIngestConfig::checkpointed(0);
+    assert_eq!(
+        clamped_cfg.snapshot_policy,
+        SnapshotPolicy::Checkpointed { every_plies: 1 }
+    );
+
+    // Query & read parity across all three policies
+    let q_all = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::White,
+        value: "Alpha".into(),
+        mode: TextMatch::Exact,
+    })));
+    let mut counts = Vec::new();
+    let mut anchors_g0_full = Vec::new();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let cancel = Cancel::default();
+        let (count, game_id) = db
+            .read(&cancel, |s| {
+                let c = s.query_count(&q_all)?;
+                let mut scratch = ();
+                let rr = s.read_record(GameId(0), &mut scratch)?;
+                Ok::<_, chessdb::record::Error>((c, rr.record.game.header.id))
+            })
+            .unwrap();
+        counts.push(count);
+        assert_eq!(game_id, GameId(0));
+    }
+    assert_eq!(counts, vec![1, 1, 1]);
+
+    // Checkpointed and FullSnapshots anchors match each other at every multiple of 2
+    for ply in [1usize, 2, 3, 4, 5] {
+        assert_eq!(compact_db.anchored_board96_after_ply(0, ply), None);
+        let full_b = full_db.anchored_board96_after_ply(0, ply);
+        assert!(full_b.is_some());
+        anchors_g0_full.push(full_b.unwrap());
+        if ply % 2 == 0 {
+            assert_eq!(ckpt_db.anchored_board96_after_ply(0, ply), full_b);
+        } else {
+            assert_eq!(ckpt_db.anchored_board96_after_ply(0, ply), None);
+        }
+    }
+    assert_eq!(anchors_g0_full.len(), 5);
+}
