@@ -20,14 +20,14 @@ use std::ops::ControlFlow;
 use std::thread;
 use std::time::Instant;
 
-use gigachess::Variant;
+use gigachess::{Board, Variant};
 use pgnvault_core::lex::CommentStyle;
 use pgnvault_core::parallel::{
     ParallelConfig, ParallelMode, find_speculative_game_splits, parallel_replay, parallel_stats,
 };
 use pgnvault_core::policy::{RecordId, RecordStatus, SuffixPolicy, VariantMode};
 use pgnvault_core::replay::{ReplayConfig, replay_pgn};
-use pgnvault_core::san::FastReplayBoard;
+use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
 use pgnvault_core::scan::{ParseOptions, scan_partition, scan_partition_with_observer};
 use pgnvault_core::stats::{StatsCounters, compute_stats};
 use pgnvault_core::stream_visit::{
@@ -142,7 +142,7 @@ struct LegalVisitor {
     errors: u64,
     fp: u64,
     game_plies: u64,
-    board: FastReplayBoard,
+    board: Board,
     fen_buf: Vec<u8>,
     has_fen: bool,
     failed_game: bool,
@@ -155,7 +155,7 @@ impl LegalVisitor {
             errors: 0,
             fp: FNV_OFFSET,
             game_plies: 0,
-            board: FastReplayBoard::startpos(),
+            board: Board::startpos(),
             fen_buf: Vec::new(),
             has_fen: false,
             failed_game: false,
@@ -186,11 +186,11 @@ impl PgnVisitor for LegalVisitor {
     #[inline(always)]
     fn begin_movetext(&mut self) -> ControlFlow<()> {
         if !self.has_fen {
-            self.board = FastReplayBoard::startpos();
+            self.board = Board::startpos();
         } else if let Ok(fen_str) = std::str::from_utf8(&self.fen_buf)
             && let Ok(b) = gigachess::fen::parse_fen_with_variant(fen_str, Variant::Standard)
         {
-            self.board = FastReplayBoard::from_board(b);
+            self.board = b;
         } else {
             self.errors += 1;
             self.failed_game = true;
@@ -202,10 +202,12 @@ impl PgnVisitor for LegalVisitor {
         if self.failed_game {
             return ControlFlow::Continue(());
         }
-        if self
-            .board
-            .play_san_bytes(san, SuffixPolicy::ValidatePresent)
-            .is_ok()
+        if resolve_san_strict_and_play_fast_bytes(
+            &mut self.board,
+            san,
+            SuffixPolicy::ValidatePresent,
+        )
+        .is_ok()
         {
             self.game_plies += 1;
         } else {

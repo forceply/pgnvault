@@ -46,6 +46,20 @@ pub const TOKEN_STOP_LUT: [bool; 256] = {
     t
 };
 
+/// 256-byte LUT: true for pure ASCII non-delimiter token continuation bytes (`0x01..=0x7F`
+/// excluding `TOKEN_DELIM_LUT`). Used by the tight depth-0 ASCII movetext fast loop.
+pub const FAST_SAN_CONT_LUT: [bool; 256] = {
+    let mut t = [false; 256];
+    let mut i = 1usize;
+    while i < 0x80 {
+        if !TOKEN_DELIM_LUT[i] {
+            t[i] = true;
+        }
+        i += 1;
+    }
+    t
+};
+
 /// Movetext first-byte dispatch classes for single-pass `P2`/`P3`/`P4` scanning.
 pub const CLS_OTHER: u8 = 0;
 pub const CLS_WS: u8 = 1;
@@ -171,33 +185,53 @@ pub fn find_brace_end_or_nul(bytes: &[u8]) -> (usize, bool) {
     (bytes.len(), (hi & 0x80) != 0)
 }
 
+const SWAR_LO: u64 = 0x0101_0101_0101_0101;
+const SWAR_HI: u64 = 0x8080_8080_8080_8080;
+const SWAR_7F: u64 = 0x7F7F_7F7F_7F7F_7F7F;
+
+#[inline(always)]
+const fn swar_splat(b: u8) -> u64 {
+    (b as u64).wrapping_mul(SWAR_LO)
+}
+
+/// Borrow-free exact lane-wise zero detection across all 8 bytes of a `u64`.
+/// Sets bit 7 of lane `k` iff byte `k` of `x` is `0x00`, with zero cross-lane interference.
+#[inline(always)]
+const fn swar_has_zero_exact(x: u64) -> u64 {
+    !(((x & SWAR_7F) + SWAR_7F) | x) & SWAR_HI
+}
+
 /// Scan inside a quoted tag value for `0x00`, `b'"'`, `b'\\'`, or `b'\n'`.
 /// Returns `(index, has_non_ascii_before)`.
+///
+/// Uses 8-byte SWAR with `trailing_zeros() >> 3` for O(1) exact lane jump (no scalar re-scan),
+/// optimal for typical 5–30 byte PGN tag values on both x86_64 and ARM64.
 #[inline]
 pub fn find_tag_quote_special(bytes: &[u8]) -> (usize, bool) {
-    let mut i = 0usize;
-    let mut hi: u8 = 0;
+    const REP_Q: u64 = swar_splat(b'"');
+    const REP_BS: u64 = swar_splat(b'\\');
+    const REP_NL: u64 = swar_splat(b'\n');
 
-    for chunk in bytes.chunks_exact(16) {
-        let arr: &[u8; 16] = chunk.try_into().unwrap();
-        let mut hit = false;
-        let mut chunk_hi = 0u8;
-        for &b in arr {
-            hit |= (b == b'"') | (b == b'\\') | (b == b'\n') | (b == 0);
-            chunk_hi |= b;
+    let mut i = 0usize;
+    let mut hi_seen = 0u64;
+
+    while i + 8 <= bytes.len() {
+        let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
+        let hi = w & SWAR_HI;
+        let hit = swar_has_zero_exact(w)
+            | swar_has_zero_exact(w ^ REP_Q)
+            | swar_has_zero_exact(w ^ REP_BS)
+            | swar_has_zero_exact(w ^ REP_NL);
+        if hit != 0 {
+            let lane = (hit.trailing_zeros() >> 3) as usize;
+            let before_mask = (1u64 << (lane << 3)).wrapping_sub(1);
+            return (i + lane, (hi_seen | (hi & before_mask)) != 0);
         }
-        if hit {
-            for (k, &b) in arr.iter().enumerate() {
-                if b == b'"' || b == b'\\' || b == b'\n' || b == 0 {
-                    return (i + k, (hi & 0x80) != 0);
-                }
-                hi |= b;
-            }
-        }
-        hi |= chunk_hi;
-        i += 16;
+        hi_seen |= hi;
+        i += 8;
     }
 
+    let mut hi = if hi_seen != 0 { 0x80u8 } else { 0u8 };
     while i < bytes.len() {
         let b = bytes[i];
         if b == b'"' || b == b'\\' || b == b'\n' || b == 0 {
@@ -240,50 +274,144 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Single-pass 16-byte SIMD scan from right after `'['` for the first `b']'`, `b'\\'`, `b'\n'`,
-/// or `0x00`, tracking quote (`b'"'`) parity strictly before the stop byte.
+/// Fast 8-byte SWAR block skipper across consecutive canonical tag lines (`[...]\r?\n`)
+/// starting at `bytes[0] == b'['`.
 ///
-/// Returns `(index, quote_parity_is_odd)`: when `bytes[index] == b']'` and `!quote_parity_is_odd`,
-/// the tag is guaranteed to have zero NULs, zero escapes, zero embedded newlines, and to be
-/// cleanly closed at `index` (even quote count -> outside quotes).
+/// Guarantees 100% exactness for `P0` structural scanning (`N01`/`N02`/`N03`/`N09`):
+/// - Stops before any line containing `0x00`, `\\`, multiple `]` bytes, missing `]` at EOL,
+///   or odd quote count before `]`.
+/// - Uses borrow-free exact SWAR zero detection and XOR quote parity (zero `popcnt`, zero
+///   per-tag function restarts, identical fast path on x86_64 and ARM64).
+/// - Safe for streaming chunks (`!IS_EOF`): only consumes lines whose terminating `\n` is
+///   strictly inside `bytes`.
+///
+/// Returns `(bytes_consumed, last_non_ws_end, tags_skipped)`.
 #[inline]
-pub fn find_tag_fast_end(bytes: &[u8]) -> (usize, bool) {
-    let mut i = 0usize;
-    let mut quotes = 0u8;
+pub fn skip_canonical_tag_block(bytes: &[u8], max_tags: usize) -> (usize, usize, usize) {
+    const REP_Q: u64 = swar_splat(b'"');
+    const REP_BS: u64 = swar_splat(b'\\');
+    const REP_NL: u64 = swar_splat(b'\n');
+    const REP_RB: u64 = swar_splat(b']');
 
-    for chunk in bytes.chunks_exact(16) {
-        let arr: &[u8; 16] = chunk.try_into().unwrap();
-        let mut hit = false;
-        let mut chunk_q = 0u8;
-        for &b in arr {
-            hit |= (b == b']') | (b == b'\\') | (b == b'\n') | (b == 0);
-            chunk_q ^= u8::from(b == b'"');
+    let len = bytes.len();
+    if len < 4 || bytes[0] != b'[' || max_tags == 0 {
+        return (0, 0, 0);
+    }
+
+    let mut pos = 0usize;
+    let mut line_start = 0usize;
+    let mut last_good_end = 0usize;
+    let mut last_non_ws_end = 0usize;
+    let mut tags = 0usize;
+
+    let mut q_parity = 0u64;
+    let mut rb_count = 0u32;
+    let mut rb_pos = 0usize;
+
+    while pos + 8 <= len {
+        let w = u64::from_le_bytes(bytes[pos..pos + 8].try_into().unwrap());
+        let z0 = swar_has_zero_exact(w);
+        let z_bs = swar_has_zero_exact(w ^ REP_BS);
+        if (z0 | z_bs) != 0 {
+            return (last_good_end, last_non_ws_end, tags);
         }
-        if hit {
-            for (k, &b) in arr.iter().enumerate() {
-                if b == b']' || b == b'\\' || b == b'\n' || b == 0 {
-                    return (i + k, (quotes & 1) != 0);
+        let z_q = swar_has_zero_exact(w ^ REP_Q);
+        let z_rb = swar_has_zero_exact(w ^ REP_RB);
+        let mut z_nl = swar_has_zero_exact(w ^ REP_NL);
+
+        if (z_nl | z_rb) == 0 {
+            q_parity ^= z_q;
+            pos += 8;
+            continue;
+        }
+
+        if z_nl == 0 {
+            q_parity ^= z_q;
+            if (z_rb & (z_rb - 1)) != 0 || rb_count != 0 {
+                return (last_good_end, last_non_ws_end, tags);
+            }
+            rb_count = 1;
+            rb_pos = pos + (z_rb.trailing_zeros() >> 3) as usize;
+            pos += 8;
+            continue;
+        }
+
+        let mut prev_bit = 0u32;
+        while z_nl != 0 {
+            let nl_bit = z_nl.trailing_zeros();
+            let lane = (nl_bit >> 3) as usize;
+            let before_nl = (1u64 << nl_bit).wrapping_sub(1);
+            let since_prev = if prev_bit == 0 {
+                u64::MAX
+            } else {
+                !((1u64 << prev_bit).wrapping_sub(1))
+            };
+            let seg_mask = before_nl & since_prev;
+
+            let seg_q = z_q & seg_mask;
+            let seg_rb = z_rb & seg_mask;
+
+            let p = q_parity ^ seg_q;
+            let p = p ^ (p >> 32);
+            let p = p ^ (p >> 16);
+            let p = p ^ (p >> 8);
+            let odd_q = (p & 0x80) != 0;
+
+            let nl_pos = pos + lane;
+            let eol = if nl_pos > line_start && bytes[nl_pos - 1] == b'\r' {
+                nl_pos - 1
+            } else {
+                nl_pos
+            };
+
+            let seg_rb_ok = if seg_rb == 0 {
+                rb_count == 1 && rb_pos + 1 == eol
+            } else {
+                rb_count == 0
+                    && (seg_rb & (seg_rb - 1)) == 0
+                    && (pos + (seg_rb.trailing_zeros() >> 3) as usize) + 1 == eol
+            };
+
+            if odd_q || !seg_rb_ok || eol < line_start + 2 {
+                return (last_good_end, last_non_ws_end, tags);
+            }
+
+            tags += 1;
+            last_good_end = nl_pos + 1;
+            last_non_ws_end = eol;
+
+            if tags >= max_tags || last_good_end >= len || bytes[last_good_end] != b'[' {
+                return (last_good_end, last_non_ws_end, tags);
+            }
+
+            line_start = last_good_end;
+            q_parity = 0;
+            rb_count = 0;
+            prev_bit = nl_bit + 1;
+            z_nl &= z_nl - 1;
+        }
+
+        if prev_bit < 64 {
+            let rem_mask = !((1u64 << prev_bit).wrapping_sub(1));
+            q_parity = z_q & rem_mask;
+            let rem_rb = z_rb & rem_mask;
+            if rem_rb != 0 {
+                if (rem_rb & (rem_rb - 1)) != 0 {
+                    return (last_good_end, last_non_ws_end, tags);
                 }
-                quotes ^= u8::from(b == b'"');
+                rb_count = 1;
+                rb_pos = pos + (rem_rb.trailing_zeros() >> 3) as usize;
             }
         }
-        quotes ^= chunk_q;
-        i += 16;
+        pos += 8;
     }
 
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b']' || b == b'\\' || b == b'\n' || b == 0 {
-            return (i, (quotes & 1) != 0);
-        }
-        quotes ^= u8::from(b == b'"');
-        i += 1;
-    }
-    (bytes.len(), (quotes & 1) != 0)
+    (last_good_end, last_non_ws_end, tags)
 }
 
-/// Auto-vectorized 3-predicate 16-byte SIMD scan inside `P0` movetext at `rav_depth == 0`.
-/// Stops at `0x00`, `>= 0x80`, `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
+/// Auto-vectorized 3-predicate 32-byte SIMD scan inside `P0` movetext at `rav_depth == 0`,
+/// with inline rejection of castling / non-result dashes (`O-O`, `O-O-O`).
+/// Stops at `0x00`, `>= 0x80`, candidate result `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
 ///
 /// The three predicates cover all 10 stop conditions with virtually zero false positives in PGN:
 /// - `b.wrapping_sub(1) >= 0x7F` captures `0x00` and `0x80..=0xFF`
@@ -307,7 +435,11 @@ pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
         if hit != 0 {
             for (k, &b) in arr.iter().enumerate() {
                 if P0_DEPTH0_STOP_LUT[b as usize] {
-                    return i + k;
+                    let idx = i + k;
+                    if b == b'-' && idx > 0 && !matches!(bytes[idx - 1], b'1' | b'0' | b'2') {
+                        continue;
+                    }
+                    return idx;
                 }
             }
         }
@@ -315,7 +447,12 @@ pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     }
 
     while i < bytes.len() {
-        if P0_DEPTH0_STOP_LUT[bytes[i] as usize] {
+        let b = bytes[i];
+        if P0_DEPTH0_STOP_LUT[b as usize] {
+            if b == b'-' && i > 0 && !matches!(bytes[i - 1], b'1' | b'0' | b'2') {
+                i += 1;
+                continue;
+            }
             return i;
         }
         i += 1;
@@ -389,10 +526,36 @@ pub const P0_NESTED_STOP_LUT: [bool; 256] = {
 
 /// Scan a tag name until whitespace, `'"'`, `']'`, or `0x00`.
 /// Returns `(index, has_non_ascii_before)`.
+///
+/// Uses 8-byte SWAR with borrow-free zero detection for O(1) jump to the terminating space.
 #[inline(always)]
 pub fn scan_tag_name(bytes: &[u8]) -> (usize, bool) {
+    const REP_Q: u64 = swar_splat(b'"');
+    const REP_RB: u64 = swar_splat(b']');
+    const REP_21: u64 = swar_splat(0x21);
+
     let mut i = 0usize;
-    let mut hi: u8 = 0;
+    let mut hi_seen = 0u64;
+
+    while i + 8 <= bytes.len() {
+        let w = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
+        let hi = w & SWAR_HI;
+        let le_sp = ((w | SWAR_HI).wrapping_sub(REP_21) ^ SWAR_HI) & SWAR_HI;
+        let hit = le_sp | swar_has_zero_exact(w ^ REP_Q) | swar_has_zero_exact(w ^ REP_RB);
+        if hit != 0 {
+            let lane = (hit.trailing_zeros() >> 3) as usize;
+            let b = bytes[i + lane];
+            if WS_LUT[b as usize] || b == b'"' || b == b']' || b == 0 {
+                let before_mask = (1u64 << (lane << 3)).wrapping_sub(1);
+                return (i + lane, (hi_seen | (hi & before_mask)) != 0);
+            }
+            break;
+        }
+        hi_seen |= hi;
+        i += 8;
+    }
+
+    let mut hi = if hi_seen != 0 { 0x80u8 } else { 0u8 };
     while i < bytes.len() {
         let b = bytes[i];
         if WS_LUT[b as usize] || b == b'"' || b == b']' || b == 0 {
