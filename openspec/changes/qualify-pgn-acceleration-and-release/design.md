@@ -18,6 +18,20 @@ Full public functionality, verifiable losslessness and crash safety, bounded mem
 
 5. **Provenance and distribution.** Resolve outstanding admission and oracle receipts by review, not assumption based on merged code; restricted comparators remain executable black boxes with sanitized measurements only. No private corpus or licensed commercial PGNs in public materials. Audit dependencies, license notices, original fixtures and source provenance; verify exact admitted synthesis and executable lane. Test registry tarballs after replacing path-only runtime edges with version+path, leaving testkit unpublished; verify core-only/facade+driver dependency order, API docs, MSRV policy, default/optional feature matrix, audit/semver and clean consumer builds on Linux/macOS/Windows. Test packaging without releasing as part of qualification.
 
+### Interoperability comparisons
+
+The exploratory harness compared original PGN bytes with PgnVault passthrough, canonical PGN and CBVault parallel export from a separate ChessBase source. Its raw hashes and delimiter counts do not prove semantic parity or a parallel parser defect. Do not inherit those verdicts or timings as qualification.
+
+| Workload | Acceptance and timing boundary |
+|---|---|
+| Untouched PGN passthrough | Byte equality, including BOM, separators, LF/CRLF and trailing bytes. Label copy/reconstruction separately from replay and import. |
+| Canonical PGN | Compare parsed game trees against an independent reader or frozen fixture oracle. Permit predefined meaning-preserving normalization only (tag order, wrapping, equivalent comment delimiters and NAG notation). Time equivalent serialization, not validation overhead. |
+| CBVault ChessBase export | Same immutable source, record range, read mode and output options at one and many actual workers. Compare canonical semantics and ordered bytes where the same writer promises deterministic bytes; do not treat an unverified PGN input as that same source. |
+| PgnVault scheduling | Identical bytes, profile and policies across sequential, OneShot and Preindexed at 1/4/max workers; compare ordered records, spans, diagnostics, replay, statistics and coverage. Report cold time including index creation separately from warm index reuse, with actual workers and fallbacks recorded. |
+| CBVault PGN ingestion | Existing parser vs PgnVault adapter on identical PGN, accepted features, policies and sink. Check persisted readback and rejected records before timing. Primary timing is input to equivalent database commit; parser-only may be reported separately. Fix worker budget and durability; report wall time, CPU and peak RSS. |
+
+The independent comparison model covers start positions, moves, ordered nested variations, results, tags, comments/NAGs and annotation attachment, record order, and rejected inputs. Raw spans are comparable only on identical source bytes. Record first divergence and classify as formatting, source/config mismatch, unsupported representation or defect. An unsupported field is not an equal-work win. Require rich fixtures that actually split, including fake headers inside comments, nested variations, record-boundary faults and forced fallback. A semantic discrepancy blocks the affected gate.
+
 ## Risks / Trade-offs
 
 Durability can degrade commit latency or disk use; do not trade away source immutability or recovery. Compression and buffering can destroy memory bounds; budget end-to-end, not merely scanner RSS. Very low-variance lab cases can exaggerate tiny effects; gate on meaningful improvements and corroborate production-shaped results. Scope grows quickly: keep the full first-release behavior, but avoid new engine/database formats and unrelated UX features.

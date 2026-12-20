@@ -32,6 +32,21 @@ Public streaming import/export SHALL support ordinary PGN, gzip and zstd for the
 - **WHEN** arbitrary read chunking, standard compressed blocks/frames, multi-member input where supported, malformed/truncated data, decompression limits, cancellation and slow consumers are exercised
 - **THEN** equal-policy results SHALL match plain input, or a typed diagnostic SHALL describe the failure; the documented resource limits SHALL hold and a failed write/import SHALL not return a successful durable receipt.
 
+### Requirement: CBVault integration and execution-mode parity
+PgnVault SHALL separate equivalence requirements per mode and qualify CBVault ingestion at equal work.
+
+#### Scenario: Canonical output differs only in formatting
+- **WHEN** canonical writing reorders tags, wraps lines or normalizes comment delimiters or NAG spelling
+- **THEN** independent comparison SHALL accept only meaning-preserving changes; untouched passthrough SHALL separately match source bytes.
+
+#### Scenario: Workers split, reuse an index or fall back
+- **WHEN** sequential, OneShot and Preindexed process the same input/profile/options across worker counts
+- **THEN** ordered results, spans, replay, annotations, statistics, diagnostics and coverage SHALL match; unsafe splits SHALL fall back without loss or duplication. CBVault exporter worker parity SHALL be verified separately from ingestion using the same ChessBase source and writer options.
+
+#### Scenario: CBVault ingest compares equivalent output
+- **WHEN** CBVault ingests identical PGN through its current parser and PgnVault with matching policy, durability and output
+- **THEN** final readback SHALL agree on supported game content, annotation attachment, order and rejections before throughput qualifies; byte-copy or ChessBase export timing SHALL NOT substitute for this evidence.
+
 ### Requirement: Equal-work fastest qualification
 Public performance claims SHALL be limited to preregistered workloads where the exact release artifacts meet independent correctness, budget and head-to-head performance gates.
 

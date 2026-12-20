@@ -12,6 +12,8 @@
 ## 3. Performance and downstream qualification
 - [ ] Establish paired baseline and exact reproducible all-feature candidate; qualify single-thread and parallel throughput, streaming and cold/warm memory, query/opening latency, passthrough/canonical export and durable write/recovery budgets. Report geometric summaries only alongside individual workloads and never average away losses.
 - [ ] Optimize measured bottlenecks without broadening source access or reducing correctness. Repeat the frozen matrix on the exact release revision and attach independent review, raw evidence manifests and proposed claim wording.
+- [ ] Establish separate receipts for untouched byte-exact passthrough, canonical semantic round-trip and CBVault ChessBase export worker parity. Use an independent comparison model and record the first semantic divergence.
+- [ ] Test PgnVault sequential/OneShot/Preindexed parity with actual splits and forced fallback; separate cold index-inclusive results from warm reuse. Gate CBVault current vs PgnVault-backed ingestion on identical input, policy, persisted readback and rejections before comparing end-to-end wall time, CPU and peak RSS.
 - [ ] Run CBVault PGN ingestion parity (including annotations and failure handling), BlindBase realistic accessible import/export workflow and PlyBridge interoperability round trip using admitted/synthetic fixtures. Record pinned versions and API gaps; no automatic migration.
 
 ## 4. Package and sign off
