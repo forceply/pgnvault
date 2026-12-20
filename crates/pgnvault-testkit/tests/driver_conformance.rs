@@ -1732,3 +1732,94 @@ fn driver_mutation_delete_after_replace_record_excludes_games_and_analysis() {
     assert_eq!(results[0], results[1]);
     assert_eq!(results[1], results[2]);
 }
+
+#[test]
+fn driver_commit_idempotent_replay_after_replace_record_and_delete() {
+    use chessdb::query::Eligibility;
+    use chessdb::record::Entity;
+    use chessdb::record::records::RecordKind;
+    use chessdb::write::{IdempotentBatchWriter, Mutation, MutationKey};
+    use pgnvault_driver::DriverIngestConfig;
+
+    let pgn = concat!(
+        "[Event \"Candidates 2026\"]\n[Site \"Berlin\"]\n[Date \"2026.04.01\"]\n[Round \"1\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"2750\"]\n[BlackElo \"2680\"]\n[ECO \"E60\"]\n[Result \"1-0\"]\n\n1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 1-0\n\n",
+        "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
+    );
+
+    let compact_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
+    let ckpt_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
+            .unwrap();
+    let full_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
+            .unwrap();
+
+    let cancel = Cancel::default();
+    let req = PageRequest::new(10).unwrap();
+    let q_analysis = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::White,
+        value: "Sigma".into(),
+        mode: TextMatch::Exact,
+    })))
+    .with_eligibility(Eligibility::GamesAndAnalysis);
+
+    let mut results = Vec::new();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let mut rec = db
+            .read(&cancel, |s| {
+                let mut scratch = ();
+                let rr = s.read_record(GameId(0), &mut scratch)?;
+                Ok::<_, chessdb::record::Error>(rr.record)
+            })
+            .unwrap();
+        rec.game.header.white = Entity {
+            id: None,
+            name: Some("Sigma".into()),
+        };
+        rec.attributes.kind = RecordKind::Analysis;
+
+        let snap0 = db.snapshot();
+        let replace_key = MutationKey([11u8; 16]);
+        let replace_batch = vec![Mutation::ReplaceRecord(rec)];
+
+        let r1 = db
+            .commit_idempotent(snap0, replace_key, replace_batch.clone(), &cancel)
+            .unwrap();
+        let r2 = db
+            .commit_idempotent(snap0, replace_key, replace_batch, &cancel)
+            .unwrap();
+        assert_eq!(r2, r1);
+
+        let snap1 = db.snapshot();
+        let delete_key = MutationKey([22u8; 16]);
+        let delete_batch = vec![Mutation::Delete(GameId(0))];
+
+        let d1 = db
+            .commit_idempotent(snap1, delete_key, delete_batch.clone(), &cancel)
+            .unwrap();
+        let d2 = db
+            .commit_idempotent(snap1, delete_key, delete_batch, &cancel)
+            .unwrap();
+        assert_eq!(d2, d1);
+
+        let out = db
+            .read(&cancel, |s| {
+                let mut scratch = ();
+                let del_err = s.read_record(GameId(0), &mut scratch).unwrap_err();
+                let c_after = s.query_count(&q_analysis)?;
+                let p_after = s.page(&q_analysis, &req, Cancellation::default())?;
+                Ok::<_, chessdb::record::Error>((
+                    matches!(del_err, chessdb::record::Error::NotFound),
+                    c_after,
+                    p_after.ids,
+                ))
+            })
+            .unwrap();
+        results.push((r1.snapshot.generation, d1.snapshot.generation, out));
+    }
+
+    assert_eq!(results[0], results[1]);
+    assert_eq!(results[1], results[2]);
+    assert_eq!(results[0].2, (true, 0, Vec::new()));
+}
