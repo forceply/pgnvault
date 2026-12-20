@@ -11,9 +11,9 @@ use crate::fastscan::{
     CLS_ALPHA, CLS_DIGIT, CLS_DOLLAR, CLS_DOT, CLS_LBRACE, CLS_LBRACK, CLS_LPAREN, CLS_NON_ASCII,
     CLS_NUL, CLS_PERCENT, CLS_RPAREN, CLS_SEMI, CLS_STAR, CLS_SYM_NAG, CLS_WS, MOVETEXT_CLASS,
     TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
-    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_outer_special,
-    find_tag_quote_special, scan_tag_name, scan_token, split_symbolic_nag_bytes,
-    symbolic_to_nag_bytes,
+    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_fast_end,
+    find_tag_outer_special, find_tag_quote_special, scan_tag_name, scan_token,
+    split_symbolic_nag_bytes, symbolic_to_nag_bytes,
 };
 use crate::lex::CommentStyle;
 use crate::policy::{
@@ -656,10 +656,51 @@ impl StreamState {
                         }
                     }
 
-                    let tag_start = pos;
-                    let mut p = pos + 1;
-
                     if !wants_tags {
+                        // Fast-skip consecutive canonical tags (`[Name "Value"]\n`) in one SIMD pass each.
+                        if cancel.is_none() {
+                            while pos < total && input[pos] == b'[' && tag_count < max_tags {
+                                let (rel, odd_quotes) = find_tag_fast_end(&input[pos + 1..]);
+                                let stop = pos + 1 + rel;
+                                if stop < total && input[stop] == b']' && !odd_quotes {
+                                    if !in_record {
+                                        in_record = true;
+                                        in_movetext = false;
+                                        rec_start_offset = stream_offset + pos as u64;
+                                        rec_had_error = pending_gap_error;
+                                        pending_gap_error = false;
+                                        rec_had_unclosed = false;
+                                        rav_depth = 0;
+                                        tag_count = 0;
+                                        move_count = 0;
+                                        if visitor.begin_game(RecordId(next_record_id)).is_break() {
+                                            report.observer_stopped = true;
+                                            fatal_stop = true;
+                                            break;
+                                        }
+                                    }
+                                    tag_count += 1;
+                                    pos = stop + 1;
+                                    if pos < total && input[pos] == b'\r' {
+                                        pos += 1;
+                                    }
+                                    if pos < total && input[pos] == b'\n' {
+                                        pos += 1;
+                                    }
+                                } else {
+                                    break;
+                                }
+                            }
+                            if fatal_stop {
+                                break;
+                            }
+                            if pos >= total || input[pos] != b'[' {
+                                continue;
+                            }
+                        }
+
+                        let tag_start = pos;
+                        let mut p = pos + 1;
                         let mut in_quote = false;
                         let mut closed = false;
                         let mut need_more = false;
@@ -790,7 +831,73 @@ impl StreamState {
                         continue;
                     }
 
-                    // Full tag extraction (`wants_tags == true`)
+                    // Full tag extraction (`wants_tags == true`):
+                    // Tight canonical fast loop for `[Name "Value"]\n` lines (~99.9% of tags).
+                    if cancel.is_none() {
+                        while pos < total && input[pos] == b'[' && tag_count < max_tags {
+                            let ns = pos + 1;
+                            if ns >= total || WS_LUT[input[ns] as usize] || input[ns] == b'"' {
+                                break;
+                            }
+                            let (nrel, n_na) = scan_tag_name(&input[ns..]);
+                            let ne = ns + nrel;
+                            if n_na || ne - ns > max_tag_name || ne + 2 >= total {
+                                break;
+                            }
+                            if input[ne] != b' ' || input[ne + 1] != b'"' {
+                                break;
+                            }
+                            let vs = ne + 2;
+                            let (vrel, v_na) = find_tag_quote_special(&input[vs..]);
+                            let ve = vs + vrel;
+                            if v_na
+                                || ve - vs > max_tag_val
+                                || ve + 1 >= total
+                                || input[ve] != b'"'
+                                || input[ve + 1] != b']'
+                            {
+                                break;
+                            }
+                            if !in_record {
+                                in_record = true;
+                                in_movetext = false;
+                                rec_start_offset = stream_offset + pos as u64;
+                                rec_had_error = pending_gap_error;
+                                pending_gap_error = false;
+                                rec_had_unclosed = false;
+                                rav_depth = 0;
+                                tag_count = 0;
+                                move_count = 0;
+                                if visitor.begin_game(RecordId(next_record_id)).is_break() {
+                                    report.observer_stopped = true;
+                                    fatal_stop = true;
+                                    break;
+                                }
+                            }
+                            tag_count += 1;
+                            pos = ve + 2;
+                            if pos < total && input[pos] == b'\r' {
+                                pos += 1;
+                            }
+                            if pos < total && input[pos] == b'\n' {
+                                pos += 1;
+                            }
+                            if visitor.tag(&input[ns..ne], &input[vs..ve]).is_break() {
+                                report.observer_stopped = true;
+                                fatal_stop = true;
+                                break;
+                            }
+                        }
+                        if fatal_stop {
+                            break;
+                        }
+                        if pos >= total || input[pos] != b'[' {
+                            continue;
+                        }
+                    }
+
+                    let tag_start = pos;
+                    let mut p = pos + 1;
                     while p < total && WS_LUT[input[p] as usize] {
                         p += 1;
                     }
@@ -1464,22 +1571,41 @@ pub fn visit_pgn_bytes<V: PgnVisitor>(
     options: &ParseOptions,
     visitor: &mut V,
 ) -> CoverageReport {
+    visit_pgn_bytes_checked(input, options, visitor).0
+}
+
+/// Visit all games in a PGN byte slice, additionally returning `ended_clean` (`true` iff the
+/// slice terminated outside any open record, variation, or fatal/pending error).
+/// Used by speculative zero-pre-scan parallel workers to verify boundary validity.
+pub fn visit_pgn_bytes_checked<V: PgnVisitor>(
+    input: &[u8],
+    options: &ParseOptions,
+    visitor: &mut V,
+) -> (CoverageReport, bool) {
     let mut state = StreamState::new();
     let mut report = CoverageReport::default();
     let _ = state.feed::<true, V>(input, options, visitor, &mut report);
     report.consumed_bytes = state.stream_offset;
     report.decoder_verified = !state.fatal_stop;
-    report
+    let ended_clean = !state.in_record
+        && state.rav_depth == 0
+        && !state.fatal_stop
+        && !state.pending_gap_error
+        && !state.rec_had_error
+        && report.incomplete_records == 0
+        && report.error_records == 0
+        && report.diagnostics.is_empty();
+    (report, ended_clean)
 }
 
-/// Stream a PGN `io::Read` source in a true single pass using a 64 KiB refillable
+/// Stream a PGN `io::Read` source in a true single pass using a 128 KiB refillable
 /// buffer (~2–3 MiB peak RSS) with zero pre-scanning and zero per-token heap allocations.
 pub fn visit_pgn_reader<R: Read, V: PgnVisitor>(
     mut reader: R,
     options: &ParseOptions,
     visitor: &mut V,
 ) -> io::Result<CoverageReport> {
-    const INITIAL_CAP: usize = 64 * 1024;
+    const INITIAL_CAP: usize = 128 * 1024;
     let max_buf = options
         .budget
         .max_working_memory_bytes

@@ -746,6 +746,16 @@ pub fn count_record_stats(
 /// Compute exact seven-counter statistics over a PGN byte slice in a **single pass**
 /// with zero intermediate `PartitionSummary` or per-token heap allocations (`N03`, Erratum `C4(b)`).
 pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, CoverageReport) {
+    let (counters, report, _) = compute_stats_checked(input, options);
+    (counters, report)
+}
+
+/// Internal single-pass stats engine that also reports `ended_clean` (`true` iff the slice
+/// ended outside any open record, variation, error, or diagnostic).
+pub(crate) fn compute_stats_checked(
+    input: &[u8],
+    options: &ParseOptions,
+) -> (StatsCounters, CoverageReport, bool) {
     let mut counters = StatsCounters::default();
     let mut report = CoverageReport::default();
 
@@ -1034,6 +1044,47 @@ pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, Co
                     rav_depth = 0;
                     tag_count = 0;
                     move_count = 0;
+                }
+
+                // Tight canonical fast loop for consecutive `[Name "Value"]\n` lines
+                if cancel.is_none() {
+                    while pos < total && input[pos] == b'[' && tag_count < max_tags {
+                        let ns = pos + 1;
+                        if ns >= total || WS_LUT[input[ns] as usize] || input[ns] == b'"' {
+                            break;
+                        }
+                        let (nrel, n_na) = scan_tag_name(&input[ns..]);
+                        let ne = ns + nrel;
+                        if n_na || ne - ns > max_tag_name || ne + 2 >= total {
+                            break;
+                        }
+                        if input[ne] != b' ' || input[ne + 1] != b'"' {
+                            break;
+                        }
+                        let vs = ne + 2;
+                        let (vrel, v_na) = find_tag_quote_special(&input[vs..]);
+                        let ve = vs + vrel;
+                        if v_na
+                            || ve - vs > max_tag_val
+                            || ve + 1 >= total
+                            || input[ve] != b'"'
+                            || input[ve + 1] != b']'
+                        {
+                            break;
+                        }
+                        tag_count += 1;
+                        counters.tags += 1;
+                        pos = ve + 2;
+                        if pos < total && input[pos] == b'\r' {
+                            pos += 1;
+                        }
+                        if pos < total && input[pos] == b'\n' {
+                            pos += 1;
+                        }
+                    }
+                    if pos >= total || input[pos] != b'[' {
+                        continue;
+                    }
                 }
 
                 let tag_start = pos;
@@ -1751,5 +1802,13 @@ pub fn compute_stats(input: &[u8], options: &ParseOptions) -> (StatsCounters, Co
 
     report.consumed_bytes = pos as u64;
     report.decoder_verified = !fatal_stop;
-    (counters, report)
+    let ended_clean = !in_record
+        && rav_depth == 0
+        && !fatal_stop
+        && !pending_gap_error
+        && !rec_had_error
+        && report.incomplete_records == 0
+        && report.error_records == 0
+        && report.diagnostics.is_empty();
+    (counters, report, ended_clean)
 }

@@ -27,7 +27,9 @@ pub use lex::{
     visit_record_normalized,
 };
 pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
-pub use parallel::{ParallelConfig, ParallelMode, parallel_replay, parallel_stats};
+pub use parallel::{
+    ParallelConfig, ParallelMode, find_speculative_game_splits, parallel_replay, parallel_stats,
+};
 pub use policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CommentWhitespace, CoverageLevel,
     CoverageReport, Diagnostic, DiagnosticKind, DuplicateTagPolicy, GameTermination, LexMode,
@@ -39,7 +41,7 @@ pub use replay::{
     replay_record, startpos_board96,
 };
 pub use san::{
-    ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play,
+    FastReplayBoard, ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play,
     resolve_san_strict_and_play_bytes, resolve_san_strict_and_play_fast_bytes,
 };
 pub use scan::{
@@ -51,5 +53,5 @@ pub use source::{
     scan_partition_reader, scan_partition_reader_with_observer, scan_zstd_raw_stream,
 };
 pub use stats::{StatsCounters, compute_stats, count_record_stats};
-pub use stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_reader};
+pub use stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_checked, visit_pgn_reader};
 pub use writer::{CanonicalWriter, CanonicalWriterConfig, LineEnding, PassthroughWriter};

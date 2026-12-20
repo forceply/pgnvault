@@ -35,6 +35,8 @@ use chessdb_exec::query::{
     PageCollector, PreparedOpeningRows, PreparedOpeningRowsBuilder, ReplayPlan, ReplayState,
 };
 use gigachess::{Board, Move};
+use pgnvault_core::parallel::find_speculative_game_splits;
+use pgnvault_core::policy::{ByteSpan, RecordId};
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::scan::scan_partition;
 
@@ -171,6 +173,97 @@ impl PgnDatabase {
     ) -> Result<Self, Error> {
         let vec = bytes.into();
         let source_hash = fingerprint_128(&vec);
+
+        // Zero-pre-scan speculative parallel ingest for large corpora:
+        // partitions and builds indexed records per worker, keeping slices cache-hot.
+        let workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
+        if workers > 1
+            && config.parse_options.cancel.is_none()
+            && let Some(splits) = find_speculative_game_splits(&vec, workers)
+        {
+            let vec_ref = vec.as_slice();
+            let cfg_ref = &config;
+            let num_chunks = splits.len() - 1;
+            let mut chunks_out: Vec<Result<(bool, Vec<IndexedPgnRecord>), Error>> =
+                Vec::with_capacity(num_chunks);
+            std::thread::scope(|s| {
+                let mut handles = Vec::with_capacity(num_chunks);
+                for w in splits.windows(2) {
+                    let start_off = w[0];
+                    let chunk_slice = &vec_ref[w[0]..w[1]];
+                    handles.push(s.spawn(move || {
+                        let (part, prep) = scan_partition(chunk_slice, &cfg_ref.parse_options);
+                        let clean = prep.diagnostics.is_empty()
+                            && prep.error_records == 0
+                            && prep.incomplete_records == 0
+                            && prep.decoder_verified
+                            && !prep.cancelled
+                            && !prep.observer_stopped;
+                        if !clean {
+                            return Ok((false, Vec::new()));
+                        }
+                        let mut local = Vec::with_capacity(part.records.len());
+                        for mut span in part.records {
+                            let rslice = &chunk_slice[span.trimmed_range.start as usize
+                                ..span.trimmed_range.end as usize];
+                            span.preceding_gap = ByteSpan::new(
+                                start_off as u64 + span.preceding_gap.start,
+                                start_off as u64 + span.preceding_gap.end,
+                            );
+                            span.trimmed_range = ByteSpan::new(
+                                start_off as u64 + span.trimmed_range.start,
+                                start_off as u64 + span.trimmed_range.end,
+                            );
+                            local.push(record_map::build_indexed_record(rslice, span, cfg_ref)?);
+                        }
+                        Ok::<_, Error>((true, local))
+                    }));
+                }
+                for h in handles {
+                    chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
+                }
+            });
+
+            let mut all_clean = true;
+            let mut total_recs = 0usize;
+            for r in &chunks_out {
+                match r {
+                    Ok((true, v)) => total_recs += v.len(),
+                    Ok((false, _)) => {
+                        all_clean = false;
+                        break;
+                    }
+                    Err(_) => {
+                        all_clean = false;
+                        break;
+                    }
+                }
+            }
+            if all_clean {
+                let mut merged = Vec::with_capacity(total_recs);
+                let mut next_id = 0u64;
+                for r in chunks_out {
+                    let (_, chunk_recs) = r?;
+                    for mut rec in chunk_recs {
+                        rec.id = GameId(next_id);
+                        rec.span.id = RecordId(next_id);
+                        next_id += 1;
+                        merged.push(rec);
+                    }
+                }
+                return Ok(Self {
+                    source: Arc::from(vec.into_boxed_slice()),
+                    snapshot: Snapshot {
+                        source: source_hash,
+                        generation,
+                    },
+                    records: Arc::new(merged),
+                });
+            }
+        }
+
         let (partition, report) = scan_partition(&vec, &config.parse_options);
         if !report.decoder_verified
             && config.parse_options.parse_mode == pgnvault_core::ParseMode::Strict
@@ -181,48 +274,34 @@ impl PgnDatabase {
             )));
         }
 
-        let records = if partition.records.len() >= 1024 {
-            let workers = std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(1);
-            if workers > 1 {
-                let chunk_size = partition.records.len().div_ceil(workers);
-                let vec_ref = vec.as_slice();
-                let cfg_ref = &config;
-                let mut chunks_out: Vec<Result<Vec<IndexedPgnRecord>, Error>> =
-                    Vec::with_capacity(workers);
-                std::thread::scope(|s| {
-                    let mut handles = Vec::with_capacity(workers);
-                    for chunk in partition.records.chunks(chunk_size) {
-                        handles.push(s.spawn(move || {
-                            let mut local = Vec::with_capacity(chunk.len());
-                            for &span in chunk {
-                                let slice = &vec_ref[span.trimmed_range.start as usize
-                                    ..span.trimmed_range.end as usize];
-                                local.push(record_map::build_indexed_record(slice, span, cfg_ref)?);
-                            }
-                            Ok::<_, Error>(local)
-                        }));
-                    }
-                    for h in handles {
-                        chunks_out
-                            .push(h.join().expect("pgnvault-driver indexing worker panicked"));
-                    }
-                });
-                let mut merged = Vec::with_capacity(partition.records.len());
-                for chunk_res in chunks_out {
-                    merged.extend(chunk_res?);
+        let records = if partition.records.len() >= 1024 && workers > 1 {
+            let chunk_size = partition.records.len().div_ceil(workers);
+            let vec_ref = vec.as_slice();
+            let cfg_ref = &config;
+            let mut chunks_out: Vec<Result<Vec<IndexedPgnRecord>, Error>> =
+                Vec::with_capacity(workers);
+            std::thread::scope(|s| {
+                let mut handles = Vec::with_capacity(workers);
+                for chunk in partition.records.chunks(chunk_size) {
+                    handles.push(s.spawn(move || {
+                        let mut local = Vec::with_capacity(chunk.len());
+                        for &span in chunk {
+                            let slice = &vec_ref[span.trimmed_range.start as usize
+                                ..span.trimmed_range.end as usize];
+                            local.push(record_map::build_indexed_record(slice, span, cfg_ref)?);
+                        }
+                        Ok::<_, Error>(local)
+                    }));
                 }
-                merged
-            } else {
-                let mut out = Vec::with_capacity(partition.records.len());
-                for span in partition.records {
-                    let slice =
-                        &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-                    out.push(record_map::build_indexed_record(slice, span, &config)?);
+                for h in handles {
+                    chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
                 }
-                out
+            });
+            let mut merged = Vec::with_capacity(partition.records.len());
+            for chunk_res in chunks_out {
+                merged.extend(chunk_res?);
             }
+            merged
         } else {
             let mut out = Vec::with_capacity(partition.records.len());
             for span in partition.records {

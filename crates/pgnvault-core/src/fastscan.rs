@@ -240,26 +240,80 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Fast LUT scan inside `P0` movetext at `rav_depth == 0`.
-/// Stops at `0x00`, `-`, `*`, `[` (4-way stop: avoids 8-compare SIMD/LUT overhead).
+/// Single-pass 16-byte SIMD scan from right after `'['` for the first `b']'`, `b'\\'`, `b'\n'`,
+/// or `0x00`, tracking quote (`b'"'`) parity strictly before the stop byte.
+///
+/// Returns `(index, quote_parity_is_odd)`: when `bytes[index] == b']'` and `!quote_parity_is_odd`,
+/// the tag is guaranteed to have zero NULs, zero escapes, zero embedded newlines, and to be
+/// cleanly closed at `index` (even quote count -> outside quotes).
 #[inline]
-pub fn find_p0_movetext_depth0_fast(bytes: &[u8]) -> usize {
+pub fn find_tag_fast_end(bytes: &[u8]) -> (usize, bool) {
     let mut i = 0usize;
+    let mut quotes = 0u8;
+
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        let mut chunk_q = 0u8;
+        for &b in arr {
+            hit |= (b == b']') | (b == b'\\') | (b == b'\n') | (b == 0);
+            chunk_q ^= u8::from(b == b'"');
+        }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if b == b']' || b == b'\\' || b == b'\n' || b == 0 {
+                    return (i + k, (quotes & 1) != 0);
+                }
+                quotes ^= u8::from(b == b'"');
+            }
+        }
+        quotes ^= chunk_q;
+        i += 16;
+    }
+
     while i < bytes.len() {
         let b = bytes[i];
-        if b == 0 || b == b'-' || b == b'*' || b == b'[' {
-            return i;
+        if b == b']' || b == b'\\' || b == b'\n' || b == 0 {
+            return (i, (quotes & 1) != 0);
         }
+        quotes ^= u8::from(b == b'"');
         i += 1;
     }
-    bytes.len()
+    (bytes.len(), (quotes & 1) != 0)
 }
 
-/// Fast LUT scan inside `P0` movetext at `rav_depth == 0`.
+/// Auto-vectorized 3-predicate 16-byte SIMD scan inside `P0` movetext at `rav_depth == 0`.
 /// Stops at `0x00`, `>= 0x80`, `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
+///
+/// The three predicates cover all 10 stop conditions with virtually zero false positives in PGN:
+/// - `b.wrapping_sub(1) >= 0x7F` captures `0x00` and `0x80..=0xFF`
+/// - `(b & 0x1F) == 0x1B` captures `;`, `[`, `{` (and `0x1B`)
+/// - `(b.wrapping_sub(0x25) <= 8) & (b != b'+')` captures `%`, `(`, `)`, `*`, `-`
+///
+/// Exact stop classification is verified via [`P0_DEPTH0_STOP_LUT`].
 #[inline]
 pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     let mut i = 0usize;
+
+    for chunk in bytes.chunks_exact(32) {
+        let arr: &[u8; 32] = chunk.try_into().unwrap();
+        let mut hit = 0u8;
+        for &b in arr {
+            let p1 = b.wrapping_sub(1) >= 0x7F;
+            let p2 = (b & 0x1F) == 0x1B;
+            let p3 = (b.wrapping_sub(0x25) <= 8) & (b != b'+');
+            hit |= u8::from(p1 | p2 | p3);
+        }
+        if hit != 0 {
+            for (k, &b) in arr.iter().enumerate() {
+                if P0_DEPTH0_STOP_LUT[b as usize] {
+                    return i + k;
+                }
+            }
+        }
+        i += 32;
+    }
+
     while i < bytes.len() {
         if P0_DEPTH0_STOP_LUT[bytes[i] as usize] {
             return i;
@@ -287,11 +341,31 @@ pub const P0_DEPTH0_STOP_LUT: [bool; 256] = {
     t
 };
 
-/// Fast LUT scan inside `P0` movetext at `rav_depth > 0`.
+/// Auto-vectorized 3-predicate 16-byte SIMD scan inside `P0` movetext at `rav_depth > 0`.
 /// Stops at `0x00`, `>= 0x80`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_nested(bytes: &[u8]) -> usize {
     let mut i = 0usize;
+
+    for chunk in bytes.chunks_exact(16) {
+        let arr: &[u8; 16] = chunk.try_into().unwrap();
+        let mut hit = false;
+        for &b in arr {
+            let p1 = b.wrapping_sub(1) >= 0x7F;
+            let p2 = (b & 0x1F) == 0x1B;
+            let p3 = b.wrapping_sub(0x25) <= 4;
+            hit |= p1 | p2 | p3;
+        }
+        if hit {
+            for (k, &b) in arr.iter().enumerate() {
+                if P0_NESTED_STOP_LUT[b as usize] {
+                    return i + k;
+                }
+            }
+        }
+        i += 16;
+    }
+
     while i < bytes.len() {
         if P0_NESTED_STOP_LUT[bytes[i] as usize] {
             return i;

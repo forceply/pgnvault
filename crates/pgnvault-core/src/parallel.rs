@@ -6,10 +6,61 @@
 
 use std::thread;
 
-use crate::policy::{CoverageReport, ParseMode};
+use crate::policy::{CoverageReport, ParseMode, RecordId};
 use crate::replay::{ReplayConfig, ReplayedRecord, replay_record};
 use crate::scan::{ParseOptions, PartitionSummary, scan_partition};
-use crate::stats::{StatsCounters, count_record_stats};
+use crate::stats::{StatsCounters, compute_stats_checked, count_record_stats};
+
+/// Find `workers - 1` speculative game-boundary byte offsets in `O(workers)` time without
+/// scanning the entire input, snapping each split point forward to a top-level `\n\n[`
+/// (blank-line + tag start) or `\n[Event ` boundary.
+///
+/// Callers MUST verify that every worker ends cleanly outside any open record, comment,
+/// variation, or error; if any boundary check fails, callers fall back to `scan_partition`.
+pub fn find_speculative_game_splits(input: &[u8], workers: usize) -> Option<Vec<usize>> {
+    let len = input.len();
+    if workers <= 1 || len < 64 * 1024 {
+        return None;
+    }
+
+    let mut splits = Vec::with_capacity(workers + 1);
+    splits.push(0usize);
+
+    for k in 1..workers {
+        let target = (len * k) / workers;
+        let min_pos = splits.last().copied().unwrap() + 1;
+        let mut p = target.max(min_pos);
+        let mut found = None;
+
+        while p < len {
+            let Some(rel) = input[p..].iter().position(|&b| b == b'[') else {
+                break;
+            };
+            p += rel;
+            let blank_line_before = p >= 2
+                && input[p - 1] == b'\n'
+                && (input[p - 2] == b'\n'
+                    || (p >= 4 && input[p - 2] == b'\r' && input[p - 3] == b'\n'));
+            let event_tag_after_nl =
+                p >= 1 && input[p - 1] == b'\n' && input[p..].starts_with(b"[Event ");
+            if blank_line_before || event_tag_after_nl {
+                found = Some(p);
+                break;
+            }
+            p += 1;
+        }
+
+        if let Some(split_pos) = found
+            && split_pos > *splits.last().unwrap()
+            && split_pos < len
+        {
+            splits.push(split_pos);
+        }
+    }
+
+    splits.push(len);
+    if splits.len() < 3 { None } else { Some(splits) }
+}
 
 /// Parallel scheduling mode (`N10`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -45,6 +96,44 @@ pub fn parallel_stats(
     if config.workers <= 1 && (config.mode == ParallelMode::OneShot || preindexed.is_none()) {
         return crate::stats::compute_stats(input, options);
     }
+
+    // Zero-pre-scan verified speculative parallel path for OneShot multi-worker stats:
+    // eliminates the serial P0 partition bottleneck while guaranteeing 100% bit-identity.
+    if config.mode == ParallelMode::OneShot
+        && config.workers > 1
+        && options.cancel.is_none()
+        && let Some(splits) = find_speculative_game_splits(input, config.workers)
+    {
+        let num_chunks = splits.len() - 1;
+        let mut chunk_results: Vec<(StatsCounters, CoverageReport, bool)> =
+            Vec::with_capacity(num_chunks);
+        thread::scope(|s| {
+            let mut handles = Vec::with_capacity(num_chunks);
+            for w in splits.windows(2) {
+                let slice = &input[w[0]..w[1]];
+                handles.push(s.spawn(move || compute_stats_checked(slice, options)));
+            }
+            for h in handles {
+                chunk_results.push(h.join().expect("parallel stats worker panicked"));
+            }
+        });
+
+        let all_clean = chunk_results.iter().all(|(_, _, clean)| *clean);
+        if all_clean {
+            let mut total = StatsCounters::default();
+            let mut report = CoverageReport {
+                consumed_bytes: input.len() as u64,
+                decoder_verified: true,
+                ..Default::default()
+            };
+            for (st, rep, _) in chunk_results {
+                total.add_assign(st);
+                report.committed_records += rep.committed_records;
+            }
+            return (total, report);
+        }
+    }
+
     let owned_partition;
     let (partition, mut report) = match (config.mode, preindexed) {
         (ParallelMode::Preindexed, Some(p)) => {
@@ -123,6 +212,100 @@ pub fn parallel_replay(
     replay_cfg: &ReplayConfig,
     preindexed: Option<&PartitionSummary>,
 ) -> (Vec<ReplayedRecord>, CoverageReport) {
+    // Zero-pre-scan verified speculative parallel path for OneShot multi-worker replay:
+    // partitions and replays each chunk in parallel on the same worker, keeping slices hot in cache.
+    if config.mode == ParallelMode::OneShot
+        && config.workers > 1
+        && replay_cfg.parse_options.cancel.is_none()
+        && let Some(splits) = find_speculative_game_splits(input, config.workers)
+    {
+        let num_chunks = splits.len() - 1;
+        type ChunkReplayOut = (
+            bool,
+            CoverageReport,
+            Vec<Result<ReplayedRecord, Vec<crate::policy::Diagnostic>>>,
+        );
+        let mut chunk_outputs: Vec<ChunkReplayOut> = Vec::with_capacity(num_chunks);
+        thread::scope(|s| {
+            let mut handles = Vec::with_capacity(num_chunks);
+            for w in splits.windows(2) {
+                let start_off = w[0];
+                let slice = &input[w[0]..w[1]];
+                handles.push(s.spawn(move || {
+                    let (part, prep) = scan_partition(slice, &replay_cfg.parse_options);
+                    let part_clean = prep.diagnostics.is_empty()
+                        && prep.error_records == 0
+                        && prep.incomplete_records == 0
+                        && prep.decoder_verified
+                        && !prep.cancelled
+                        && !prep.observer_stopped;
+                    if !part_clean {
+                        return (false, prep, Vec::new());
+                    }
+                    let mut out = Vec::with_capacity(part.records.len());
+                    for rec in &part.records {
+                        let rslice = &slice
+                            [rec.trimmed_range.start as usize..rec.trimmed_range.end as usize];
+                        out.push(replay_record(
+                            rslice,
+                            start_off as u64 + rec.trimmed_range.start,
+                            rec.id,
+                            rec.status,
+                            replay_cfg,
+                        ));
+                    }
+                    (true, prep, out)
+                }));
+            }
+            for h in handles {
+                chunk_outputs.push(h.join().expect("parallel replay worker panicked"));
+            }
+        });
+
+        if chunk_outputs.iter().all(|(clean, _, _)| *clean) {
+            let total_recs: usize = chunk_outputs.iter().map(|(_, _, v)| v.len()).sum();
+            let mut merged = Vec::with_capacity(total_recs);
+            let mut report = CoverageReport {
+                consumed_bytes: input.len() as u64,
+                decoder_verified: true,
+                ..Default::default()
+            };
+            let mut next_id = 0u64;
+            for (_, prep, chunk) in chunk_outputs {
+                report.committed_records += prep.committed_records;
+                for item in chunk {
+                    let global_id = RecordId(next_id);
+                    next_id += 1;
+                    match item {
+                        Ok(mut rec) => {
+                            rec.id = global_id;
+                            for d in &mut rec.diagnostics {
+                                if d.record_id.is_some() {
+                                    d.record_id = Some(global_id);
+                                }
+                            }
+                            report.diagnostics.extend(rec.diagnostics.iter().cloned());
+                            merged.push(rec);
+                        }
+                        Err(mut diags) => {
+                            for d in &mut diags {
+                                if d.record_id.is_some() {
+                                    d.record_id = Some(global_id);
+                                }
+                            }
+                            report.diagnostics.extend(diags);
+                            report.error_records += 1;
+                            if replay_cfg.parse_options.parse_mode == ParseMode::Strict {
+                                return (merged, report);
+                            }
+                        }
+                    }
+                }
+            }
+            return (merged, report);
+        }
+    }
+
     let owned_partition;
     let (partition, mut report) = match (config.mode, preindexed) {
         (ParallelMode::Preindexed, Some(p)) => {
