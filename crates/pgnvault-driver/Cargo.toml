@@ -2,10 +2,14 @@
 name = "pgnvault-driver"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
-description = "ForcePly-native direct PGN ChessDB driver (Q0–Q3) over pgnvault-core, chessdb =0.5.0, and chessdb-exec =0.5.0"
+homepage.workspace = true
+readme = "../../README.md"
+description = "ForcePly-native direct PGN ChessDB driver (Q0–Q4) with lossless snapshot export and file-backed atomic durable writes"
+keywords = ["chess", "pgn", "chessdb", "database", "gigachess"]
+categories = ["games", "database-implementations"]
 
 [features]
 default = []

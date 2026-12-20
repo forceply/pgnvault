@@ -2,10 +2,14 @@
 name = "pgnvault"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
-description = "ForcePly-native PGN processing facade over pgnvault-core (with optional driver feature)"
+homepage.workspace = true
+readme = "../../README.md"
+description = "ForcePly-native PGN processing facade over pgnvault-core with optional direct ChessDB driver"
+keywords = ["chess", "pgn", "parser", "chessdb", "gigachess"]
+categories = ["games", "parser-implementations"]
 
 [features]
 default = []

@@ -14,11 +14,11 @@ pgnvault-driver = { workspace = true }
 pgnvault = { workspace = true, features = ["driver"] }
 chessdb = { workspace = true }
 chessdb-exec = { workspace = true }
+flate2 = { workspace = true }
+ruzstd = { workspace = true }
 
 [dev-dependencies]
 chessdb-conformance = { workspace = true }
-flate2 = { workspace = true }
-ruzstd = { workspace = true }
 
 [[bench]]
 name = "throughput_bench"

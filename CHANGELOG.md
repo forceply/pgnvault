@@ -1,5 +1,14 @@
 # Changelog
 
-## Unreleased
+All notable changes to PgnVault are documented in this file.
 
-- Exploratory repository, architecture decisions and research qualification proposal. No parser or stable API yet.
+## [0.1.0] — Release Candidate (Pending Owner Approval)
+
+### Added
+- **`pgnvault-core` (`P0`–`P8`):** Native pure-Rust (`#![forbid(unsafe_code)]`) PGN structural scanner, tag extractor, 7-counter statistics, `Raw`/`Normalized` lexer, strict Edwards 1994 SAN resolver (`REQ-GC-01`) over `gigachess =0.6.0`, mainline + nested RAV semantic replay with legal-only EP `Board96` canonicalization and Chess960 support, `PassthroughWriter` and `CanonicalWriter`, bounded rolling-window streaming scanner (`scan_partition_reader_with_observer`), single-pass `PgnVisitor` (`visit_pgn_bytes`/`visit_pgn_reader`), and deterministic parallel `OneShot`/`Preindexed` execution with speculative splits and automatic fallback.
+- **Standard Compression (`P7`):** Vetted pure-Rust permissive codecs (`flate2` `rust_backend`/`miniz_oxide` and `ruzstd` `std`+`hash`) with `CertifiedGzipReader`, `CertifiedZstdReader`, and `CompressionLimits` (stored/fixed/dynamic/multi-member gzip; raw/RLE/compressed/multi-frame/skippable zstd; CRC32/ISIZE and xxHash64 checksum verification; decompressed-byte and window-size caps).
+- **`pgnvault-driver` (`Q0`–`Q4`):** Direct PGN `ChessDB` driver over `chessdb =0.5.0` and `chessdb-exec =0.5.0` supporting `Compact`, `Checkpointed`, and `FullSnapshots` snapshot policies, in-memory metadata/ECO pruning, native annotations/variations, opening explorer, and prepared opening explorer.
+- **Lossless Snapshot Export:** Complete snapshot-aware passthrough and canonical exports (`export_passthrough_for_snapshot`, `export_passthrough_to_writer`, `export_canonical_for_snapshot`, `export_canonical_to_writer`) preserving untouched source bytes verbatim (including BOM, `%` escape lines, CRLF, and trailing bytes) while losslessly serializing inserts, replacements (including replacements of inserted games), deletions, `SetUp`/`FEN`/Chess960, nested RAVs, comments, NAGs, and `RecordKind::Analysis`, and explicitly rejecting unrepresentable content.
+- **File-Backed Atomic Durability & Persisted Idempotency:** Two-phase crash-recoverable workspace protocol (`open_path`, `open_with_workspace`, `open_with_workspace_config`, `gen-<G>.pgn` + SHA-256-checksummed `manifest.v1` + OS `write.lock`) keeping the original `.pgn` file immutable, with full-payload SHA-256 idempotency fingerprints, FIFO receipt retention, strict read-snapshot isolation, and read-only enforcement on memory-only handles.
+- **Bounded Reader Ingestion:** `PgnDatabase::from_reader` (64 MiB default cap) and `from_reader_bounded` returning `Error::ResourceLimit` / `Error::Cancelled`.
+- **Packaging & Provenance:** Publishable manifests for `pgnvault-core`, `pgnvault-driver`, and `pgnvault` (MSRV `1.89`, exact internal `=0.1.0` version+path edges, bundled `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `licenses/*`; `pgnvault-testkit` remains private `publish = false`).

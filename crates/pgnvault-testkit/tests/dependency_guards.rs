@@ -224,3 +224,44 @@ fn guard_pgnvault_driver_pins_and_chessdb_notice() {
         "15d2a5c39c4158c1c602cba67e18f382831ae896473f2364c9054f9f6689fd31"
     );
 }
+
+#[test]
+fn guard_publishable_crates_bundle_exact_license_and_notices() {
+    let root = workspace_root();
+    let root_license = std::fs::read(root.join("LICENSE")).unwrap();
+    let root_notices = std::fs::read(root.join("THIRD_PARTY_NOTICES.md")).unwrap();
+    let root_ultra = std::fs::read(root.join("licenses/UltraChess-MIT.txt")).unwrap();
+    let root_chessdb = std::fs::read(root.join("licenses/ChessDB-NOTICE.txt")).unwrap();
+
+    for crate_name in ["pgnvault-core", "pgnvault-driver", "pgnvault"] {
+        let dir = root.join("crates").join(crate_name);
+        assert_eq!(
+            std::fs::read(dir.join("LICENSE")).unwrap(),
+            root_license,
+            "{crate_name} LICENSE drift"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("THIRD_PARTY_NOTICES.md")).unwrap(),
+            root_notices,
+            "{crate_name} THIRD_PARTY_NOTICES drift"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("licenses/UltraChess-MIT.txt")).unwrap(),
+            root_ultra,
+            "{crate_name} UltraChess-MIT drift"
+        );
+        if crate_name != "pgnvault-core" {
+            assert_eq!(
+                std::fs::read(dir.join("licenses/ChessDB-NOTICE.txt")).unwrap(),
+                root_chessdb,
+                "{crate_name} ChessDB-NOTICE drift"
+            );
+        }
+    }
+    let testkit_toml =
+        std::fs::read_to_string(root.join("crates/pgnvault-testkit/Cargo.toml")).unwrap();
+    assert!(
+        testkit_toml.contains("publish = false"),
+        "pgnvault-testkit must remain publish = false"
+    );
+}
