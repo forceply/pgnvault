@@ -574,17 +574,62 @@ impl<'a> PgnSession<'a> {
     }
 
     /// Find the first mainline occurrence of `target` in `rec` using `ExactPositionProbe`.
+    /// When `Board96` anchors are available for `rec`, skips ahead to the nearest
+    /// anchor at or before `target` (preserving exact `ExactProbeResult` state).
     fn first_mainline_occurrence(
+        &self,
         rec: &IndexedPgnRecord,
         probe: &ExactPositionProbe,
     ) -> Result<Option<(u32, Option<u16>)>, Error> {
-        let mut board = rec.start_board;
-        let mut state = probe.state();
         let words = &rec.mainline_words;
+        let mut board = rec.start_board;
+        let mut start_ply = 0usize;
 
-        for (ply, &word) in words.iter().enumerate() {
+        if let Some((stride, anchors)) = self.db.board96_anchors.get(rec.id.0 as usize) {
+            let stride = (*stride).max(1) as usize;
+            let mut best_ply = 0usize;
+            let mut best_b96: Option<&[u8; BOARD96_SIZE]> = None;
+            for (idx, b96) in anchors.iter().enumerate() {
+                let ply_after = (idx + 1) * stride;
+                if ply_after <= words.len() {
+                    best_ply = ply_after;
+                    best_b96 = Some(b96);
+                }
+            }
+            if let Some(b96) = best_b96
+                && let Ok(anchored_board) = Board::from_board96(b96)
+            {
+                // Verify whether the target can match strictly before `best_ply` via fast
+                // anchor skip: only jump when `best_ply > 0` and `probe` is not already
+                // satisfied at `start_board` or earlier plies.
+                let mut check_board = rec.start_board;
+                let mut check_state = probe.state();
+                let mut early_match = None;
+                for (ply, &word) in words[..best_ply].iter().enumerate() {
+                    match check_state.observe_board(&check_board) {
+                        ExactProbeResult::Match => {
+                            early_match = Some((ply as u32, Some(word)));
+                            break;
+                        }
+                        ExactProbeResult::Impossible => return Ok(None),
+                        ExactProbeResult::Continue => {}
+                    }
+                    check_state.advance_move(&check_board, word);
+                    check_board.make_move_unchecked(Move::from_word(word));
+                }
+                if let Some(found) = early_match {
+                    return Ok(Some(found));
+                }
+                board = anchored_board;
+                start_ply = best_ply;
+            }
+        }
+
+        let mut state = probe.state();
+        for (ply, &word) in words[start_ply..].iter().enumerate() {
+            let abs_ply = start_ply + ply;
             match state.observe_board(&board) {
-                ExactProbeResult::Match => return Ok(Some((ply as u32, Some(word)))),
+                ExactProbeResult::Match => return Ok(Some((abs_ply as u32, Some(word)))),
                 ExactProbeResult::Impossible => return Ok(None),
                 ExactProbeResult::Continue => {}
             }
@@ -960,7 +1005,7 @@ impl OpeningStatisticsTrait for PgnSession<'_> {
             {
                 continue;
             }
-            if let Some((ply, next)) = Self::first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
                 collector
                     .push(rec.id, ply, next, rec)
                     .map_err(Error::from)?;
@@ -1010,7 +1055,7 @@ impl OpeningRowsTrait for PgnSession<'_> {
             {
                 continue;
             }
-            if let Some((ply, next)) = Self::first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
                 collector
                     .push(rec.id, ply, next, rec)
                     .map_err(Error::from)?;
@@ -1060,7 +1105,7 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
             if metadata.evaluate(rec, &mut scratch).map_err(Error::from)? != Truth::Yes {
                 continue;
             }
-            if let Some((ply, next)) = Self::first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
                 builder
                     .push(ExplorerRow {
                         id: rec.id,
