@@ -1,10 +1,15 @@
 # Preserve exact LF bytes for cryptographic notice verification and cross-OS parity
 licenses/* text eol=lf
+**/licenses/* text eol=lf
+crates/*/licenses/* text eol=lf
 LICENSE text eol=lf
 THIRD_PARTY_NOTICES.md text eol=lf
+*.txt text eol=lf
 *.rs text eol=lf
 *.toml text eol=lf
 *.lock text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
 *.md text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
