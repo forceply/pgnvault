@@ -1885,14 +1885,14 @@ fn driver_mutation_insert_interaction_with_snapshot_exports() {
         Err(chessdb::record::Error::Conflict)
     ));
 
-    // Exports slice from immutable `source_bytes` spans, so newly inserted in-memory
-    // records are not yet materialized into passthrough or canonical PGN output.
     let snap1 = db.snapshot();
     let pass1 = db.export_passthrough_for_snapshot(snap1).unwrap();
     let canon1 = db
         .export_canonical_for_snapshot(snap1, CanonicalWriterConfig::default())
         .unwrap();
-    assert_eq!(pass1, pass0);
-    assert_eq!(canon1, canon0);
+    assert!(pass1.len() > pass0.len());
+    assert!(String::from_utf8_lossy(&pass1).contains("InsertedExportWhite"));
+    assert!(canon1.len() > canon0.len());
+    assert!(String::from_utf8_lossy(&canon1).contains("InsertedExportWhite"));
     assert_eq!(db.source_bytes(), orig.as_slice());
 }
