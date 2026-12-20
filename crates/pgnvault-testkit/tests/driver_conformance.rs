@@ -878,3 +878,30 @@ fn driver_durable_and_idempotent_batch_writer_mutations() {
     assert!(gamma_ids.is_empty());
     assert!(matches!(read_err, chessdb::record::Error::NotFound));
 }
+
+#[test]
+fn driver_from_reader_returns_import_report_and_matches_from_bytes() {
+    use pgnvault_driver::{DriverIngestConfig, SnapshotPolicy};
+    use std::io::Cursor;
+
+    let bytes_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+
+    let (reader_db, report) = PgnDatabase::from_reader(
+        Cursor::new(G12_TRANSPOSITION_CORPUS),
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+
+    assert_eq!(report.committed, 2);
+    assert_eq!(report.snapshot, reader_db.snapshot());
+    assert_eq!(reader_db.len(), bytes_db.len());
+    assert_eq!(
+        reader_db.snapshot_policy(),
+        SnapshotPolicy::Checkpointed { every_plies: 2 }
+    );
+    assert_eq!(reader_db.anchor_count(), bytes_db.anchor_count());
+}
