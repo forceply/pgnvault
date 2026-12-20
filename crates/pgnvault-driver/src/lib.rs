@@ -339,6 +339,8 @@ struct DatabaseState {
     board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
     /// Logical tombstones for deleted `GameId`s so existing IDs stay stable.
     deleted_ids: std::collections::HashSet<u64>,
+    /// Ordered in-memory games added via `Mutation::Insert` / `Mutation::InsertRecord`.
+    inserted_games: Vec<(u64, chessdb::record::Game)>,
 }
 
 /// Direct PGN `ChessDB` database handle (`N11`) with atomic in-memory batch
@@ -532,6 +534,7 @@ impl PgnDatabase {
                         metadata_index,
                         board96_anchors,
                         deleted_ids: std::collections::HashSet::new(),
+                        inserted_games: Vec::new(),
                     })),
                     idempotency_log: Arc::new(RwLock::new(HashMap::new())),
                 });
@@ -600,6 +603,7 @@ impl PgnDatabase {
                 metadata_index,
                 board96_anchors,
                 deleted_ids: std::collections::HashSet::new(),
+                inserted_games: Vec::new(),
             })),
             idempotency_log: Arc::new(RwLock::new(HashMap::new())),
         })
@@ -673,6 +677,18 @@ impl PgnDatabase {
                 out.extend_from_slice(&src[start..end_idx]);
             }
         }
+        for (gid, game) in state
+            .inserted_games
+            .iter()
+            .filter(|(gid, _)| !state.deleted_ids.contains(gid))
+        {
+            let _ = gid;
+            let formatted = format_game_as_pgn(game);
+            if !out.is_empty() {
+                out.extend_from_slice(b"\n\n");
+            }
+            out.extend_from_slice(formatted.as_bytes());
+        }
         Ok(out)
     }
 
@@ -718,6 +734,23 @@ impl PgnDatabase {
                         &mut out,
                     )
                     .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?;
+            }
+        }
+        for (gid, game) in state
+            .inserted_games
+            .iter()
+            .filter(|(gid, _)| !state.deleted_ids.contains(gid))
+        {
+            let formatted = format_game_as_pgn(game);
+            if !out.is_empty() {
+                out.extend_from_slice(b"\n\n");
+            }
+            let bytes = formatted.as_bytes();
+            if writer
+                .write_record_from_source(bytes, 0, RecordId(*gid), &replay_cfg, &mut out)
+                .is_err()
+            {
+                out.extend_from_slice(bytes);
             }
         }
         Ok(out)
@@ -1293,6 +1326,7 @@ impl DurableBatchWriter for PgnDatabase {
 
         let mut next_records = (*state_guard.records).clone();
         let mut deleted = state_guard.deleted_ids.clone();
+        let mut inserted_games = state_guard.inserted_games.clone();
         let mut inserted = Vec::new();
         let mut next_id = next_records.len() as u64;
 
@@ -1303,6 +1337,7 @@ impl DurableBatchWriter for PgnDatabase {
                     let gid = GameId(next_id);
                     next_id += 1;
                     next_records.push(game_to_indexed_record(gid, g));
+                    inserted_games.push((gid.0, g.clone()));
                     inserted.push(gid);
                 }
                 Mutation::InsertRecord(r) => {
@@ -1311,6 +1346,7 @@ impl DurableBatchWriter for PgnDatabase {
                     let mut rec = game_to_indexed_record(gid, &r.game);
                     rec.playable.attributes = r.attributes.clone();
                     next_records.push(rec);
+                    inserted_games.push((gid.0, r.game.clone()));
                     inserted.push(gid);
                 }
                 Mutation::Replace(g) => {
@@ -1361,6 +1397,7 @@ impl DurableBatchWriter for PgnDatabase {
         state_guard.metadata_index = new_index;
         state_guard.board96_anchors = new_anchors;
         state_guard.deleted_ids = deleted;
+        state_guard.inserted_games = inserted_games;
 
         Ok(CommitReceipt {
             snapshot: new_snapshot,
@@ -1891,3 +1928,40 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
 
 /// Convenience helper for converting a [`PlayableRecord`] from `PgnSession` (re-exported for callers).
 pub type DriverPlayableRecord = PlayableRecord;
+
+fn format_game_as_pgn(game: &chessdb::record::Game) -> String {
+    let mut out = String::new();
+    let event = game.header.event.name.as_deref().unwrap_or("?");
+    let site = game.header.site.name.as_deref().unwrap_or("?");
+    let date = format!(
+        "{:04}.{:02}.{:02}",
+        game.header.date.year,
+        game.header.date.month.unwrap_or(0),
+        game.header.date.day.unwrap_or(0),
+    );
+    let round = game.header.round.as_deref().unwrap_or("?");
+    let white = game.header.white.name.as_deref().unwrap_or("?");
+    let black = game.header.black.name.as_deref().unwrap_or("?");
+    let result = match game.header.result {
+        chessdb::metadata::Fact::Value(chessdb::metadata::Score::WhiteWin) => "1-0",
+        chessdb::metadata::Fact::Value(chessdb::metadata::Score::BlackWin) => "0-1",
+        chessdb::metadata::Fact::Value(chessdb::metadata::Score::Draw) => "1/2-1/2",
+        _ => "*",
+    };
+
+    for (tag, val) in [
+        ("Event", event),
+        ("Site", site),
+        ("Date", date.as_str()),
+        ("Round", round),
+        ("White", white),
+        ("Black", black),
+        ("Result", result),
+    ] {
+        out.push_str(&format!("[{tag} \"{val}\"]\n"));
+    }
+    out.push('\n');
+    out.push_str(result);
+    out.push('\n');
+    out
+}
