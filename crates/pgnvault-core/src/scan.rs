@@ -323,6 +323,18 @@ pub fn scan_partition(input: &[u8], options: &ParseOptions) -> (PartitionSummary
 pub fn scan_partition_with_observer<F>(
     input: &[u8],
     options: &ParseOptions,
+    observer: F,
+) -> (ByteSpan, CoverageReport)
+where
+    F: FnMut(RecordSpan) -> ControlFlow<()>,
+{
+    scan_partition_with_observer_inner(input, options, true, observer)
+}
+
+pub(crate) fn scan_partition_with_observer_inner<F>(
+    input: &[u8],
+    options: &ParseOptions,
+    allow_leading_bom: bool,
     mut observer: F,
 ) -> (ByteSpan, CoverageReport)
 where
@@ -335,7 +347,7 @@ where
     let mut next_record_id = 0u64;
 
     // Offset-0 UTF-8 BOM is owned exclusively by leading_gap (`Erratum C4(a)`).
-    let bom_end = if input.len() >= 3 && input[..3] == UTF8_BOM {
+    let bom_end = if allow_leading_bom && input.len() >= 3 && input[..3] == UTF8_BOM {
         pos = 3;
         3
     } else {

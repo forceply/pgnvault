@@ -1,0 +1,587 @@
+//! Complete lossless PGN serializer and record validator for `pgnvault-driver`.
+//!
+//! Serializes any supported `chessdb::record::records::PlayableRecord` (headers,
+//! supplemental tags, `SetUp`/`FEN`/`Variant`, mainline moves, arbitrarily nested
+//! variations, initial and post-move comments, NAGs, and termination marker) using
+//! `gigachess =0.6.0` canonical SAN and `CanonicalWriterConfig` formatting.
+//!
+//! Unrepresentable content (illegal moves, invalid FEN, NUL/CR/LF in tags, `}` or NUL
+//! in brace comments, NAG > 255, ambiguous before-move comment placement, or non-PGN
+//! `RecordAttributes`) is rejected explicitly with a typed `Error`; nothing is silently
+//! dropped or degraded.
+
+use std::io::Write;
+
+use chessdb::GameId;
+use chessdb::metadata::{Fact, Score};
+use chessdb::record::records::{PlayableRecord, RecordAttributes, RecordKind};
+use chessdb::record::{Error, Game, Line, Start};
+use gigachess::{Board, Move};
+use pgnvault_core::policy::{ByteSpan, CoverageLevel, GameTermination, RecordId, RecordStatus};
+use pgnvault_core::scan::RecordSpan;
+use pgnvault_core::writer::{CanonicalWriterConfig, STR_TAG_ORDER};
+
+use crate::record_map::{
+    FlatAnnotationKind, IndexedPgnRecord, PgnCoverage, flatten_line_variations,
+};
+
+/// Internal tag used ONLY when persisting `RecordKind::Analysis` records in PGN so
+/// reopening restores `RecordKind::Analysis` without loss. Ordinary `RecordKind::Game`
+/// records emit pure standard PGN with zero custom tags.
+pub(crate) const RECORD_KIND_TAG: &str = "PgnVaultRecordKind";
+
+const MANAGED_TAGS: &[&str] = &[
+    "Event",
+    "Site",
+    "Date",
+    "Round",
+    "White",
+    "Black",
+    "Result",
+    "WhiteElo",
+    "BlackElo",
+    "ECO",
+    "Annotator",
+    "Source",
+    "FEN",
+    "SetUp",
+    RECORD_KIND_TAG,
+];
+
+fn validate_tag_name(name: &str) -> Result<(), Error> {
+    let bytes = name.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_alphanumeric() {
+        return Err(Error::Invalid(format!(
+            "invalid PGN tag name `{name}`: must start with ASCII alphanumeric"
+        )));
+    }
+    if !bytes
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'+' | b'#' | b'=' | b':' | b'-'))
+    {
+        return Err(Error::Invalid(format!(
+            "invalid PGN tag name `{name}`: contains illegal symbol character"
+        )));
+    }
+    Ok(())
+}
+
+pub(crate) fn escape_pgn_tag_value(val: &str) -> Result<String, Error> {
+    if val.bytes().any(|b| b == 0 || b == b'\n' || b == b'\r') {
+        return Err(Error::Invalid(
+            "PGN tag value contains NUL or line break characters".into(),
+        ));
+    }
+    let mut out = String::with_capacity(val.len());
+    for ch in val.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c => out.push(c),
+        }
+    }
+    Ok(out)
+}
+
+fn validate_comment_text(text: &str) -> Result<String, Error> {
+    if text.bytes().any(|b| b == 0) {
+        return Err(Error::Invalid("PGN comment contains NUL byte".into()));
+    }
+    if text.contains('}') {
+        return Err(Error::Invalid(
+            "PGN brace comment contains unrepresentable `}` delimiter".into(),
+        ));
+    }
+    // Normalize CRLF to LF inside brace comments per Erratum C4(c).
+    Ok(text.replace("\r\n", "\n"))
+}
+
+fn validate_attributes_representable(game: &Game, attrs: &RecordAttributes) -> Result<(), Error> {
+    attrs.validate_playable(game)?;
+
+    if attrs
+        .names
+        .iter()
+        .any(|np| np.first.is_some() || np.last.is_some())
+    {
+        return Err(Error::Unsupported(
+            "structured player name parts cannot be losslessly represented in PGN",
+        ));
+    }
+    if attrs.author.is_some() {
+        return Err(Error::Unsupported(
+            "structured author name parts cannot be losslessly represented in PGN",
+        ));
+    }
+    if attrs.subround.is_some() {
+        return Err(Error::Unsupported(
+            "numeric subround attribute cannot be losslessly represented in PGN",
+        ));
+    }
+    if let Some(r) = attrs.round {
+        let header_matches = game
+            .header
+            .round
+            .as_deref()
+            .and_then(|s| s.parse::<u32>().ok())
+            == Some(r);
+        if !header_matches {
+            return Err(Error::Unsupported(
+                "numeric round attribute without matching header.round cannot be represented in PGN",
+            ));
+        }
+    }
+    match attrs.eco {
+        Fact::Missing => {}
+        Fact::Value(ec) => {
+            let header_eco = game
+                .header
+                .eco
+                .as_deref()
+                .and_then(|s| s.parse::<chessdb::metadata::EcoCode>().ok());
+            if header_eco != Some(ec) {
+                return Err(Error::Unsupported(
+                    "structured ECO attribute differing from header.eco cannot be represented in PGN",
+                ));
+            }
+        }
+        Fact::Undecodable | Fact::Unsupported => {
+            return Err(Error::Invalid(
+                "undecodable or unsupported ECO fact cannot be serialized to PGN".into(),
+            ));
+        }
+    }
+    if attrs.time_controls != Fact::Missing {
+        return Err(Error::Unsupported(
+            "structured time_controls attribute cannot be losslessly represented in PGN",
+        ));
+    }
+    if attrs.provenance.is_some() {
+        return Err(Error::Unsupported(
+            "source provenance attribute cannot be losslessly represented in PGN",
+        ));
+    }
+    if attrs.additional.is_some() {
+        return Err(Error::Unsupported(
+            "additional non-PGN metadata cannot be losslessly represented in PGN",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_line_recursive(line: &Line, mut board: Board) -> Result<(), Error> {
+    for c in &line.initial_comments {
+        let _ = validate_comment_text(c)?;
+    }
+    for (idx, node) in line.moves.iter().enumerate() {
+        if !node.annotation.before.is_empty() {
+            return Err(Error::Unsupported(
+                "before-move comment placement is not unambiguously representable in standard PGN",
+            ));
+        }
+        for c in &node.annotation.after {
+            let _ = validate_comment_text(c)?;
+        }
+        for &nag in &node.annotation.nags {
+            if nag > u16::from(u8::MAX) {
+                return Err(Error::Invalid(format!(
+                    "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
+                )));
+            }
+        }
+        let pre_board = board;
+        let mv = Move::from_word(node.word);
+        if !board.is_legal(mv) || gigachess::san::move_to_san(&board, mv).is_none() {
+            return Err(Error::Invalid(format!(
+                "illegal or unencodable move word 0x{:04x} at ply {}",
+                node.word,
+                idx + 1
+            )));
+        }
+        board.play(mv).map_err(|e| {
+            Error::Invalid(format!(
+                "illegal move word 0x{:04x} at ply {}: {e:?}",
+                node.word,
+                idx + 1
+            ))
+        })?;
+        for alt in &node.alternatives {
+            validate_line_recursive(alt, pre_board)?;
+        }
+    }
+    Ok(())
+}
+
+fn emit_line_tokens(line: &Line, mut board: Board, tokens: &mut Vec<String>) -> Result<(), Error> {
+    for c in &line.initial_comments {
+        let norm = validate_comment_text(c)?;
+        tokens.push(format!("{{{norm}}}"));
+    }
+
+    let mut need_black_num = true;
+    for (idx, node) in line.moves.iter().enumerate() {
+        if !node.annotation.before.is_empty() {
+            return Err(Error::Unsupported(
+                "before-move comment placement is not unambiguously representable in standard PGN",
+            ));
+        }
+        let pre_board = board;
+        let turn = board.turn();
+        let fullmove = board.fullmove_number();
+        if turn == gigachess::Color::White {
+            tokens.push(format!("{fullmove}."));
+        } else if need_black_num {
+            tokens.push(format!("{fullmove}..."));
+        }
+        need_black_num = false;
+
+        let mv = Move::from_word(node.word);
+        if !board.is_legal(mv) {
+            return Err(Error::Invalid(format!(
+                "illegal move word 0x{:04x} at ply {}",
+                node.word,
+                idx + 1
+            )));
+        }
+        let san = gigachess::san::move_to_san(&board, mv).ok_or_else(|| {
+            Error::Invalid(format!(
+                "illegal or unencodable move word 0x{:04x} at ply {}",
+                node.word,
+                idx + 1
+            ))
+        })?;
+        tokens.push(san.to_string());
+
+        for &nag in &node.annotation.nags {
+            if nag > u16::from(u8::MAX) {
+                return Err(Error::Invalid(format!(
+                    "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
+                )));
+            }
+            tokens.push(format!("${nag}"));
+        }
+
+        for c in &node.annotation.after {
+            let norm = validate_comment_text(c)?;
+            tokens.push(format!("{{{norm}}}"));
+            need_black_num = true;
+        }
+
+        for alt in &node.alternatives {
+            tokens.push("(".into());
+            emit_line_tokens(alt, pre_board, tokens)?;
+            tokens.push(")".into());
+            need_black_num = true;
+        }
+
+        board.play(mv).map_err(|e| {
+            Error::Invalid(format!(
+                "illegal move word 0x{:04x} at ply {}: {e:?}",
+                node.word,
+                idx + 1
+            ))
+        })?;
+    }
+    Ok(())
+}
+
+fn format_partial_date(d: chessdb::metadata::PartialDate) -> Result<String, Error> {
+    if d.year == 0 {
+        if d.month.is_some() || d.day.is_some() {
+            return Err(Error::Invalid(
+                "partial date has month/day without year".into(),
+            ));
+        }
+        return Ok("????.??.??".into());
+    }
+    if !d.valid() {
+        return Err(Error::Invalid(format!("invalid game date: {d:?}")));
+    }
+    let m = match d.month {
+        Some(m) => format!("{m:02}"),
+        None => "??".into(),
+    };
+    let day = match d.day {
+        Some(day) => format!("{day:02}"),
+        None => "??".into(),
+    };
+    Ok(format!("{:04}.{m}.{day}", d.year))
+}
+
+fn result_strings(
+    result: Fact<Score>,
+) -> Result<(&'static str, &'static str, GameTermination), Error> {
+    match result {
+        Fact::Value(Score::WhiteWin) => Ok(("1-0", "1-0", GameTermination::WhiteWins)),
+        Fact::Value(Score::BlackWin) => Ok(("0-1", "0-1", GameTermination::BlackWins)),
+        Fact::Value(Score::Draw) => Ok(("1/2-1/2", "1/2-1/2", GameTermination::Draw)),
+        Fact::Value(Score::Unfinished) => Ok(("*", "*", GameTermination::Star)),
+        Fact::Value(Score::BothLost) => Ok(("0-0", "*", GameTermination::Star)),
+        Fact::Missing => Ok(("?", "*", GameTermination::Star)),
+        Fact::Value(_) => Err(Error::Unsupported(
+            "score variant cannot be represented in PGN",
+        )),
+        Fact::Undecodable | Fact::Unsupported => Err(Error::Invalid(
+            "undecodable or unsupported Result fact cannot be serialized to PGN".into(),
+        )),
+    }
+}
+
+/// Validate a `PlayableRecord` completely and produce an [`IndexedPgnRecord`] with
+/// populated `variations`, `annotations`, `coverage`, and validated `Board96` start.
+pub(crate) fn validate_and_index_record(
+    id: GameId,
+    record: &PlayableRecord,
+) -> Result<IndexedPgnRecord, Error> {
+    validate_attributes_representable(&record.game, &record.attributes)?;
+
+    let start_board = record.game.start.board()?;
+    validate_line_recursive(&record.game.line, start_board)?;
+
+    // Validate tags and scalar facts before mutating any state.
+    let (_res_tag, _res_term, term_enum) = result_strings(record.game.header.result)?;
+    let _ = format_partial_date(record.game.header.date)?;
+    for opt in [
+        record.game.header.event.name.as_deref(),
+        record.game.header.site.name.as_deref(),
+        record.game.header.round.as_deref(),
+        record.game.header.white.name.as_deref(),
+        record.game.header.black.name.as_deref(),
+        record.game.header.eco.as_deref(),
+        record.attributes.annotator.as_deref(),
+        record.attributes.source.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let _ = escape_pgn_tag_value(opt)?;
+    }
+
+    if matches!(
+        record.game.header.white_elo,
+        Fact::Undecodable | Fact::Unsupported
+    ) {
+        return Err(Error::Invalid(
+            "undecodable or unsupported WhiteElo fact cannot be serialized to PGN".into(),
+        ));
+    }
+    if matches!(
+        record.game.header.black_elo,
+        Fact::Undecodable | Fact::Unsupported
+    ) {
+        return Err(Error::Invalid(
+            "undecodable or unsupported BlackElo fact cannot be serialized to PGN".into(),
+        ));
+    }
+
+    for (k, v) in &record.game.header.tags {
+        validate_tag_name(k)?;
+        if MANAGED_TAGS.contains(&k.as_str()) {
+            return Err(Error::Invalid(format!(
+                "extra tag `{k}` duplicates managed PGN header field"
+            )));
+        }
+        let _ = escape_pgn_tag_value(v)?;
+    }
+
+    let mainline_words: Vec<u16> = record.game.line.moves.iter().map(|n| n.word).collect();
+
+    let mut game_copy = Game {
+        header: chessdb::record::Header {
+            id,
+            mainline_plies: mainline_words.len() as u32,
+            ..record.game.header.clone()
+        },
+        start: record.game.start.clone(),
+        line: record.game.line.clone(),
+    };
+    // Canonicalize Start::Board96 to Start::Fen for PGN parity if needed, while preserving
+    // Start::Standard and Start::Fen verbatim.
+    if let Start::Board96(_) = &game_copy.start {
+        game_copy.start = Start::Fen {
+            fen: start_board.to_fen(),
+            chess960: start_board.is_chess960(),
+        };
+    }
+
+    let mut variations = Vec::new();
+    let mut annotations = Vec::new();
+    let mut path = Vec::new();
+    flatten_line_variations(
+        &game_copy.line,
+        &mut path,
+        &mut variations,
+        &mut annotations,
+    );
+
+    let text_count = annotations
+        .iter()
+        .filter(|a| matches!(a.kind, FlatAnnotationKind::Text(_)))
+        .count() as u64;
+    let sym_count = annotations
+        .iter()
+        .filter(|a| matches!(a.kind, FlatAnnotationKind::Symbol(_)))
+        .count() as u64;
+    let coverage = PgnCoverage {
+        observed: text_count + sym_count,
+        text: text_count,
+        symbols: sym_count,
+    };
+
+    let playable = PlayableRecord {
+        game: game_copy,
+        attributes: record.attributes.clone(),
+    };
+
+    Ok(IndexedPgnRecord {
+        id,
+        span: RecordSpan {
+            id: RecordId(id.0),
+            preceding_gap: ByteSpan::new(0, 0),
+            trimmed_range: ByteSpan::new(0, 0),
+            coverage: CoverageLevel::FullTreeLegal,
+            status: RecordStatus::Terminated(term_enum),
+        },
+        playable,
+        start_board,
+        mainline_words,
+        variations,
+        annotations,
+        coverage,
+    })
+}
+
+/// Serialize a [`PlayableRecord`] into complete, valid, canonical Edwards 1994 PGN bytes.
+fn fen_implies_chess960(fen: &str) -> bool {
+    fen.split_whitespace().nth(2).is_some_and(|castling| {
+        castling.bytes().any(|b| {
+            matches!(b, b'A'..=b'H' | b'a'..=b'h') && !matches!(b, b'K' | b'Q' | b'k' | b'q')
+        })
+    })
+}
+
+pub(crate) fn format_playable_record_pgn(
+    record: &PlayableRecord,
+    config: CanonicalWriterConfig,
+) -> Result<Vec<u8>, Error> {
+    validate_attributes_representable(&record.game, &record.attributes)?;
+
+    let start_board = record.game.start.board()?;
+    let nl = config.line_ending.as_str();
+
+    let h = &record.game.header;
+    let event = escape_pgn_tag_value(h.event.name.as_deref().unwrap_or("?"))?;
+    let site = escape_pgn_tag_value(h.site.name.as_deref().unwrap_or("?"))?;
+    let date = format_partial_date(h.date)?;
+    let round = escape_pgn_tag_value(h.round.as_deref().unwrap_or("?"))?;
+    let white = escape_pgn_tag_value(h.white.name.as_deref().unwrap_or("?"))?;
+    let black = escape_pgn_tag_value(h.black.name.as_deref().unwrap_or("?"))?;
+    let (res_tag, res_movetext, _term) = result_strings(h.result)?;
+
+    let mut tags: Vec<(String, String)> = Vec::with_capacity(12 + h.tags.len());
+    for (k, v) in [
+        (STR_TAG_ORDER[0], event),
+        (STR_TAG_ORDER[1], site),
+        (STR_TAG_ORDER[2], date),
+        (STR_TAG_ORDER[3], round),
+        (STR_TAG_ORDER[4], white),
+        (STR_TAG_ORDER[5], black),
+        (STR_TAG_ORDER[6], res_tag.to_string()),
+    ] {
+        tags.push((k.to_string(), v));
+    }
+
+    match h.white_elo {
+        Fact::Value(elo) => tags.push(("WhiteElo".into(), elo.to_string())),
+        Fact::Missing => {}
+        Fact::Undecodable | Fact::Unsupported => {
+            return Err(Error::Invalid("unrepresentable WhiteElo fact".into()));
+        }
+    }
+    match h.black_elo {
+        Fact::Value(elo) => tags.push(("BlackElo".into(), elo.to_string())),
+        Fact::Missing => {}
+        Fact::Undecodable | Fact::Unsupported => {
+            return Err(Error::Invalid("unrepresentable BlackElo fact".into()));
+        }
+    }
+    if let Some(ref eco) = h.eco {
+        tags.push(("ECO".into(), escape_pgn_tag_value(eco)?));
+    }
+    if let Some(ref annotator) = record.attributes.annotator {
+        tags.push(("Annotator".into(), escape_pgn_tag_value(annotator)?));
+    }
+    if let Some(ref source) = record.attributes.source {
+        tags.push(("Source".into(), escape_pgn_tag_value(source)?));
+    }
+
+    // Non-standard start position / Chess960 tags
+    match &record.game.start {
+        Start::Standard => {}
+        Start::Fen { fen, chess960 } => {
+            tags.push(("SetUp".into(), "1".into()));
+            tags.push(("FEN".into(), escape_pgn_tag_value(fen)?));
+            if (*chess960 || start_board.is_chess960())
+                && !fen_implies_chess960(fen)
+                && !h.tags.contains_key("Variant")
+            {
+                tags.push(("Variant".into(), "Chess960".into()));
+            }
+        }
+        Start::Board96(_) => {
+            tags.push(("SetUp".into(), "1".into()));
+            tags.push(("FEN".into(), escape_pgn_tag_value(&start_board.to_fen())?));
+            let fen_str = start_board.to_fen();
+            if start_board.is_chess960()
+                && !fen_implies_chess960(&fen_str)
+                && !h.tags.contains_key("Variant")
+            {
+                tags.push(("Variant".into(), "Chess960".into()));
+            }
+        }
+    }
+
+    if record.attributes.kind == RecordKind::Analysis {
+        tags.push((RECORD_KIND_TAG.into(), "Analysis".into()));
+    }
+
+    for (k, v) in &h.tags {
+        validate_tag_name(k)?;
+        if MANAGED_TAGS.contains(&k.as_str()) {
+            return Err(Error::Invalid(format!(
+                "extra tag `{k}` duplicates managed PGN header field"
+            )));
+        }
+        tags.push((k.clone(), escape_pgn_tag_value(v)?));
+    }
+
+    let mut out = Vec::with_capacity(256);
+    for (k, v) in &tags {
+        write!(&mut out, "[{k} \"{v}\"]{nl}")
+            .map_err(|e| Error::Io(format!("serialize tag: {e}")))?;
+    }
+    out.extend_from_slice(nl.as_bytes());
+
+    let mut tokens: Vec<String> = Vec::new();
+    emit_line_tokens(&record.game.line, start_board, &mut tokens)?;
+    tokens.push(res_movetext.into());
+
+    let mut col = 0usize;
+    let max_width = config.max_line_width.max(1);
+    for tok in &tokens {
+        if col == 0 {
+            out.extend_from_slice(tok.as_bytes());
+            col = tok.len();
+        } else if col + 1 + tok.len() > max_width {
+            out.extend_from_slice(nl.as_bytes());
+            out.extend_from_slice(tok.as_bytes());
+            col = tok.len();
+        } else {
+            out.push(b' ');
+            out.extend_from_slice(tok.as_bytes());
+            col += 1 + tok.len();
+        }
+    }
+    out.extend_from_slice(nl.as_bytes());
+    Ok(out)
+}

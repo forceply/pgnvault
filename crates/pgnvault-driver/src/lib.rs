@@ -1,15 +1,20 @@
-//! ForcePly-native direct PGN `ChessDB` driver (`N11`, profiles `Q0`–`Q3`).
+//! ForcePly-native direct PGN `ChessDB` driver (`N11`, profiles `Q0`–`Q4`).
 //!
-//! Implements `chessdb =0.5.0` read, query, annotation, opening-explorer, and
-//! prepared-opening-explorer contracts directly over `pgnvault-core` and
+//! Implements `chessdb =0.5.0` read, query, annotation, opening-explorer,
+//! prepared-opening-explorer, lossless snapshot export, and file-backed atomic
+//! durable/idempotent batch writer contracts directly over `pgnvault-core` and
 //! `chessdb-exec =0.5.0` with `#![forbid(unsafe_code)]` and zero `cbvault` dependency.
 
 #![forbid(unsafe_code)]
 
 pub mod record_map;
+mod serializer;
+pub mod storage;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{Read, Write};
 use std::num::NonZeroUsize;
+use std::path::Path;
 use std::sync::{Arc, RwLock};
 
 use chessdb::annotation::{Inventory, Predicate as AnnotationPredicate};
@@ -29,9 +34,8 @@ use chessdb::read::{
     OpeningStatistics as OpeningStatisticsTrait, PreparedOpeningExplorer, ReadRecord, RecordBrowse,
     RecordRead, SearchCount, Session, VisitError,
 };
-use chessdb::record::records::PlayableRecord;
-use chessdb::record::records::RecordAttributes;
-use chessdb::record::{Cancel, Error, Game, Line};
+use chessdb::record::records::{PlayableRecord, RecordAttributes};
+use chessdb::record::{Cancel, Error, Line};
 use chessdb::write::{
     CommitReceipt, DurableBatchWriter, IdempotentBatchWriter, ImportReport, Mutation, MutationKey,
 };
@@ -46,16 +50,25 @@ use gigachess::{BOARD96_SIZE, Board, Move};
 use pgnvault_core::parallel::find_speculative_game_splits;
 use pgnvault_core::policy::{ByteSpan, RecordId};
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::scan::RecordSpan;
 use pgnvault_core::scan::scan_partition;
+use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig};
 
 pub use chessdb;
 pub use chessdb_exec;
 pub use gigachess;
 pub use pgnvault_core;
 pub use record_map::{IndexedPgnRecord, PgnCoverage, PgnMainlineView};
+pub use storage::{
+    CommitFaultCallback, CommitFaultPoint, DEFAULT_MAX_READER_BYTES, DEFAULT_RECEIPT_RETENTION,
+    WorkspaceConfig, default_workspace_dir,
+};
 
-const SUPPORTED_PROFILES: &[SupportedProfile] = &[
+use storage::{
+    FileStorage, MANIFEST_FORMAT_VERSION, ManifestV1, PersistedReceipt,
+    mutations_fingerprint_sha256, sha256_bytes,
+};
+
+const SUPPORTED_PROFILES_READONLY: &[SupportedProfile] = &[
     SupportedProfile::experimental(Profile::RecordBrowse),
     SupportedProfile::experimental(Profile::RecordRead),
     SupportedProfile::experimental(Profile::BorrowedHeader),
@@ -70,6 +83,23 @@ const SUPPORTED_PROFILES: &[SupportedProfile] = &[
     SupportedProfile::experimental(Profile::PreparedOpeningExplorer),
 ];
 
+const SUPPORTED_PROFILES_DURABLE: &[SupportedProfile] = &[
+    SupportedProfile::experimental(Profile::RecordBrowse),
+    SupportedProfile::experimental(Profile::RecordRead),
+    SupportedProfile::experimental(Profile::BorrowedHeader),
+    SupportedProfile::experimental(Profile::BorrowedMainline),
+    SupportedProfile::experimental(Profile::BorrowedVariations),
+    SupportedProfile::experimental(Profile::QueryPages),
+    SupportedProfile::experimental(Profile::QueryWitnesses),
+    SupportedProfile::experimental(Profile::QueryCount),
+    SupportedProfile::experimental(Profile::OpeningStatistics),
+    SupportedProfile::experimental(Profile::OpeningRows),
+    SupportedProfile::experimental(Profile::OpeningCount),
+    SupportedProfile::experimental(Profile::PreparedOpeningExplorer),
+    SupportedProfile::experimental(Profile::DurableBatchWriter),
+    SupportedProfile::experimental(Profile::IdempotentBatchWriter),
+];
+
 /// Compute a deterministic 16-byte FNV-1a-128 fingerprint for snapshot identity.
 fn fingerprint_128(bytes: &[u8]) -> [u8; 16] {
     let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
@@ -81,7 +111,7 @@ fn fingerprint_128(bytes: &[u8]) -> [u8; 16] {
     hash.to_le_bytes()
 }
 
-/// Capabilities advertised by [`PgnSession`] for `Q0`–`Q3` queries.
+/// Capabilities advertised by [`PgnSession`] for `Q0`–`Q4` queries.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PgnCapabilities;
 
@@ -229,6 +259,14 @@ pub struct InMemoryMetadataIndex {
 
 impl InMemoryMetadataIndex {
     pub fn build(records: &[IndexedPgnRecord]) -> Self {
+        Self::build_iter(records.iter())
+    }
+
+    pub(crate) fn build_active(records: &[Option<IndexedPgnRecord>]) -> Self {
+        Self::build_iter(records.iter().flatten())
+    }
+
+    fn build_iter<'a>(iter: impl Iterator<Item = &'a IndexedPgnRecord>) -> Self {
         let mut white_exact: HashMap<String, Vec<u64>> = HashMap::new();
         let mut black_exact: HashMap<String, Vec<u64>> = HashMap::new();
         let mut event_exact: HashMap<String, Vec<u64>> = HashMap::new();
@@ -237,7 +275,7 @@ impl InMemoryMetadataIndex {
         let mut white_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
         let mut black_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
 
-        for rec in records {
+        for rec in iter {
             let gid = rec.id.0;
             if let Fact::Value(w) = rec.text(TextField::White) {
                 white_exact.entry(w.to_owned()).or_default().push(gid);
@@ -321,41 +359,47 @@ impl InMemoryMetadataIndex {
 }
 
 #[derive(Clone, Debug)]
-struct IdempotencyEntry {
-    request_fingerprint: [u8; 16],
-    receipt: CommitReceipt,
-}
-
-/// Direct PGN `ChessDB` database handle (`N11`) with atomic in-memory batch
-/// mutations (`DurableBatchWriter` / `IdempotentBatchWriter`).
-#[derive(Clone, Debug)]
 struct DatabaseState {
     snapshot: Snapshot,
-    records: Arc<Vec<IndexedPgnRecord>>,
+    /// Active records indexed by `GameId.0`; `None` represents a tombstoned (deleted) slot.
+    records: Arc<Vec<Option<IndexedPgnRecord>>>,
+    /// Backing PGN bytes corresponding to non-mutated spans in `records`.
+    /// Initially equals `self.source`; on recovery from `gen-<G>.pgn`, holds `gen-<G>.pgn`.
+    active_backing: Arc<[u8]>,
+    active_count: usize,
+    orig_record_count: usize,
+    trailing_gap: ByteSpan,
+    /// True once any mutation has been committed relative to the immutable original `source`.
+    has_mutations: bool,
+    /// GameIds whose logical record was inserted or replaced (must serialize from `PlayableRecord`).
+    mutated_ids: HashSet<u64>,
     metadata_index: Arc<InMemoryMetadataIndex>,
-    /// Sparse/dense mainline `Board96` anchors indexed by `game_id` (empty when `Compact`).
-    /// Each entry is `(ply_stride, boards)` where `boards[i]` is the `Board96` after
-    /// `(i + 1) * ply_stride` plies (for `FullSnapshots`, `ply_stride == 1`).
     board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
-    /// Logical tombstones for deleted `GameId`s so existing IDs stay stable.
-    deleted_ids: std::collections::HashSet<u64>,
-    /// Ordered in-memory games added via `Mutation::Insert` / `Mutation::InsertRecord`.
-    inserted_games: Vec<(u64, chessdb::record::Game)>,
+    /// Ordered persisted idempotency receipts (bounded by `WorkspaceConfig::receipt_retention`).
+    receipts: Vec<PersistedReceipt>,
+    receipt_index: HashMap<MutationKey, PersistedReceipt>,
 }
 
-/// Direct PGN `ChessDB` database handle (`N11`) with atomic in-memory batch
-/// mutations (`DurableBatchWriter` / `IdempotentBatchWriter`).
+/// Direct PGN `ChessDB` database handle (`N11`).
+///
+/// - Memory-only handles constructed via [`PgnDatabase::from_bytes*`] or
+///   [`PgnDatabase::from_reader*`] are strictly read-only (`max_batch_size() == None`,
+///   mutating calls return `Error::ReadOnly`) and never claim false durability.
+/// - File-backed handles opened via [`PgnDatabase::open_path`] or
+///   [`PgnDatabase::open_with_workspace`] support durable, atomic, crash-recoverable,
+///   and idempotent batch commits (`DurableBatchWriter` / `IdempotentBatchWriter`)
+///   while leaving the original `.pgn` file completely unchanged.
 #[derive(Clone, Debug)]
 pub struct PgnDatabase {
     source: Arc<[u8]>,
+    replay_config: ReplayConfig,
     snapshot_policy: SnapshotPolicy,
     state: Arc<RwLock<DatabaseState>>,
-    /// Idempotency receipt table keyed by `MutationKey`.
-    idempotency_log: Arc<RwLock<HashMap<MutationKey, IdempotencyEntry>>>,
+    storage: Option<Arc<FileStorage>>,
 }
 
 fn build_anchors_for_records(
-    records: &[IndexedPgnRecord],
+    records: &[Option<IndexedPgnRecord>],
     policy: SnapshotPolicy,
 ) -> Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>> {
     let stride: u16 = match policy {
@@ -365,7 +409,11 @@ fn build_anchors_for_records(
     };
     let stride_usize = stride as usize;
     let mut out = Vec::with_capacity(records.len());
-    for rec in records {
+    for opt in records {
+        let Some(rec) = opt else {
+            out.push((stride, Vec::new()));
+            continue;
+        };
         let mut board = rec.start_board;
         let mut anchors = Vec::new();
         for (idx, &word) in rec.mainline_words.iter().enumerate() {
@@ -383,11 +431,333 @@ fn build_anchors_for_records(
     Arc::new(out)
 }
 
+fn parse_bytes_to_records(
+    vec: &[u8],
+    config: &ReplayConfig,
+) -> Result<(Vec<IndexedPgnRecord>, ByteSpan), Error> {
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+
+    if workers > 1
+        && config.parse_options.cancel.is_none()
+        && let Some(splits) = find_speculative_game_splits(vec, workers)
+    {
+        type ChunkParseOut = Result<(bool, Vec<IndexedPgnRecord>, ByteSpan), Error>;
+        let num_chunks = splits.len() - 1;
+        let mut chunks_out: Vec<ChunkParseOut> = Vec::with_capacity(num_chunks);
+        std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(num_chunks);
+            for w in splits.windows(2) {
+                let start_off = w[0];
+                let chunk_slice = &vec[w[0]..w[1]];
+                handles.push(s.spawn(move || {
+                    let (part, prep) = scan_partition(chunk_slice, &config.parse_options);
+                    let clean = prep.diagnostics.is_empty()
+                        && prep.error_records == 0
+                        && prep.incomplete_records == 0
+                        && prep.decoder_verified
+                        && !prep.cancelled
+                        && !prep.observer_stopped;
+                    if !clean {
+                        return Ok((false, Vec::new(), ByteSpan::new(0, 0)));
+                    }
+                    let mut local = Vec::with_capacity(part.records.len());
+                    for mut span in part.records {
+                        let rslice = &chunk_slice
+                            [span.trimmed_range.start as usize..span.trimmed_range.end as usize];
+                        span.preceding_gap = ByteSpan::new(
+                            start_off as u64 + span.preceding_gap.start,
+                            start_off as u64 + span.preceding_gap.end,
+                        );
+                        span.trimmed_range = ByteSpan::new(
+                            start_off as u64 + span.trimmed_range.start,
+                            start_off as u64 + span.trimmed_range.end,
+                        );
+                        local.push(record_map::build_indexed_record(rslice, span, config)?);
+                    }
+                    let trailing = ByteSpan::new(
+                        start_off as u64 + part.trailing_gap.start,
+                        start_off as u64 + part.trailing_gap.end,
+                    );
+                    Ok::<_, Error>((true, local, trailing))
+                }));
+            }
+            for h in handles {
+                chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
+            }
+        });
+
+        let mut all_clean = true;
+        let mut total_recs = 0usize;
+        for r in &chunks_out {
+            match r {
+                Ok((true, v, _)) => total_recs += v.len(),
+                _ => {
+                    all_clean = false;
+                    break;
+                }
+            }
+        }
+        if all_clean {
+            let mut merged = Vec::with_capacity(total_recs);
+            let mut next_id = 0u64;
+            let mut last_trailing = ByteSpan::new(vec.len() as u64, vec.len() as u64);
+            let mut prev_end = 0u64;
+            for r in chunks_out {
+                let (_, chunk_recs, trailing) = r?;
+                for mut rec in chunk_recs {
+                    rec.id = GameId(next_id);
+                    rec.span.id = RecordId(next_id);
+                    rec.playable.game.header.id = GameId(next_id);
+                    // Ensure contiguous preceding_gap across chunk boundaries
+                    rec.span.preceding_gap = ByteSpan::new(prev_end, rec.span.trimmed_range.start);
+                    prev_end = rec.span.trimmed_range.end;
+                    next_id += 1;
+                    merged.push(rec);
+                }
+                last_trailing = ByteSpan::new(prev_end, trailing.end);
+            }
+            return Ok((merged, last_trailing));
+        }
+    }
+
+    let (partition, report) = scan_partition(vec, &config.parse_options);
+    if !report.decoder_verified
+        && config.parse_options.parse_mode == pgnvault_core::ParseMode::Strict
+    {
+        return Err(Error::Corrupt(format!(
+            "PGN scan failed: {:?}",
+            report.diagnostics
+        )));
+    }
+
+    let records = if partition.records.len() >= 1024 && workers > 1 {
+        let chunk_size = partition.records.len().div_ceil(workers);
+        let mut chunks_out: Vec<Result<Vec<IndexedPgnRecord>, Error>> = Vec::with_capacity(workers);
+        std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(workers);
+            for chunk in partition.records.chunks(chunk_size) {
+                handles.push(s.spawn(move || {
+                    let mut local = Vec::with_capacity(chunk.len());
+                    for &span in chunk {
+                        let slice = &vec
+                            [span.trimmed_range.start as usize..span.trimmed_range.end as usize];
+                        local.push(record_map::build_indexed_record(slice, span, config)?);
+                    }
+                    Ok::<_, Error>(local)
+                }));
+            }
+            for h in handles {
+                chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
+            }
+        });
+        let mut merged = Vec::with_capacity(partition.records.len());
+        for chunk_res in chunks_out {
+            merged.extend(chunk_res?);
+        }
+        merged
+    } else {
+        let mut out = Vec::with_capacity(partition.records.len());
+        for span in partition.records {
+            let slice = &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
+            out.push(record_map::build_indexed_record(slice, span, config)?);
+        }
+        out
+    };
+
+    Ok((records, partition.trailing_gap))
+}
+
+fn state_from_manifest(
+    source_bytes: &Arc<[u8]>,
+    active_bytes: Vec<u8>,
+    manifest: &ManifestV1,
+    replay_config: &ReplayConfig,
+    policy: SnapshotPolicy,
+) -> Result<DatabaseState, Error> {
+    let (parsed, trailing_gap) = parse_bytes_to_records(&active_bytes, replay_config)?;
+    if parsed.len() != manifest.active_ids.len() {
+        return Err(Error::Corrupt(format!(
+            "manifest active_ids count ({}) does not match active PGN record count ({})",
+            manifest.active_ids.len(),
+            parsed.len()
+        )));
+    }
+    let slots_len = manifest.next_game_id as usize;
+    let mut slots: Vec<Option<IndexedPgnRecord>> = vec![None; slots_len];
+    for (mut rec, &gid) in parsed.into_iter().zip(manifest.active_ids.iter()) {
+        let idx = gid as usize;
+        if idx >= slots.len() {
+            return Err(Error::Corrupt(format!(
+                "manifest active GameId {gid} exceeds next_game_id {}",
+                manifest.next_game_id
+            )));
+        }
+        rec.id = GameId(gid);
+        rec.span.id = RecordId(gid);
+        rec.playable.game.header.id = GameId(gid);
+        slots[idx] = Some(rec);
+    }
+
+    let active_count = manifest.active_ids.len();
+    let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
+    let board96_anchors = build_anchors_for_records(&slots, policy);
+    let receipt_index = FileStorage::build_receipt_map(&manifest.receipts);
+    let mutated_ids = FileStorage::mutated_set(&manifest.mutated_ids);
+    let _ = source_bytes;
+
+    Ok(DatabaseState {
+        snapshot: Snapshot {
+            source: manifest.source_fingerprint,
+            generation: manifest.generation,
+        },
+        records: Arc::new(slots),
+        active_backing: Arc::from(active_bytes.into_boxed_slice()),
+        active_count,
+        orig_record_count: manifest.orig_record_count,
+        trailing_gap,
+        has_mutations: manifest.generation > 1,
+        mutated_ids,
+        metadata_index,
+        board96_anchors,
+        receipts: manifest.receipts.clone(),
+        receipt_index,
+    })
+}
+
+fn export_passthrough_state<W: Write>(
+    source: &[u8],
+    state: &DatabaseState,
+    out: &mut W,
+) -> Result<(), Error> {
+    if !state.has_mutations {
+        out.write_all(source)
+            .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+        return Ok(());
+    }
+
+    let backing = state.active_backing.as_ref();
+    let mut written_any = false;
+    let mut last_byte_nl = false;
+    let mut prev_untouched_id: Option<u64> = None;
+
+    for rec in state.records.iter().flatten() {
+        let is_untouched = !state.mutated_ids.contains(&rec.id.0)
+            && !rec.span.trimmed_range.is_empty()
+            && (rec.span.trimmed_range.end as usize) <= backing.len();
+
+        if is_untouched {
+            let start = rec.span.trimmed_range.start as usize;
+            let end = rec.span.trimmed_range.end as usize;
+            let gap_start = rec.span.preceding_gap.start as usize;
+
+            if !written_any && rec.id.0 == 0 && gap_start == 0 {
+                let slice = &backing[0..end];
+                out.write_all(slice)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+                last_byte_nl = slice.ends_with(b"\n");
+            } else if prev_untouched_id == Some(rec.id.0.saturating_sub(1)) && gap_start <= start {
+                let slice = &backing[gap_start..end];
+                out.write_all(slice)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+                last_byte_nl = slice.ends_with(b"\n");
+            } else {
+                if written_any {
+                    let sep: &[u8] = if last_byte_nl { b"\n" } else { b"\n\n" };
+                    out.write_all(sep)
+                        .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+                }
+                let slice = &backing[start..end];
+                out.write_all(slice)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+                last_byte_nl = slice.ends_with(b"\n");
+            }
+            written_any = true;
+            prev_untouched_id = Some(rec.id.0);
+        } else {
+            let formatted = serializer::format_playable_record_pgn(
+                &rec.playable,
+                CanonicalWriterConfig::default(),
+            )?;
+            if written_any {
+                let sep: &[u8] = if last_byte_nl { b"\n" } else { b"\n\n" };
+                out.write_all(sep)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+            }
+            out.write_all(&formatted)
+                .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+            written_any = true;
+            last_byte_nl = formatted.ends_with(b"\n");
+            prev_untouched_id = None;
+        }
+    }
+
+    if written_any {
+        if let Some(last_id) = prev_untouched_id
+            && (last_id as usize) + 1 == state.orig_record_count
+            && (state.trailing_gap.end as usize) <= backing.len()
+            && state.trailing_gap.start <= state.trailing_gap.end
+        {
+            let tail = &backing[state.trailing_gap.start as usize..state.trailing_gap.end as usize];
+            if !tail.is_empty() {
+                out.write_all(tail)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+                return Ok(());
+            }
+        }
+        if !last_byte_nl {
+            out.write_all(b"\n")
+                .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+        }
+    }
+    Ok(())
+}
+
+fn export_canonical_state<W: Write>(
+    state: &DatabaseState,
+    replay_config: &ReplayConfig,
+    config: CanonicalWriterConfig,
+    out: &mut W,
+) -> Result<(), Error> {
+    let writer = CanonicalWriter::new(config);
+    let nl = config.line_ending.as_str().as_bytes();
+    let backing = state.active_backing.as_ref();
+    let mut written_any = false;
+
+    for rec in state.records.iter().flatten() {
+        let is_untouched = !state.mutated_ids.contains(&rec.id.0)
+            && !rec.span.trimmed_range.is_empty()
+            && (rec.span.trimmed_range.end as usize) <= backing.len();
+
+        let record_bytes = if is_untouched {
+            let start = rec.span.trimmed_range.start as usize;
+            let end = rec.span.trimmed_range.end as usize;
+            writer
+                .format_record_bytes(
+                    &backing[start..end],
+                    rec.span.trimmed_range.start,
+                    RecordId(rec.id.0),
+                    replay_config,
+                )
+                .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?
+        } else {
+            serializer::format_playable_record_pgn(&rec.playable, config)?
+        };
+
+        if written_any {
+            out.write_all(nl)
+                .map_err(|e| Error::Io(format!("canonical export write failed: {e}")))?;
+        }
+        out.write_all(&record_bytes)
+            .map_err(|e| Error::Io(format!("canonical export write failed: {e}")))?;
+        written_any = true;
+    }
+    Ok(())
+}
+
 impl PgnDatabase {
-    /// Open an immutable in-memory PGN snapshot with generation `1` using [`ReplayConfig`].
-    ///
-    /// Maps `config.materialize_ply_board96 == false` to [`SnapshotPolicy::Compact`] and
-    /// `true` to [`SnapshotPolicy::FullSnapshots`] for backwards compatibility.
+    /// Open an immutable read-only in-memory PGN snapshot with generation `1`.
     pub fn from_bytes(bytes: impl Into<Vec<u8>>, config: ReplayConfig) -> Result<Self, Error> {
         let policy = if config.materialize_ply_board96 {
             SnapshotPolicy::FullSnapshots
@@ -401,8 +771,7 @@ impl PgnDatabase {
         Self::from_bytes_with_ingest(bytes, ingest, 1)
     }
 
-    /// Open an immutable in-memory PGN snapshot with explicit [`DriverIngestConfig`] and
-    /// generation `1`.
+    /// Open an immutable read-only in-memory PGN snapshot with explicit [`DriverIngestConfig`].
     pub fn from_bytes_with_config(
         bytes: impl Into<Vec<u8>>,
         config: DriverIngestConfig,
@@ -410,8 +779,7 @@ impl PgnDatabase {
         Self::from_bytes_with_ingest(bytes, config, 1)
     }
 
-    /// Open an immutable in-memory PGN snapshot with an explicit generation number
-    /// (useful for snapshot-drift / `StaleCursor` verification).
+    /// Open an immutable read-only in-memory PGN snapshot with an explicit generation number.
     pub fn from_bytes_with_generation(
         bytes: impl Into<Vec<u8>>,
         config: ReplayConfig,
@@ -429,8 +797,8 @@ impl PgnDatabase {
         Self::from_bytes_with_ingest(bytes, ingest, generation)
     }
 
-    /// Open an immutable in-memory PGN snapshot with explicit [`DriverIngestConfig`] and
-    /// generation number.
+    /// Open an immutable read-only in-memory PGN snapshot with explicit [`DriverIngestConfig`]
+    /// and generation number. Memory-only handles refuse durable batch writes (`Error::ReadOnly`).
     pub fn from_bytes_with_ingest(
         bytes: impl Into<Vec<u8>>,
         ingest: DriverIngestConfig,
@@ -441,198 +809,198 @@ impl PgnDatabase {
         let vec = bytes.into();
         let source_hash = fingerprint_128(&vec);
 
-        // Zero-pre-scan speculative parallel ingest for large corpora:
-        // partitions and builds indexed records per worker, keeping slices cache-hot.
-        let workers = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1);
-        if workers > 1
-            && config.parse_options.cancel.is_none()
-            && let Some(splits) = find_speculative_game_splits(&vec, workers)
-        {
-            let vec_ref = vec.as_slice();
-            let cfg_ref = &config;
-            let num_chunks = splits.len() - 1;
-            let mut chunks_out: Vec<Result<(bool, Vec<IndexedPgnRecord>), Error>> =
-                Vec::with_capacity(num_chunks);
-            std::thread::scope(|s| {
-                let mut handles = Vec::with_capacity(num_chunks);
-                for w in splits.windows(2) {
-                    let start_off = w[0];
-                    let chunk_slice = &vec_ref[w[0]..w[1]];
-                    handles.push(s.spawn(move || {
-                        let (part, prep) = scan_partition(chunk_slice, &cfg_ref.parse_options);
-                        let clean = prep.diagnostics.is_empty()
-                            && prep.error_records == 0
-                            && prep.incomplete_records == 0
-                            && prep.decoder_verified
-                            && !prep.cancelled
-                            && !prep.observer_stopped;
-                        if !clean {
-                            return Ok((false, Vec::new()));
-                        }
-                        let mut local = Vec::with_capacity(part.records.len());
-                        for mut span in part.records {
-                            let rslice = &chunk_slice[span.trimmed_range.start as usize
-                                ..span.trimmed_range.end as usize];
-                            span.preceding_gap = ByteSpan::new(
-                                start_off as u64 + span.preceding_gap.start,
-                                start_off as u64 + span.preceding_gap.end,
-                            );
-                            span.trimmed_range = ByteSpan::new(
-                                start_off as u64 + span.trimmed_range.start,
-                                start_off as u64 + span.trimmed_range.end,
-                            );
-                            local.push(record_map::build_indexed_record(rslice, span, cfg_ref)?);
-                        }
-                        Ok::<_, Error>((true, local))
-                    }));
-                }
-                for h in handles {
-                    chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
-                }
-            });
+        let (parsed, trailing_gap) = parse_bytes_to_records(&vec, &config)?;
+        let orig_record_count = parsed.len();
+        let active_count = parsed.len();
+        let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
+        let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
+        let board96_anchors = build_anchors_for_records(&slots, policy);
+        let source_arc: Arc<[u8]> = Arc::from(vec.into_boxed_slice());
 
-            let mut all_clean = true;
-            let mut total_recs = 0usize;
-            for r in &chunks_out {
-                match r {
-                    Ok((true, v)) => total_recs += v.len(),
-                    Ok((false, _)) => {
-                        all_clean = false;
-                        break;
-                    }
-                    Err(_) => {
-                        all_clean = false;
-                        break;
-                    }
-                }
-            }
-            if all_clean {
-                let mut merged = Vec::with_capacity(total_recs);
-                let mut next_id = 0u64;
-                for r in chunks_out {
-                    let (_, chunk_recs) = r?;
-                    for mut rec in chunk_recs {
-                        rec.id = GameId(next_id);
-                        rec.span.id = RecordId(next_id);
-                        next_id += 1;
-                        merged.push(rec);
-                    }
-                }
-                let metadata_index = Arc::new(InMemoryMetadataIndex::build(&merged));
-                let board96_anchors = build_anchors_for_records(&merged, policy);
-                return Ok(Self {
-                    source: Arc::from(vec.into_boxed_slice()),
-                    snapshot_policy: policy,
-                    state: Arc::new(RwLock::new(DatabaseState {
-                        snapshot: Snapshot {
-                            source: source_hash,
-                            generation,
-                        },
-                        records: Arc::new(merged),
-                        metadata_index,
-                        board96_anchors,
-                        deleted_ids: std::collections::HashSet::new(),
-                        inserted_games: Vec::new(),
-                    })),
-                    idempotency_log: Arc::new(RwLock::new(HashMap::new())),
-                });
-            }
-        }
-
-        let (partition, report) = scan_partition(&vec, &config.parse_options);
-        if !report.decoder_verified
-            && config.parse_options.parse_mode == pgnvault_core::ParseMode::Strict
-        {
-            return Err(Error::Corrupt(format!(
-                "PGN scan failed: {:?}",
-                report.diagnostics
-            )));
-        }
-
-        let records = if partition.records.len() >= 1024 && workers > 1 {
-            let chunk_size = partition.records.len().div_ceil(workers);
-            let vec_ref = vec.as_slice();
-            let cfg_ref = &config;
-            let mut chunks_out: Vec<Result<Vec<IndexedPgnRecord>, Error>> =
-                Vec::with_capacity(workers);
-            std::thread::scope(|s| {
-                let mut handles = Vec::with_capacity(workers);
-                for chunk in partition.records.chunks(chunk_size) {
-                    handles.push(s.spawn(move || {
-                        let mut local = Vec::with_capacity(chunk.len());
-                        for &span in chunk {
-                            let slice = &vec_ref[span.trimmed_range.start as usize
-                                ..span.trimmed_range.end as usize];
-                            local.push(record_map::build_indexed_record(slice, span, cfg_ref)?);
-                        }
-                        Ok::<_, Error>(local)
-                    }));
-                }
-                for h in handles {
-                    chunks_out.push(h.join().expect("pgnvault-driver indexing worker panicked"));
-                }
-            });
-            let mut merged = Vec::with_capacity(partition.records.len());
-            for chunk_res in chunks_out {
-                merged.extend(chunk_res?);
-            }
-            merged
-        } else {
-            let mut out = Vec::with_capacity(partition.records.len());
-            for span in partition.records {
-                let slice =
-                    &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-                out.push(record_map::build_indexed_record(slice, span, &config)?);
-            }
-            out
-        };
-
-        let metadata_index = Arc::new(InMemoryMetadataIndex::build(&records));
-        let board96_anchors = build_anchors_for_records(&records, policy);
         Ok(Self {
-            source: Arc::from(vec.into_boxed_slice()),
+            source: Arc::clone(&source_arc),
+            replay_config: config,
             snapshot_policy: policy,
             state: Arc::new(RwLock::new(DatabaseState {
                 snapshot: Snapshot {
                     source: source_hash,
                     generation,
                 },
-                records: Arc::new(records),
+                records: Arc::new(slots),
+                active_backing: source_arc,
+                active_count,
+                orig_record_count,
+                trailing_gap,
+                has_mutations: false,
+                mutated_ids: HashSet::new(),
                 metadata_index,
                 board96_anchors,
-                deleted_ids: std::collections::HashSet::new(),
-                inserted_games: Vec::new(),
+                receipts: Vec::new(),
+                receipt_index: HashMap::new(),
             })),
-            idempotency_log: Arc::new(RwLock::new(HashMap::new())),
+            storage: None,
         })
     }
 
-    /// Number of indexed playable records in this snapshot.
+    /// Open a durable, file-backed [`PgnDatabase`] over `pgn_path` using the default
+    /// adjacent workspace directory `<pgn_path>.pgnvault/`.
+    ///
+    /// The original `pgn_path` file is never mutated. If a committed `manifest.v1`
+    /// already exists in the workspace, recovery verifies its checksums and restores
+    /// the latest committed generation and retained idempotency receipts.
+    pub fn open_path(
+        pgn_path: impl AsRef<Path>,
+        ingest: DriverIngestConfig,
+    ) -> Result<Self, Error> {
+        let p = pgn_path.as_ref();
+        let ws = default_workspace_dir(p);
+        Self::open_with_workspace_config(p, ws, ingest, WorkspaceConfig::default())
+    }
+
+    /// Open a durable, file-backed [`PgnDatabase`] with an explicit workspace directory.
+    pub fn open_with_workspace(
+        pgn_path: impl AsRef<Path>,
+        workspace_dir: impl AsRef<Path>,
+        ingest: DriverIngestConfig,
+    ) -> Result<Self, Error> {
+        Self::open_with_workspace_config(
+            pgn_path,
+            workspace_dir,
+            ingest,
+            WorkspaceConfig::default(),
+        )
+    }
+
+    /// Open a durable, file-backed [`PgnDatabase`] with explicit workspace directory and config.
+    pub fn open_with_workspace_config(
+        pgn_path: impl AsRef<Path>,
+        workspace_dir: impl AsRef<Path>,
+        ingest: DriverIngestConfig,
+        ws_config: WorkspaceConfig,
+    ) -> Result<Self, Error> {
+        let source_path = pgn_path.as_ref().to_path_buf();
+        let workspace_dir = workspace_dir.as_ref().to_path_buf();
+        let source_vec = std::fs::read(&source_path)
+            .map_err(|e| Error::Io(format!("read source PGN `{}`: {e}", source_path.display())))?;
+        let source_sha256 = sha256_bytes(&source_vec);
+        let source_hash = fingerprint_128(&source_vec);
+        let source_arc: Arc<[u8]> = Arc::from(source_vec.into_boxed_slice());
+
+        let storage = Arc::new(FileStorage {
+            source_path,
+            workspace_dir,
+            source_sha256,
+            config: ws_config,
+            fault_hook: RwLock::new(None),
+        });
+
+        let config = ingest.replay;
+        let policy = ingest.snapshot_policy;
+
+        let state = if let Some((manifest, active_bytes)) = storage.load_manifest_if_present()? {
+            state_from_manifest(&source_arc, active_bytes, &manifest, &config, policy)?
+        } else {
+            let (parsed, trailing_gap) = parse_bytes_to_records(&source_arc, &config)?;
+            let orig_record_count = parsed.len();
+            let active_count = parsed.len();
+            let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
+            let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
+            let board96_anchors = build_anchors_for_records(&slots, policy);
+            DatabaseState {
+                snapshot: Snapshot {
+                    source: source_hash,
+                    generation: 1,
+                },
+                records: Arc::new(slots),
+                active_backing: Arc::clone(&source_arc),
+                active_count,
+                orig_record_count,
+                trailing_gap,
+                has_mutations: false,
+                mutated_ids: HashSet::new(),
+                metadata_index,
+                board96_anchors,
+                receipts: Vec::new(),
+                receipt_index: HashMap::new(),
+            }
+        };
+
+        Ok(Self {
+            source: source_arc,
+            replay_config: config,
+            snapshot_policy: policy,
+            state: Arc::new(RwLock::new(state)),
+            storage: Some(storage),
+        })
+    }
+
+    /// Install or clear a deterministic commit fault-injection hook on a file-backed handle.
+    pub fn set_commit_fault_hook(&self, hook: Option<CommitFaultCallback>) -> Result<(), Error> {
+        let Some(ref storage) = self.storage else {
+            return Err(Error::ReadOnly);
+        };
+        storage.set_fault_hook(hook);
+        Ok(())
+    }
+
+    /// Returns `true` if this handle is backed by a durable file workspace.
+    pub fn is_durable(&self) -> bool {
+        self.storage.is_some()
+    }
+
+    /// Number of active (non-deleted) indexed playable records in the current snapshot.
     pub fn len(&self) -> usize {
-        self.state.read().map_or(0, |s| s.records.len())
+        self.state.read().map_or(0, |s| s.active_count)
     }
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
-    /// Access the verbatim source bytes of this snapshot.
+    /// Access the verbatim original source bytes (never mutated).
     pub fn source_bytes(&self) -> &[u8] {
         &self.source
     }
 
-    /// Load a [`PgnDatabase`] from any [`std::io::Read`] stream, returning both the
-    /// database handle and an [`ImportReport`] recording committed record count and snapshot.
-    pub fn from_reader<R: std::io::Read>(
-        mut reader: R,
+    /// Load a read-only [`PgnDatabase`] from any [`std::io::Read`] stream with the default
+    /// bounded read cap ([`DEFAULT_MAX_READER_BYTES`], 64 MiB).
+    pub fn from_reader<R: Read>(
+        reader: R,
         ingest: DriverIngestConfig,
     ) -> Result<(Self, ImportReport), Error> {
+        Self::from_reader_bounded(reader, ingest, DEFAULT_MAX_READER_BYTES)
+    }
+
+    /// Load a read-only [`PgnDatabase`] from any [`std::io::Read`] stream up to `max_bytes`,
+    /// rejecting streams that exceed `max_bytes` with [`Error::ResourceLimit`] without
+    /// unbounded buffering.
+    pub fn from_reader_bounded<R: Read>(
+        reader: R,
+        ingest: DriverIngestConfig,
+        max_bytes: usize,
+    ) -> Result<(Self, ImportReport), Error> {
+        let cap = (max_bytes as u64).saturating_add(1);
         let mut buf = Vec::new();
-        reader
-            .read_to_end(&mut buf)
-            .map_err(|e| Error::Invalid(format!("failed reading PGN stream: {e}")))?;
+        let mut limited = reader.take(cap);
+        let mut chunk = [0u8; 8192];
+        loop {
+            if let Some(ref cancel) = ingest.replay.parse_options.cancel
+                && cancel.is_cancelled()
+            {
+                return Err(Error::Cancelled);
+            }
+            match limited.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => {
+                    buf.extend_from_slice(&chunk[..n]);
+                    if buf.len() > max_bytes {
+                        return Err(Error::ResourceLimit);
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(Error::Io(format!("failed reading PGN stream: {e}"))),
+            }
+        }
         let db = Self::from_bytes_with_ingest(buf, ingest, 1)?;
         let report = ImportReport {
             committed: db.len() as u64,
@@ -652,57 +1020,21 @@ impl PgnDatabase {
     }
 
     /// Export active (non-tombstoned) PGN records bound to `expected` snapshot
-    /// using [`pgnvault_core::writer::PassthroughWriter`] without mutating `source_bytes`.
+    /// into a `Vec<u8>`, preserving untouched source bytes verbatim and serializing
+    /// all mutated/inserted records losslessly without mutating `source_bytes`.
     pub fn export_passthrough_for_snapshot(&self, expected: Snapshot) -> Result<Vec<u8>, Error> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
-        if expected != state.snapshot {
-            return Err(Error::Conflict);
-        }
-        let mut out = Vec::new();
-        let src = self.source.as_ref();
-        for rec in state
-            .records
-            .iter()
-            .filter(|r| !state.deleted_ids.contains(&r.id.0))
-        {
-            let start = rec.span.trimmed_range.start as usize;
-            let end_idx = (rec.span.trimmed_range.end as usize).min(src.len());
-            if start < end_idx {
-                if !out.is_empty() {
-                    out.extend_from_slice(b"\n\n");
-                }
-                out.extend_from_slice(&src[start..end_idx]);
-            }
-        }
-        for (gid, game) in state
-            .inserted_games
-            .iter()
-            .filter(|(gid, _)| !state.deleted_ids.contains(gid))
-        {
-            let _ = gid;
-            let formatted = format_game_as_pgn(game);
-            if !out.is_empty() {
-                out.extend_from_slice(b"\n\n");
-            }
-            out.extend_from_slice(formatted.as_bytes());
-        }
+        let mut out = Vec::with_capacity(self.source.len());
+        self.export_passthrough_to_writer(expected, &mut out)?;
         Ok(out)
     }
 
-    /// Export active (non-tombstoned) PGN records bound to `expected` snapshot
-    /// using [`pgnvault_core::writer::CanonicalWriter`] without mutating `source_bytes`.
-    pub fn export_canonical_for_snapshot(
+    /// Stream active PGN records bound to `expected` snapshot into any [`Write`] sink
+    /// using passthrough preservation for untouched spans and full serialization for edits.
+    pub fn export_passthrough_to_writer<W: Write>(
         &self,
         expected: Snapshot,
-        config: pgnvault_core::writer::CanonicalWriterConfig,
-    ) -> Result<Vec<u8>, Error> {
-        use pgnvault_core::policy::RecordId;
-        use pgnvault_core::replay::ReplayConfig;
-        use pgnvault_core::writer::CanonicalWriter;
-
+        out: &mut W,
+    ) -> Result<(), Error> {
         let state = self
             .state
             .read()
@@ -710,50 +1042,37 @@ impl PgnDatabase {
         if expected != state.snapshot {
             return Err(Error::Conflict);
         }
-        let writer = CanonicalWriter::new(config);
-        let replay_cfg = ReplayConfig::default();
-        let mut out = Vec::new();
-        let src = self.source.as_ref();
-        for rec in state
-            .records
-            .iter()
-            .filter(|r| !state.deleted_ids.contains(&r.id.0))
-        {
-            let start = rec.span.trimmed_range.start as usize;
-            let end_idx = (rec.span.trimmed_range.end as usize).min(src.len());
-            if start < end_idx {
-                if !out.is_empty() {
-                    out.extend_from_slice(b"\n\n");
-                }
-                writer
-                    .write_record_from_source(
-                        &src[start..end_idx],
-                        rec.span.trimmed_range.start,
-                        RecordId(rec.id.0),
-                        &replay_cfg,
-                        &mut out,
-                    )
-                    .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?;
-            }
-        }
-        for (gid, game) in state
-            .inserted_games
-            .iter()
-            .filter(|(gid, _)| !state.deleted_ids.contains(gid))
-        {
-            let formatted = format_game_as_pgn(game);
-            if !out.is_empty() {
-                out.extend_from_slice(b"\n\n");
-            }
-            let bytes = formatted.as_bytes();
-            if writer
-                .write_record_from_source(bytes, 0, RecordId(*gid), &replay_cfg, &mut out)
-                .is_err()
-            {
-                out.extend_from_slice(bytes);
-            }
-        }
+        export_passthrough_state(&self.source, &state, out)
+    }
+
+    /// Export active (non-tombstoned) PGN records bound to `expected` snapshot
+    /// in canonical Edwards 1994 form without mutating `source_bytes`.
+    pub fn export_canonical_for_snapshot(
+        &self,
+        expected: Snapshot,
+        config: CanonicalWriterConfig,
+    ) -> Result<Vec<u8>, Error> {
+        let mut out = Vec::with_capacity(self.source.len());
+        self.export_canonical_to_writer(expected, config, &mut out)?;
         Ok(out)
+    }
+
+    /// Stream active PGN records bound to `expected` snapshot in canonical Edwards 1994 form
+    /// directly into any [`Write`] sink.
+    pub fn export_canonical_to_writer<W: Write>(
+        &self,
+        expected: Snapshot,
+        config: CanonicalWriterConfig,
+        out: &mut W,
+    ) -> Result<(), Error> {
+        let state = self
+            .state
+            .read()
+            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
+        if expected != state.snapshot {
+            return Err(Error::Conflict);
+        }
+        export_canonical_state(&state, &self.replay_config, config, out)
     }
 
     /// Clone an `Arc` to the disposable in-memory metadata and ECO lookup index.
@@ -767,7 +1086,7 @@ impl PgnDatabase {
         )
     }
 
-    /// Total number of `Board96` checkpoint anchors stored across all games.
+    /// Total number of `Board96` checkpoint anchors stored across all active games.
     pub fn anchor_count(&self) -> usize {
         self.state
             .read()
@@ -793,13 +1112,242 @@ impl PgnDatabase {
         let idx = (ply / stride).checked_sub(1)?;
         anchors.get(idx).copied()
     }
+
+    fn execute_durable_commit(
+        &self,
+        expected: Snapshot,
+        idempotency: Option<(MutationKey, [u8; 32])>,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt, Error> {
+        let Some(ref storage) = self.storage else {
+            return Err(Error::ReadOnly);
+        };
+
+        cancel.check()?;
+        if let Some(limit) = self.max_batch_size()
+            && mutations.len() > limit.get()
+        {
+            return Err(Error::Invalid(format!(
+                "batch size {} exceeds max_batch_size {}",
+                mutations.len(),
+                limit.get()
+            )));
+        }
+
+        // Cross-process exclusive write lock
+        let lock = storage.acquire_write_lock()?;
+
+        // Acquire in-process write lock after OS lock
+        let mut state_guard = self
+            .state
+            .write()
+            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
+
+        // Reconcile against latest committed manifest on disk (handles concurrent multi-process writers)
+        if let Some((disk_manifest, disk_pgn)) = storage.load_manifest_if_present()?
+            && disk_manifest.generation > state_guard.snapshot.generation
+        {
+            *state_guard = state_from_manifest(
+                &self.source,
+                disk_pgn,
+                &disk_manifest,
+                &self.replay_config,
+                self.snapshot_policy,
+            )?;
+        }
+
+        // Idempotency check BEFORE snapshot conflict so retries after later commits still recover receipts
+        if let Some((key, req_sha)) = idempotency
+            && let Some(existing) = state_guard.receipt_index.get(&key)
+        {
+            if existing.request_sha256 == req_sha {
+                return Ok(existing.receipt.clone());
+            }
+            return Err(Error::Conflict);
+        }
+
+        if expected != state_guard.snapshot {
+            return Err(Error::Conflict);
+        }
+
+        let mut next_records = (*state_guard.records).clone();
+        let mut mutated_ids = state_guard.mutated_ids.clone();
+        let mut inserted = Vec::new();
+        let mut next_id = next_records.len() as u64;
+
+        for m in &mutations {
+            cancel.check()?;
+            match m {
+                Mutation::Insert(g) => {
+                    let gid = GameId(next_id);
+                    let attrs = RecordAttributes::authored(g)?;
+                    let playable = PlayableRecord {
+                        game: g.clone(),
+                        attributes: attrs,
+                    };
+                    let rec = serializer::validate_and_index_record(gid, &playable)?;
+                    next_id += 1;
+                    next_records.push(Some(rec));
+                    mutated_ids.insert(gid.0);
+                    inserted.push(gid);
+                }
+                Mutation::InsertRecord(r) => {
+                    let gid = GameId(next_id);
+                    let rec = serializer::validate_and_index_record(gid, r)?;
+                    next_id += 1;
+                    next_records.push(Some(rec));
+                    mutated_ids.insert(gid.0);
+                    inserted.push(gid);
+                }
+                Mutation::Replace(g) => {
+                    let gid = g.header.id;
+                    let idx = gid.0 as usize;
+                    if idx >= next_records.len() || next_records[idx].is_none() {
+                        return Err(Error::Invalid(format!(
+                            "replace targets missing or deleted game {}",
+                            gid.0
+                        )));
+                    }
+                    // Preserve explicit existing attributes if compatible, otherwise authored
+                    let existing_attrs = &next_records[idx].as_ref().unwrap().playable.attributes;
+                    let mut attrs = RecordAttributes::authored(g)?;
+                    if attrs.annotator.is_none() {
+                        attrs.annotator = existing_attrs.annotator.clone();
+                    }
+                    if attrs.source.is_none() {
+                        attrs.source = existing_attrs.source.clone();
+                    }
+                    let playable = PlayableRecord {
+                        game: g.clone(),
+                        attributes: attrs,
+                    };
+                    let rec = serializer::validate_and_index_record(gid, &playable)?;
+                    next_records[idx] = Some(rec);
+                    mutated_ids.insert(gid.0);
+                }
+                Mutation::ReplaceRecord(r) => {
+                    let gid = r.game.header.id;
+                    let idx = gid.0 as usize;
+                    if idx >= next_records.len() || next_records[idx].is_none() {
+                        return Err(Error::Invalid(format!(
+                            "replace_record targets missing or deleted game {}",
+                            gid.0
+                        )));
+                    }
+                    let rec = serializer::validate_and_index_record(gid, r)?;
+                    next_records[idx] = Some(rec);
+                    mutated_ids.insert(gid.0);
+                }
+                Mutation::Delete(gid) => {
+                    let idx = gid.0 as usize;
+                    if idx >= next_records.len() || next_records[idx].is_none() {
+                        return Err(Error::Invalid(format!(
+                            "delete targets missing or already deleted game {}",
+                            gid.0
+                        )));
+                    }
+                    next_records[idx] = None;
+                    mutated_ids.remove(&gid.0);
+                }
+                _ => return Err(Error::Unsupported("unsupported mutation variant")),
+            }
+        }
+
+        cancel.check()?;
+
+        let new_gen = state_guard.snapshot.generation.saturating_add(1);
+        let new_snapshot = Snapshot {
+            source: state_guard.snapshot.source,
+            generation: new_gen,
+        };
+        let receipt = CommitReceipt {
+            snapshot: new_snapshot,
+            inserted,
+        };
+
+        let active_count = next_records.iter().filter(|o| o.is_some()).count();
+        let active_ids: Vec<u64> = next_records.iter().flatten().map(|r| r.id.0).collect();
+
+        let mut next_receipts = state_guard.receipts.clone();
+        if let Some((key, req_sha)) = idempotency {
+            next_receipts.push(PersistedReceipt {
+                key,
+                request_sha256: req_sha,
+                receipt: receipt.clone(),
+            });
+            FileStorage::retain_receipts(&mut next_receipts, storage.config.receipt_retention);
+        }
+
+        let next_state_preview = DatabaseState {
+            snapshot: new_snapshot,
+            records: Arc::new(next_records),
+            active_backing: Arc::clone(&state_guard.active_backing),
+            active_count,
+            orig_record_count: state_guard.orig_record_count,
+            trailing_gap: state_guard.trailing_gap,
+            has_mutations: true,
+            mutated_ids: mutated_ids.clone(),
+            metadata_index: Arc::clone(&state_guard.metadata_index),
+            board96_anchors: Arc::clone(&state_guard.board96_anchors),
+            receipts: next_receipts.clone(),
+            receipt_index: HashMap::new(),
+        };
+
+        // Materialize complete interoperable active PGN for generation `new_gen`
+        let mut pgn_bytes = Vec::with_capacity(self.source.len());
+        export_passthrough_state(&self.source, &next_state_preview, &mut pgn_bytes)?;
+
+        // Pre-commit cancellation check right before writing to disk
+        cancel.check()?;
+
+        let manifest = ManifestV1 {
+            version: MANIFEST_FORMAT_VERSION,
+            source_sha256: storage.source_sha256,
+            source_fingerprint: state_guard.snapshot.source,
+            generation: new_gen,
+            active_pgn: format!("gen-{new_gen}.pgn"),
+            active_pgn_sha256: sha256_bytes(&pgn_bytes),
+            next_game_id: next_id,
+            orig_record_count: state_guard.orig_record_count,
+            active_ids,
+            mutated_ids: mutated_ids.iter().copied().collect(),
+            receipts: next_receipts.clone(),
+        };
+
+        // Durable two-phase commit to disk (atomic manifest publish)
+        storage.persist_generation(&lock, &pgn_bytes, &manifest)?;
+
+        // Commit succeeded durably! Rebuild in-memory state from committed records and NEVER return Cancelled.
+        let committed_records = next_state_preview.records;
+        let new_index = Arc::new(InMemoryMetadataIndex::build_active(&committed_records));
+        let new_anchors = build_anchors_for_records(&committed_records, self.snapshot_policy);
+        let new_receipt_index = FileStorage::build_receipt_map(&next_receipts);
+
+        state_guard.snapshot = new_snapshot;
+        state_guard.records = committed_records;
+        state_guard.active_count = active_count;
+        state_guard.has_mutations = true;
+        state_guard.mutated_ids = mutated_ids;
+        state_guard.metadata_index = new_index;
+        state_guard.board96_anchors = new_anchors;
+        state_guard.receipts = next_receipts;
+        state_guard.receipt_index = new_receipt_index;
+
+        Ok(receipt)
+    }
 }
 
-/// Scoped read session over a [`PgnDatabase`].
+/// Scoped immutable-snapshot read session over a [`PgnDatabase`].
+///
+/// Captures `snapshot`, `records`, `metadata_index`, and `board96_anchors` atomically
+/// at session open so concurrent commits never leak into an in-flight read session.
 pub struct PgnSession<'a> {
-    db: &'a PgnDatabase,
-    records: Arc<Vec<IndexedPgnRecord>>,
-    deleted_ids: std::collections::HashSet<u64>,
+    snapshot: Snapshot,
+    is_durable: bool,
+    records: Arc<Vec<Option<IndexedPgnRecord>>>,
+    metadata_index: Arc<InMemoryMetadataIndex>,
+    board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
     cancel: &'a Cancel,
 }
 
@@ -811,19 +1359,14 @@ impl<'a> PgnSession<'a> {
     }
 
     fn record_by_id(&self, id: GameId) -> Result<&IndexedPgnRecord, Error> {
-        if self.deleted_ids.contains(&id.0) {
-            return Err(Error::NotFound);
-        }
         let idx = usize::try_from(id.0).map_err(|_| Error::NotFound)?;
         self.records
             .get(idx)
+            .and_then(|o| o.as_ref())
             .filter(|r| r.id == id)
             .ok_or(Error::NotFound)
     }
 
-    /// Compute a conservative sorted candidate `GameId` set using `InMemoryMetadataIndex`
-    /// for top-level metadata atoms or `AND`-conjunctions containing metadata atoms.
-    /// Returns `None` when full record scan is required (preserving exact parity).
     fn candidate_ids_for_query(&self, query: &Query) -> Option<Vec<u64>> {
         use chessdb::query::{Expr, MetadataAtom, RecordAtom};
 
@@ -839,7 +1382,6 @@ impl<'a> PgnSession<'a> {
             }
         }
 
-        // Only prune for ordered ID queries without custom sort
         if query.sort() != chessdb::query::Sort::Id {
             return None;
         }
@@ -850,7 +1392,7 @@ impl<'a> PgnSession<'a> {
             return None;
         }
 
-        let idx = self.db.metadata_index();
+        let idx = &self.metadata_index;
         let mut sets: Vec<Vec<u64>> = Vec::new();
         for atom in atoms {
             if let RecordAtom::Metadata(meta) = atom {
@@ -859,30 +1401,22 @@ impl<'a> PgnSession<'a> {
                         field: TextField::White,
                         value,
                         mode: chessdb::text::TextMatch::Exact,
-                    } => {
-                        sets.push(idx.lookup_white_exact(value).to_vec());
-                    }
+                    } => sets.push(idx.lookup_white_exact(value).to_vec()),
                     MetadataAtom::Text {
                         field: TextField::Black,
                         value,
                         mode: chessdb::text::TextMatch::Exact,
-                    } => {
-                        sets.push(idx.lookup_black_exact(value).to_vec());
-                    }
+                    } => sets.push(idx.lookup_black_exact(value).to_vec()),
                     MetadataAtom::Text {
                         field: TextField::Event,
                         value,
                         mode: chessdb::text::TextMatch::Exact,
-                    } => {
-                        sets.push(idx.lookup_event_exact(value).to_vec());
-                    }
+                    } => sets.push(idx.lookup_event_exact(value).to_vec()),
                     MetadataAtom::Text {
                         field: TextField::Eco,
                         value,
                         mode: chessdb::text::TextMatch::Exact,
-                    } => {
-                        sets.push(idx.lookup_eco_exact(value).to_vec());
-                    }
+                    } => sets.push(idx.lookup_eco_exact(value).to_vec()),
                     MetadataAtom::Number {
                         field: chessdb::metadata::NumberField::Year,
                         min,
@@ -950,8 +1484,6 @@ impl<'a> PgnSession<'a> {
         Some(acc)
     }
 
-    /// Walk a record's mainline (and variations if required by `state.needs_variations()`)
-    /// feeding positions into `chessdb-exec`'s [`ReplayState`].
     fn evaluate_record_with_plan(
         &self,
         rec: &IndexedPgnRecord,
@@ -968,7 +1500,6 @@ impl<'a> PgnSession<'a> {
             return Ok((truth, witnesses.to_vec()));
         }
 
-        // Fast header-only short-circuit when metadata alone decides the record
         if let Some(decided) = plan.header_decision(rec, scratch)
             && !decided
         {
@@ -993,9 +1524,6 @@ impl<'a> PgnSession<'a> {
         Ok((truth, witnesses.to_vec()))
     }
 
-    /// Find the first mainline occurrence of `target` in `rec` using `ExactPositionProbe`.
-    /// When `Board96` anchors are available for `rec`, skips ahead to the nearest
-    /// anchor at or before `target` (preserving exact `ExactProbeResult` state).
     fn first_mainline_occurrence(
         &self,
         rec: &IndexedPgnRecord,
@@ -1005,14 +1533,8 @@ impl<'a> PgnSession<'a> {
         let mut board = rec.start_board;
         let mut start_ply = 0usize;
 
-        let anchor_entry = self
-            .db
-            .state
-            .read()
-            .ok()
-            .and_then(|g| g.board96_anchors.get(rec.id.0 as usize).cloned());
-        if let Some((stride, anchors)) = anchor_entry {
-            let stride = stride.max(1) as usize;
+        if let Some((stride, anchors)) = self.board96_anchors.get(rec.id.0 as usize) {
+            let stride = (*stride).max(1) as usize;
             let mut best_ply = 0usize;
             let mut best_b96: Option<&[u8; BOARD96_SIZE]> = None;
             for (idx, b96) in anchors.iter().enumerate() {
@@ -1025,9 +1547,6 @@ impl<'a> PgnSession<'a> {
             if let Some(b96) = best_b96
                 && let Ok(anchored_board) = Board::from_board96(b96)
             {
-                // Verify whether the target can match strictly before `best_ply` via fast
-                // anchor skip: only jump when `best_ply > 0` and `probe` is not already
-                // satisfied at `start_board` or earlier plies.
                 let mut check_board = rec.start_board;
                 let mut check_state = probe.state();
                 let mut early_match = None;
@@ -1133,7 +1652,6 @@ fn walk_line_for_replay(
         board.make_move_unchecked(Move::from_word(node.word));
     }
 
-    // Observe terminal board of this line (`next: None`)
     let terminal_ply = base_ply + (line.moves.len() as u32);
     let terminal_ep = OccurrenceRef {
         game: game_id,
@@ -1161,14 +1679,21 @@ impl Database for PgnDatabase {
         operation: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        let (records, deleted_ids) = {
+        let (snapshot, records, metadata_index, board96_anchors) = {
             let guard = self.state.read().expect("state lock poisoned");
-            (Arc::clone(&guard.records), guard.deleted_ids.clone())
+            (
+                guard.snapshot,
+                Arc::clone(&guard.records),
+                Arc::clone(&guard.metadata_index),
+                Arc::clone(&guard.board96_anchors),
+            )
         };
         let session = PgnSession {
-            db: self,
+            snapshot,
+            is_durable: self.storage.is_some(),
             records,
-            deleted_ids,
+            metadata_index,
+            board96_anchors,
             cancel,
         };
         operation(&session)
@@ -1183,11 +1708,15 @@ impl Session for PgnSession<'_> {
     }
 
     fn profiles(&self) -> &[SupportedProfile] {
-        SUPPORTED_PROFILES
+        if self.is_durable {
+            SUPPORTED_PROFILES_DURABLE
+        } else {
+            SUPPORTED_PROFILES_READONLY
+        }
     }
 
     fn snapshot(&self) -> Snapshot {
-        self.db.snapshot()
+        self.snapshot
     }
 
     fn consistency(&self) -> Consistency {
@@ -1199,103 +1728,11 @@ impl Session for PgnSession<'_> {
     }
 }
 
-fn mutations_fingerprint(expected: Snapshot, mutations: &[Mutation]) -> [u8; 16] {
-    let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
-    const PRIME: u128 = 0x0000000001000000_000000000000013b;
-    let mix = |h: &mut u128, bytes: &[u8]| {
-        for &b in bytes {
-            *h ^= u128::from(b);
-            *h = h.wrapping_mul(PRIME);
-        }
-    };
-    mix(&mut hash, &expected.source);
-    mix(&mut hash, &expected.generation.to_le_bytes());
-    mix(&mut hash, &(mutations.len() as u64).to_le_bytes());
-    for m in mutations {
-        match m {
-            Mutation::Insert(g) => {
-                mix(&mut hash, b"insert");
-                mix(&mut hash, &g.header.id.0.to_le_bytes());
-                mix(&mut hash, &(g.line.moves.len() as u64).to_le_bytes());
-            }
-            Mutation::Replace(g) => {
-                mix(&mut hash, b"replace");
-                mix(&mut hash, &g.header.id.0.to_le_bytes());
-                mix(&mut hash, &(g.line.moves.len() as u64).to_le_bytes());
-            }
-            Mutation::InsertRecord(r) => {
-                mix(&mut hash, b"insert_record");
-                mix(&mut hash, &r.game.header.id.0.to_le_bytes());
-                mix(&mut hash, &(r.game.line.moves.len() as u64).to_le_bytes());
-            }
-            Mutation::ReplaceRecord(r) => {
-                mix(&mut hash, b"replace_record");
-                mix(&mut hash, &r.game.header.id.0.to_le_bytes());
-                mix(&mut hash, &(r.game.line.moves.len() as u64).to_le_bytes());
-            }
-            Mutation::Delete(gid) => {
-                mix(&mut hash, b"delete");
-                mix(&mut hash, &gid.0.to_le_bytes());
-            }
-            _ => {
-                mix(&mut hash, b"other");
-            }
-        }
-    }
-    hash.to_le_bytes()
-}
-
-fn game_to_indexed_record(id: GameId, game: &chessdb::record::Game) -> IndexedPgnRecord {
-    let start_board = match &game.start {
-        chessdb::record::Start::Standard => Board::startpos(),
-        chessdb::record::Start::Fen { fen, .. } => {
-            gigachess::fen::parse_fen_with_variant(fen, gigachess::Variant::Standard)
-                .unwrap_or_else(|_| Board::startpos())
-        }
-        _ => Board::startpos(),
-    };
-    let mainline_words: Vec<u16> = game.line.moves.iter().map(|n| n.word).collect();
-    let game_copy = Game {
-        header: chessdb::record::Header {
-            id,
-            ..game.header.clone()
-        },
-        start: game.start.clone(),
-        line: game.line.clone(),
-    };
-    let attributes =
-        RecordAttributes::authored(&game_copy).unwrap_or_else(|_| panic!("authored attributes"));
-    let playable = PlayableRecord {
-        game: game_copy,
-        attributes,
-    };
-    IndexedPgnRecord {
-        id,
-        span: RecordSpan {
-            id: RecordId(id.0),
-            preceding_gap: ByteSpan::new(0, 0),
-            trimmed_range: ByteSpan::new(0, 0),
-            coverage: pgnvault_core::policy::CoverageLevel::StructuralOnly,
-            status: pgnvault_core::policy::RecordStatus::Terminated(
-                pgnvault_core::policy::GameTermination::Star,
-            ),
-        },
-        playable,
-        start_board,
-        mainline_words,
-        variations: Vec::new(),
-        annotations: Vec::new(),
-        coverage: PgnCoverage {
-            observed: 0,
-            text: 0,
-            symbols: 0,
-        },
-    }
-}
-
 impl DurableBatchWriter for PgnDatabase {
     fn max_batch_size(&self) -> Option<NonZeroUsize> {
-        NonZeroUsize::new(10_000)
+        self.storage
+            .as_ref()
+            .and_then(|_| NonZeroUsize::new(10_000))
     }
 
     fn commit_batch(
@@ -1304,105 +1741,7 @@ impl DurableBatchWriter for PgnDatabase {
         mutations: Vec<Mutation>,
         cancel: &Cancel,
     ) -> Result<CommitReceipt, Self::Error> {
-        cancel.check()?;
-        if let Some(limit) = self.max_batch_size()
-            && mutations.len() > limit.get()
-        {
-            return Err(Error::Invalid(format!(
-                "batch size {} exceeds max_batch_size {}",
-                mutations.len(),
-                limit.get()
-            )));
-        }
-
-        let mut state_guard = self
-            .state
-            .write()
-            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
-
-        if expected != state_guard.snapshot {
-            return Err(Error::Conflict);
-        }
-
-        let mut next_records = (*state_guard.records).clone();
-        let mut deleted = state_guard.deleted_ids.clone();
-        let mut inserted_games = state_guard.inserted_games.clone();
-        let mut inserted = Vec::new();
-        let mut next_id = next_records.len() as u64;
-
-        for m in &mutations {
-            cancel.check()?;
-            match m {
-                Mutation::Insert(g) => {
-                    let gid = GameId(next_id);
-                    next_id += 1;
-                    next_records.push(game_to_indexed_record(gid, g));
-                    inserted_games.push((gid.0, g.clone()));
-                    inserted.push(gid);
-                }
-                Mutation::InsertRecord(r) => {
-                    let gid = GameId(next_id);
-                    next_id += 1;
-                    let mut rec = game_to_indexed_record(gid, &r.game);
-                    rec.playable.attributes = r.attributes.clone();
-                    next_records.push(rec);
-                    inserted_games.push((gid.0, r.game.clone()));
-                    inserted.push(gid);
-                }
-                Mutation::Replace(g) => {
-                    let idx = g.header.id.0 as usize;
-                    if idx >= next_records.len() || deleted.contains(&g.header.id.0) {
-                        return Err(Error::Invalid(format!(
-                            "replace targets missing or deleted game {}",
-                            g.header.id.0
-                        )));
-                    }
-                    next_records[idx] = game_to_indexed_record(g.header.id, g);
-                }
-                Mutation::ReplaceRecord(r) => {
-                    let gid = r.game.header.id;
-                    let idx = gid.0 as usize;
-                    if idx >= next_records.len() || deleted.contains(&gid.0) {
-                        return Err(Error::Invalid(format!(
-                            "replace_record targets missing or deleted game {}",
-                            gid.0
-                        )));
-                    }
-                    let mut rec = game_to_indexed_record(gid, &r.game);
-                    rec.playable.attributes = r.attributes.clone();
-                    next_records[idx] = rec;
-                }
-                Mutation::Delete(gid) => {
-                    if (gid.0 as usize) >= next_records.len() || !deleted.insert(gid.0) {
-                        return Err(Error::Invalid(format!(
-                            "delete targets missing or already deleted game {}",
-                            gid.0
-                        )));
-                    }
-                }
-                _ => return Err(Error::Invalid("unsupported mutation variant".into())),
-            }
-        }
-
-        let new_gen = state_guard.snapshot.generation.saturating_add(1);
-        let new_snapshot = Snapshot {
-            source: state_guard.snapshot.source,
-            generation: new_gen,
-        };
-        let new_index = Arc::new(InMemoryMetadataIndex::build(&next_records));
-        let new_anchors = build_anchors_for_records(&next_records, self.snapshot_policy);
-
-        state_guard.snapshot = new_snapshot;
-        state_guard.records = Arc::new(next_records);
-        state_guard.metadata_index = new_index;
-        state_guard.board96_anchors = new_anchors;
-        state_guard.deleted_ids = deleted;
-        state_guard.inserted_games = inserted_games;
-
-        Ok(CommitReceipt {
-            snapshot: new_snapshot,
-            inserted,
-        })
+        self.execute_durable_commit(expected, None, mutations, cancel)
     }
 }
 
@@ -1414,30 +1753,8 @@ impl IdempotentBatchWriter for PgnDatabase {
         mutations: Vec<Mutation>,
         cancel: &Cancel,
     ) -> Result<CommitReceipt, Self::Error> {
-        let req_fp = mutations_fingerprint(expected, &mutations);
-        if let Some(existing) = self
-            .idempotency_log
-            .read()
-            .map_err(|_| Error::Corrupt("idempotency_log lock poisoned".into()))?
-            .get(&key)
-            .cloned()
-        {
-            if existing.request_fingerprint == req_fp {
-                return Ok(existing.receipt);
-            }
-            return Err(Error::Conflict);
-        }
-
-        let receipt = self.commit_batch(expected, mutations, cancel)?;
-        let mut log = self
-            .idempotency_log
-            .write()
-            .map_err(|_| Error::Corrupt("idempotency_log lock poisoned".into()))?;
-        log.entry(key).or_insert(IdempotencyEntry {
-            request_fingerprint: req_fp,
-            receipt: receipt.clone(),
-        });
-        Ok(receipt)
+        let req_sha = mutations_fingerprint_sha256(expected, &mutations);
+        self.execute_durable_commit(expected, Some((key, req_sha)), mutations, cancel)
     }
 }
 
@@ -1458,11 +1775,7 @@ impl RecordBrowse for PgnSession<'_> {
         let query = Query::new(chessdb::query::Expr::True).with_eligibility(scope);
         let mut collector =
             PageCollector::new(self.snapshot(), &query, request).map_err(Error::from)?;
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
+        for rec in self.records.iter().flatten() {
             self.cancel.check()?;
             if let Some(after) = collector.ordered_resume_after()
                 && rec.id <= after
@@ -1598,10 +1911,12 @@ impl QueryPages for PgnSession<'_> {
 
         if let Some(ids) = candidates {
             for gid in ids {
-                if self.deleted_ids.contains(&gid) {
-                    continue;
-                }
-                let Some(rec) = self.records.get(gid as usize).filter(|r| r.id.0 == gid) else {
+                let Some(rec) = self
+                    .records
+                    .get(gid as usize)
+                    .and_then(|o| o.as_ref())
+                    .filter(|r| r.id.0 == gid)
+                else {
                     continue;
                 };
                 if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
@@ -1609,11 +1924,7 @@ impl QueryPages for PgnSession<'_> {
                 }
             }
         } else {
-            for rec in self
-                .records
-                .iter()
-                .filter(|r| !self.deleted_ids.contains(&r.id.0))
-            {
+            for rec in self.records.iter().flatten() {
                 if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
                     break;
                 }
@@ -1665,10 +1976,12 @@ impl SearchCount for PgnSession<'_> {
 
         if let Some(ids) = self.candidate_ids_for_query(query) {
             for gid in ids {
-                if self.deleted_ids.contains(&gid) {
-                    continue;
-                }
-                let Some(rec) = self.records.get(gid as usize).filter(|r| r.id.0 == gid) else {
+                let Some(rec) = self
+                    .records
+                    .get(gid as usize)
+                    .and_then(|o| o.as_ref())
+                    .filter(|r| r.id.0 == gid)
+                else {
                     continue;
                 };
                 self.cancel.check()?;
@@ -1687,11 +2000,7 @@ impl SearchCount for PgnSession<'_> {
                 }
             }
         } else {
-            for rec in self
-                .records
-                .iter()
-                .filter(|r| !self.deleted_ids.contains(&r.id.0))
-            {
+            for rec in self.records.iter().flatten() {
                 self.cancel.check()?;
                 if !query.eligibility().accepts(rec.playable.attributes.kind) {
                     continue;
@@ -1733,11 +2042,7 @@ impl OpeningStatisticsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
+        for rec in self.records.iter().flatten() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1782,11 +2087,7 @@ impl OpeningRowsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
+        for rec in self.records.iter().flatten() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1844,11 +2145,7 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
+        for rec in self.records.iter().flatten() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1928,40 +2225,3 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
 
 /// Convenience helper for converting a [`PlayableRecord`] from `PgnSession` (re-exported for callers).
 pub type DriverPlayableRecord = PlayableRecord;
-
-fn format_game_as_pgn(game: &chessdb::record::Game) -> String {
-    let mut out = String::new();
-    let event = game.header.event.name.as_deref().unwrap_or("?");
-    let site = game.header.site.name.as_deref().unwrap_or("?");
-    let date = format!(
-        "{:04}.{:02}.{:02}",
-        game.header.date.year,
-        game.header.date.month.unwrap_or(0),
-        game.header.date.day.unwrap_or(0),
-    );
-    let round = game.header.round.as_deref().unwrap_or("?");
-    let white = game.header.white.name.as_deref().unwrap_or("?");
-    let black = game.header.black.name.as_deref().unwrap_or("?");
-    let result = match game.header.result {
-        chessdb::metadata::Fact::Value(chessdb::metadata::Score::WhiteWin) => "1-0",
-        chessdb::metadata::Fact::Value(chessdb::metadata::Score::BlackWin) => "0-1",
-        chessdb::metadata::Fact::Value(chessdb::metadata::Score::Draw) => "1/2-1/2",
-        _ => "*",
-    };
-
-    for (tag, val) in [
-        ("Event", event),
-        ("Site", site),
-        ("Date", date.as_str()),
-        ("Round", round),
-        ("White", white),
-        ("Black", black),
-        ("Result", result),
-    ] {
-        out.push_str(&format!("[{tag} \"{val}\"]\n"));
-    }
-    out.push('\n');
-    out.push_str(result);
-    out.push('\n');
-    out
-}

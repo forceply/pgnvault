@@ -250,6 +250,36 @@ fn g12_golden_records() -> Vec<PlayableRecord> {
     vec![r0, r1]
 }
 
+struct TempPgnFixture {
+    dir: std::path::PathBuf,
+    pgn_path: std::path::PathBuf,
+}
+
+impl TempPgnFixture {
+    fn new(name: &str, bytes: &[u8]) -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(1);
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("pgnvault-conf-{name}-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pgn_path = dir.join("source.pgn");
+        std::fs::write(&pgn_path, bytes).unwrap();
+        Self { dir, pgn_path }
+    }
+
+    fn open(&self, cfg: pgnvault_driver::DriverIngestConfig) -> PgnDatabase {
+        PgnDatabase::open_path(&self.pgn_path, cfg).unwrap()
+    }
+}
+
+impl Drop for TempPgnFixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
 fn transposition_target_board() -> Board {
     let mut b = Board::startpos();
     for (f, t) in [("d2", "d4"), ("g8", "f6"), ("c2", "c4"), ("e7", "e6")] {
@@ -790,11 +820,8 @@ fn driver_durable_and_idempotent_batch_writer_mutations() {
     use chessdb::write::{DurableBatchWriter, IdempotentBatchWriter, Mutation, MutationKey};
     use pgnvault_driver::DriverIngestConfig;
 
-    let db = PgnDatabase::from_bytes_with_config(
-        G12_TRANSPOSITION_CORPUS,
-        DriverIngestConfig::compact(),
-    )
-    .unwrap();
+    let fixture = TempPgnFixture::new("durable-idem", G12_TRANSPOSITION_CORPUS);
+    let db = fixture.open(DriverIngestConfig::compact());
     let snap0 = db.snapshot();
     let cancel = Cancel::default();
 
@@ -1001,14 +1028,12 @@ fn driver_expr_all_metadata_and_exact_position_pruning_parity() {
         "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"3\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("expr-all-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("expr-all-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("expr-all-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     let mut target_board = Board::startpos();
     for (f, t) in [("d2", "d4"), ("g8", "f6"), ("c2", "c4"), ("g7", "g6")] {
@@ -1101,14 +1126,12 @@ fn driver_expr_any_and_fallback_full_scan_parity_across_policies() {
         "[Event \"Rapid Cup\"]\n[Site \"Tel Aviv\"]\n[Date \"2024.08.10\"]\n[Round \"3\"]\n[White \"Epsilon\"]\n[Black \"Zeta\"]\n[WhiteElo \"2300\"]\n[BlackElo \"2310\"]\n[ECO \"C20\"]\n[Result \"1/2-1/2\"]\n\n1. e4 e5 1/2-1/2\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("expr-any-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("expr-any-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("expr-any-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     // Expr::Any falls back to full scan (not index-pruned) and must preserve exact parity.
     let q_any = Query::new(Expr::Any(vec![
@@ -1187,11 +1210,8 @@ fn driver_source_immutability_and_snapshot_roundtrip_after_mutations_and_tombsto
     use std::io::Cursor;
 
     let orig_bytes = G12_TRANSPOSITION_CORPUS.to_vec();
-    let db = PgnDatabase::from_bytes_with_config(
-        orig_bytes.as_slice(),
-        DriverIngestConfig::checkpointed(2),
-    )
-    .unwrap();
+    let fixture = TempPgnFixture::new("src-immut", &orig_bytes);
+    let db = fixture.open(DriverIngestConfig::checkpointed(2));
     let cancel = Cancel::default();
     let snap0 = db.snapshot();
 
@@ -1283,13 +1303,8 @@ fn driver_concurrent_commit_batch_conflict_and_idempotency() {
     use std::sync::{Arc, Barrier};
     use std::thread;
 
-    let db = Arc::new(
-        PgnDatabase::from_bytes_with_config(
-            G12_TRANSPOSITION_CORPUS,
-            DriverIngestConfig::checkpointed(2),
-        )
-        .unwrap(),
-    );
+    let fixture = TempPgnFixture::new("concurrent-commit", G12_TRANSPOSITION_CORPUS);
+    let db = Arc::new(fixture.open(DriverIngestConfig::checkpointed(2)));
     let snap0 = db.snapshot();
 
     let base_header = db
@@ -1380,9 +1395,8 @@ fn driver_snapshot_aware_export_passthrough_and_canonical_parity() {
     use pgnvault_driver::DriverIngestConfig;
 
     let orig = G12_TRANSPOSITION_CORPUS.to_vec();
-    let db =
-        PgnDatabase::from_bytes_with_config(orig.as_slice(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
+    let fixture = TempPgnFixture::new("snap-export", &orig);
+    let db = fixture.open(DriverIngestConfig::checkpointed(2));
     let snap0 = db.snapshot();
 
     let pass0 = db.export_passthrough_for_snapshot(snap0).unwrap();
@@ -1425,14 +1439,12 @@ fn driver_mutation_replace_refreshes_metadata_index_and_q0_q3_parity() {
         "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("replace-meta-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("replace-meta-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("replace-meta-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     let cancel = Cancel::default();
     let req = PageRequest::new(10).unwrap();
@@ -1550,14 +1562,12 @@ fn driver_mutation_replace_record_updates_attributes_and_preserves_query_parity(
         "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("replace-rec-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("replace-rec-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("replace-rec-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     let cancel = Cancel::default();
     let req = PageRequest::new(10).unwrap();
@@ -1657,14 +1667,12 @@ fn driver_mutation_delete_after_replace_record_excludes_games_and_analysis() {
         "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("del-after-rep-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("del-after-rep-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("del-after-rep-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     let cancel = Cancel::default();
     let req = PageRequest::new(10).unwrap();
@@ -1746,14 +1754,12 @@ fn driver_commit_idempotent_replay_after_replace_record_and_delete() {
         "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
     );
 
-    let compact_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
-    let ckpt_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
-    let full_db =
-        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
-            .unwrap();
+    let f_compact = TempPgnFixture::new("idem-rep-del-c", pgn.as_bytes());
+    let f_ckpt = TempPgnFixture::new("idem-rep-del-k", pgn.as_bytes());
+    let f_full = TempPgnFixture::new("idem-rep-del-f", pgn.as_bytes());
+    let compact_db = f_compact.open(DriverIngestConfig::compact());
+    let ckpt_db = f_ckpt.open(DriverIngestConfig::checkpointed(2));
+    let full_db = f_full.open(DriverIngestConfig::full_snapshots());
 
     let cancel = Cancel::default();
     let req = PageRequest::new(10).unwrap();
@@ -1832,9 +1838,8 @@ fn driver_mutation_insert_interaction_with_snapshot_exports() {
     use pgnvault_driver::DriverIngestConfig;
 
     let orig = G12_TRANSPOSITION_CORPUS.to_vec();
-    let db =
-        PgnDatabase::from_bytes_with_config(orig.as_slice(), DriverIngestConfig::checkpointed(2))
-            .unwrap();
+    let fixture = TempPgnFixture::new("insert-export", &orig);
+    let db = fixture.open(DriverIngestConfig::checkpointed(2));
     let snap0 = db.snapshot();
     let pass0 = db.export_passthrough_for_snapshot(snap0).unwrap();
     let canon0 = db

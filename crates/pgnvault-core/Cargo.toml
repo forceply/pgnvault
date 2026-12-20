@@ -14,3 +14,5 @@ replay-foundation = ["gigachess/replay-foundation"]
 
 [dependencies]
 gigachess = { workspace = true }
+flate2 = { workspace = true }
+ruzstd = { workspace = true }
