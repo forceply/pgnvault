@@ -1178,3 +1178,99 @@ fn driver_expr_any_and_fallback_full_scan_parity_across_policies() {
         assert_eq!((cc, cp_ids), (1, vec![GameId(2)]));
     }
 }
+
+#[test]
+fn driver_source_immutability_and_snapshot_roundtrip_after_mutations_and_tombstones() {
+    use chessdb::record::{Entity, Header};
+    use chessdb::write::{DurableBatchWriter, Mutation};
+    use pgnvault_driver::{DriverIngestConfig, SnapshotPolicy};
+    use std::io::Cursor;
+
+    let orig_bytes = G12_TRANSPOSITION_CORPUS.to_vec();
+    let db = PgnDatabase::from_bytes_with_config(
+        orig_bytes.as_slice(),
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+    let cancel = Cancel::default();
+    let snap0 = db.snapshot();
+
+    let base_header = db
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            let rr = s.read_record(GameId(0), &mut scratch)?;
+            Ok::<_, chessdb::record::Error>(rr.record.game.header.clone())
+        })
+        .unwrap();
+
+    let inserted_game = Game {
+        header: Header {
+            id: GameId(99),
+            white: Entity {
+                id: None,
+                name: Some("InsertedWhite".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("InsertedBlack".into()),
+            },
+            ..base_header
+        },
+        start: Start::Standard,
+        line: Line {
+            initial_comments: Vec::new(),
+            moves: Vec::new(),
+        },
+    };
+
+    let receipt = db
+        .commit_batch(
+            snap0,
+            vec![Mutation::Insert(inserted_game), Mutation::Delete(GameId(0))],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(receipt.inserted.len(), 1);
+    assert_ne!(db.snapshot(), snap0);
+
+    // Original backing PGN bytes remain untouched (zero PGN mutation constraint).
+    assert_eq!(db.source_bytes(), orig_bytes.as_slice());
+
+    // Live active records exclude tombstoned GameId(0) and include the inserted game.
+    let (live_ids, deleted_read_err, inserted_white) = db
+        .read(&cancel, |s| {
+            let page = s.page(
+                &Query::new(Expr::True),
+                &PageRequest::new(100).unwrap(),
+                Cancellation::default(),
+            )?;
+            let mut scratch = ();
+            let del_err = s.read_record(GameId(0), &mut scratch).unwrap_err();
+            let ins_id = receipt.inserted[0];
+            let ins_rec = s.read_record(ins_id, &mut scratch)?;
+            Ok::<_, chessdb::record::Error>((
+                page.ids,
+                del_err,
+                ins_rec.record.game.header.white.name.clone(),
+            ))
+        })
+        .unwrap();
+    assert!(!live_ids.contains(&GameId(0)));
+    assert!(live_ids.contains(&receipt.inserted[0]));
+    assert!(matches!(deleted_read_err, chessdb::record::Error::NotFound));
+    assert_eq!(inserted_white.as_deref(), Some("InsertedWhite"));
+
+    // Re-ingest original bytes via from_reader and verify ImportReport & policy parity.
+    let (reloaded, report) = PgnDatabase::from_reader(
+        Cursor::new(db.source_bytes()),
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+    assert_eq!(report.committed, 2);
+    assert_eq!(reloaded.len(), 2);
+    assert_eq!(
+        reloaded.snapshot_policy(),
+        SnapshotPolicy::Checkpointed { every_plies: 2 }
+    );
+    assert_eq!(reloaded.source_bytes(), orig_bytes.as_slice());
+}
