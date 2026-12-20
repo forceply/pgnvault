@@ -9,7 +9,8 @@
 pub mod record_map;
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::num::NonZeroUsize;
+use std::sync::{Arc, RwLock};
 
 use chessdb::annotation::{Inventory, Predicate as AnnotationPredicate};
 use chessdb::lifecycle::{RecordState, StateSelection};
@@ -29,7 +30,11 @@ use chessdb::read::{
     RecordRead, SearchCount, Session, VisitError,
 };
 use chessdb::record::records::PlayableRecord;
-use chessdb::record::{Cancel, Error, Line};
+use chessdb::record::records::RecordAttributes;
+use chessdb::record::{Cancel, Error, Game, Line};
+use chessdb::write::{
+    CommitReceipt, DurableBatchWriter, IdempotentBatchWriter, Mutation, MutationKey,
+};
 use chessdb::{
     BorrowedHeader, BorrowedMainline, BorrowedVariations, GameId, OccurrenceRef, VariationLine,
 };
@@ -41,6 +46,7 @@ use gigachess::{BOARD96_SIZE, Board, Move};
 use pgnvault_core::parallel::find_speculative_game_splits;
 use pgnvault_core::policy::{ByteSpan, RecordId};
 use pgnvault_core::replay::ReplayConfig;
+use pgnvault_core::scan::RecordSpan;
 use pgnvault_core::scan::scan_partition;
 
 pub use chessdb;
@@ -256,18 +262,36 @@ impl InMemoryMetadataIndex {
     }
 }
 
-/// Direct PGN `ChessDB` database handle (`N11`).
 #[derive(Clone, Debug)]
-pub struct PgnDatabase {
-    source: Arc<[u8]>,
+struct IdempotencyEntry {
+    request_fingerprint: [u8; 16],
+    receipt: CommitReceipt,
+}
+
+/// Direct PGN `ChessDB` database handle (`N11`) with atomic in-memory batch
+/// mutations (`DurableBatchWriter` / `IdempotentBatchWriter`).
+#[derive(Clone, Debug)]
+struct DatabaseState {
     snapshot: Snapshot,
-    snapshot_policy: SnapshotPolicy,
     records: Arc<Vec<IndexedPgnRecord>>,
     metadata_index: Arc<InMemoryMetadataIndex>,
-    /// Sparse/dense mainline `Board96` anchors indexed by `game_id` (`None` when `Compact`).
+    /// Sparse/dense mainline `Board96` anchors indexed by `game_id` (empty when `Compact`).
     /// Each entry is `(ply_stride, boards)` where `boards[i]` is the `Board96` after
     /// `(i + 1) * ply_stride` plies (for `FullSnapshots`, `ply_stride == 1`).
     board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
+    /// Logical tombstones for deleted `GameId`s so existing IDs stay stable.
+    deleted_ids: std::collections::HashSet<u64>,
+}
+
+/// Direct PGN `ChessDB` database handle (`N11`) with atomic in-memory batch
+/// mutations (`DurableBatchWriter` / `IdempotentBatchWriter`).
+#[derive(Clone, Debug)]
+pub struct PgnDatabase {
+    source: Arc<[u8]>,
+    snapshot_policy: SnapshotPolicy,
+    state: Arc<RwLock<DatabaseState>>,
+    /// Idempotency receipt table keyed by `MutationKey`.
+    idempotency_log: Arc<RwLock<HashMap<MutationKey, IdempotencyEntry>>>,
 }
 
 fn build_anchors_for_records(
@@ -440,14 +464,18 @@ impl PgnDatabase {
                 let board96_anchors = build_anchors_for_records(&merged, policy);
                 return Ok(Self {
                     source: Arc::from(vec.into_boxed_slice()),
-                    snapshot: Snapshot {
-                        source: source_hash,
-                        generation,
-                    },
                     snapshot_policy: policy,
-                    records: Arc::new(merged),
-                    metadata_index,
-                    board96_anchors,
+                    state: Arc::new(RwLock::new(DatabaseState {
+                        snapshot: Snapshot {
+                            source: source_hash,
+                            generation,
+                        },
+                        records: Arc::new(merged),
+                        metadata_index,
+                        board96_anchors,
+                        deleted_ids: std::collections::HashSet::new(),
+                    })),
+                    idempotency_log: Arc::new(RwLock::new(HashMap::new())),
                 });
             }
         }
@@ -504,24 +532,28 @@ impl PgnDatabase {
         let board96_anchors = build_anchors_for_records(&records, policy);
         Ok(Self {
             source: Arc::from(vec.into_boxed_slice()),
-            snapshot: Snapshot {
-                source: source_hash,
-                generation,
-            },
             snapshot_policy: policy,
-            records: Arc::new(records),
-            metadata_index,
-            board96_anchors,
+            state: Arc::new(RwLock::new(DatabaseState {
+                snapshot: Snapshot {
+                    source: source_hash,
+                    generation,
+                },
+                records: Arc::new(records),
+                metadata_index,
+                board96_anchors,
+                deleted_ids: std::collections::HashSet::new(),
+            })),
+            idempotency_log: Arc::new(RwLock::new(HashMap::new())),
         })
     }
 
     /// Number of indexed playable records in this snapshot.
     pub fn len(&self) -> usize {
-        self.records.len()
+        self.state.read().map_or(0, |s| s.records.len())
     }
 
     pub fn is_empty(&self) -> bool {
-        self.records.is_empty()
+        self.len() == 0
     }
 
     /// Access the verbatim source bytes of this snapshot.
@@ -531,7 +563,7 @@ impl PgnDatabase {
 
     /// Snapshot identity bound to this database handle.
     pub fn snapshot(&self) -> Snapshot {
-        self.snapshot
+        self.state.read().expect("state lock poisoned").snapshot
     }
 
     /// Snapshot-materialization policy used when building this database.
@@ -539,14 +571,27 @@ impl PgnDatabase {
         self.snapshot_policy
     }
 
-    /// Borrow the disposable in-memory metadata and ECO lookup index.
-    pub fn metadata_index(&self) -> &InMemoryMetadataIndex {
-        &self.metadata_index
+    /// Clone an `Arc` to the current indexed record slice.
+    pub(crate) fn records_arc(&self) -> Arc<Vec<IndexedPgnRecord>> {
+        Arc::clone(&self.state.read().expect("state lock poisoned").records)
+    }
+
+    /// Clone an `Arc` to the disposable in-memory metadata and ECO lookup index.
+    pub fn metadata_index(&self) -> Arc<InMemoryMetadataIndex> {
+        Arc::clone(
+            &self
+                .state
+                .read()
+                .expect("state lock poisoned")
+                .metadata_index,
+        )
     }
 
     /// Total number of `Board96` checkpoint anchors stored across all games.
     pub fn anchor_count(&self) -> usize {
-        self.board96_anchors.iter().map(|(_, v)| v.len()).sum()
+        self.state
+            .read()
+            .map_or(0, |s| s.board96_anchors.iter().map(|(_, v)| v.len()).sum())
     }
 
     /// Return the `Board96` snapshot after `ply` (1-based) for `game_id` if available
@@ -559,7 +604,8 @@ impl PgnDatabase {
         if ply == 0 {
             return None;
         }
-        let (stride, anchors) = self.board96_anchors.get(game_id as usize)?;
+        let guard = self.state.read().ok()?;
+        let (stride, anchors) = guard.board96_anchors.get(game_id as usize)?;
         let stride = (*stride).max(1) as usize;
         if !ply.is_multiple_of(stride) {
             return None;
@@ -572,6 +618,7 @@ impl PgnDatabase {
 /// Scoped read session over a [`PgnDatabase`].
 pub struct PgnSession<'a> {
     db: &'a PgnDatabase,
+    records: Arc<Vec<IndexedPgnRecord>>,
     cancel: &'a Cancel,
 }
 
@@ -582,10 +629,9 @@ impl<'a> PgnSession<'a> {
         Ok(())
     }
 
-    fn record_by_id(&self, id: GameId) -> Result<&'a IndexedPgnRecord, Error> {
+    fn record_by_id(&self, id: GameId) -> Result<&IndexedPgnRecord, Error> {
         let idx = usize::try_from(id.0).map_err(|_| Error::NotFound)?;
-        self.db
-            .records
+        self.records
             .get(idx)
             .filter(|r| r.id == id)
             .ok_or(Error::NotFound)
@@ -646,8 +692,14 @@ impl<'a> PgnSession<'a> {
         let mut board = rec.start_board;
         let mut start_ply = 0usize;
 
-        if let Some((stride, anchors)) = self.db.board96_anchors.get(rec.id.0 as usize) {
-            let stride = (*stride).max(1) as usize;
+        let anchor_entry = self
+            .db
+            .state
+            .read()
+            .ok()
+            .and_then(|g| g.board96_anchors.get(rec.id.0 as usize).cloned());
+        if let Some((stride, anchors)) = anchor_entry {
+            let stride = stride.max(1) as usize;
             let mut best_ply = 0usize;
             let mut best_b96: Option<&[u8; BOARD96_SIZE]> = None;
             for (idx, b96) in anchors.iter().enumerate() {
@@ -796,7 +848,12 @@ impl Database for PgnDatabase {
         operation: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        let session = PgnSession { db: self, cancel };
+        let records = self.records_arc();
+        let session = PgnSession {
+            db: self,
+            records,
+            cancel,
+        };
         operation(&session)
     }
 }
@@ -813,7 +870,7 @@ impl Session for PgnSession<'_> {
     }
 
     fn snapshot(&self) -> Snapshot {
-        self.db.snapshot
+        self.db.snapshot()
     }
 
     fn consistency(&self) -> Consistency {
@@ -822,6 +879,244 @@ impl Session for PgnSession<'_> {
 
     fn identity_lifetime(&self) -> IdentityLifetime {
         IdentityLifetime::Snapshot
+    }
+}
+
+fn mutations_fingerprint(expected: Snapshot, mutations: &[Mutation]) -> [u8; 16] {
+    let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
+    const PRIME: u128 = 0x0000000001000000_000000000000013b;
+    let mix = |h: &mut u128, bytes: &[u8]| {
+        for &b in bytes {
+            *h ^= u128::from(b);
+            *h = h.wrapping_mul(PRIME);
+        }
+    };
+    mix(&mut hash, &expected.source);
+    mix(&mut hash, &expected.generation.to_le_bytes());
+    mix(&mut hash, &(mutations.len() as u64).to_le_bytes());
+    for m in mutations {
+        match m {
+            Mutation::Insert(g) => {
+                mix(&mut hash, b"insert");
+                mix(&mut hash, &g.header.id.0.to_le_bytes());
+                mix(&mut hash, &(g.line.moves.len() as u64).to_le_bytes());
+            }
+            Mutation::Replace(g) => {
+                mix(&mut hash, b"replace");
+                mix(&mut hash, &g.header.id.0.to_le_bytes());
+                mix(&mut hash, &(g.line.moves.len() as u64).to_le_bytes());
+            }
+            Mutation::InsertRecord(r) => {
+                mix(&mut hash, b"insert_record");
+                mix(&mut hash, &r.game.header.id.0.to_le_bytes());
+                mix(&mut hash, &(r.game.line.moves.len() as u64).to_le_bytes());
+            }
+            Mutation::ReplaceRecord(r) => {
+                mix(&mut hash, b"replace_record");
+                mix(&mut hash, &r.game.header.id.0.to_le_bytes());
+                mix(&mut hash, &(r.game.line.moves.len() as u64).to_le_bytes());
+            }
+            Mutation::Delete(gid) => {
+                mix(&mut hash, b"delete");
+                mix(&mut hash, &gid.0.to_le_bytes());
+            }
+            _ => {
+                mix(&mut hash, b"other");
+            }
+        }
+    }
+    hash.to_le_bytes()
+}
+
+fn game_to_indexed_record(id: GameId, game: &chessdb::record::Game) -> IndexedPgnRecord {
+    let start_board = match &game.start {
+        chessdb::record::Start::Standard => Board::startpos(),
+        chessdb::record::Start::Fen { fen, .. } => {
+            gigachess::fen::parse_fen_with_variant(fen, gigachess::Variant::Standard)
+                .unwrap_or_else(|_| Board::startpos())
+        }
+        _ => Board::startpos(),
+    };
+    let mainline_words: Vec<u16> = game.line.moves.iter().map(|n| n.word).collect();
+    let game_copy = Game {
+        header: chessdb::record::Header {
+            id,
+            ..game.header.clone()
+        },
+        start: game.start.clone(),
+        line: game.line.clone(),
+    };
+    let attributes =
+        RecordAttributes::authored(&game_copy).unwrap_or_else(|_| panic!("authored attributes"));
+    let playable = PlayableRecord {
+        game: game_copy,
+        attributes,
+    };
+    IndexedPgnRecord {
+        id,
+        span: RecordSpan {
+            id: RecordId(id.0),
+            preceding_gap: ByteSpan::new(0, 0),
+            trimmed_range: ByteSpan::new(0, 0),
+            coverage: pgnvault_core::policy::CoverageLevel::StructuralOnly,
+            status: pgnvault_core::policy::RecordStatus::Terminated(
+                pgnvault_core::policy::GameTermination::Star,
+            ),
+        },
+        playable,
+        start_board,
+        mainline_words,
+        variations: Vec::new(),
+        annotations: Vec::new(),
+        coverage: PgnCoverage {
+            observed: 0,
+            text: 0,
+            symbols: 0,
+        },
+    }
+}
+
+impl DurableBatchWriter for PgnDatabase {
+    fn max_batch_size(&self) -> Option<NonZeroUsize> {
+        NonZeroUsize::new(10_000)
+    }
+
+    fn commit_batch(
+        &self,
+        expected: Snapshot,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt, Self::Error> {
+        cancel.check()?;
+        if let Some(limit) = self.max_batch_size()
+            && mutations.len() > limit.get()
+        {
+            return Err(Error::Invalid(format!(
+                "batch size {} exceeds max_batch_size {}",
+                mutations.len(),
+                limit.get()
+            )));
+        }
+
+        let mut state_guard = self
+            .state
+            .write()
+            .map_err(|_| Error::Corrupt("state lock poisoned".into()))?;
+
+        if expected != state_guard.snapshot {
+            return Err(Error::Conflict);
+        }
+
+        let mut next_records = (*state_guard.records).clone();
+        let mut deleted = state_guard.deleted_ids.clone();
+        let mut inserted = Vec::new();
+        let mut next_id = next_records.len() as u64;
+
+        for m in &mutations {
+            cancel.check()?;
+            match m {
+                Mutation::Insert(g) => {
+                    let gid = GameId(next_id);
+                    next_id += 1;
+                    next_records.push(game_to_indexed_record(gid, g));
+                    inserted.push(gid);
+                }
+                Mutation::InsertRecord(r) => {
+                    let gid = GameId(next_id);
+                    next_id += 1;
+                    let mut rec = game_to_indexed_record(gid, &r.game);
+                    rec.playable.attributes = r.attributes.clone();
+                    next_records.push(rec);
+                    inserted.push(gid);
+                }
+                Mutation::Replace(g) => {
+                    let idx = g.header.id.0 as usize;
+                    if idx >= next_records.len() || deleted.contains(&g.header.id.0) {
+                        return Err(Error::Invalid(format!(
+                            "replace targets missing or deleted game {}",
+                            g.header.id.0
+                        )));
+                    }
+                    next_records[idx] = game_to_indexed_record(g.header.id, g);
+                }
+                Mutation::ReplaceRecord(r) => {
+                    let gid = r.game.header.id;
+                    let idx = gid.0 as usize;
+                    if idx >= next_records.len() || deleted.contains(&gid.0) {
+                        return Err(Error::Invalid(format!(
+                            "replace_record targets missing or deleted game {}",
+                            gid.0
+                        )));
+                    }
+                    let mut rec = game_to_indexed_record(gid, &r.game);
+                    rec.playable.attributes = r.attributes.clone();
+                    next_records[idx] = rec;
+                }
+                Mutation::Delete(gid) => {
+                    if (gid.0 as usize) >= next_records.len() || !deleted.insert(gid.0) {
+                        return Err(Error::Invalid(format!(
+                            "delete targets missing or already deleted game {}",
+                            gid.0
+                        )));
+                    }
+                }
+                _ => return Err(Error::Invalid("unsupported mutation variant".into())),
+            }
+        }
+
+        let new_gen = state_guard.snapshot.generation.saturating_add(1);
+        let new_snapshot = Snapshot {
+            source: state_guard.snapshot.source,
+            generation: new_gen,
+        };
+        let new_index = Arc::new(InMemoryMetadataIndex::build(&next_records));
+        let new_anchors = build_anchors_for_records(&next_records, self.snapshot_policy);
+
+        state_guard.snapshot = new_snapshot;
+        state_guard.records = Arc::new(next_records);
+        state_guard.metadata_index = new_index;
+        state_guard.board96_anchors = new_anchors;
+        state_guard.deleted_ids = deleted;
+
+        Ok(CommitReceipt {
+            snapshot: new_snapshot,
+            inserted,
+        })
+    }
+}
+
+impl IdempotentBatchWriter for PgnDatabase {
+    fn commit_idempotent(
+        &self,
+        expected: Snapshot,
+        key: MutationKey,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt, Self::Error> {
+        let req_fp = mutations_fingerprint(expected, &mutations);
+        if let Some(existing) = self
+            .idempotency_log
+            .read()
+            .map_err(|_| Error::Corrupt("idempotency_log lock poisoned".into()))?
+            .get(&key)
+            .cloned()
+        {
+            if existing.request_fingerprint == req_fp {
+                return Ok(existing.receipt);
+            }
+            return Err(Error::Conflict);
+        }
+
+        let receipt = self.commit_batch(expected, mutations, cancel)?;
+        let mut log = self
+            .idempotency_log
+            .write()
+            .map_err(|_| Error::Corrupt("idempotency_log lock poisoned".into()))?;
+        log.entry(key).or_insert(IdempotencyEntry {
+            request_fingerprint: req_fp,
+            receipt: receipt.clone(),
+        });
+        Ok(receipt)
     }
 }
 
@@ -842,7 +1137,7 @@ impl RecordBrowse for PgnSession<'_> {
         let query = Query::new(chessdb::query::Expr::True).with_eligibility(scope);
         let mut collector =
             PageCollector::new(self.snapshot(), &query, request).map_err(Error::from)?;
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.cancel.check()?;
             if let Some(after) = collector.ordered_resume_after()
                 && rec.id <= after
@@ -951,7 +1246,7 @@ impl QueryPages for PgnSession<'_> {
         let mut state = plan.state();
         let mut scratch = String::new();
 
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.check_cancel(cancel)?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1014,7 +1309,7 @@ impl SearchCount for PgnSession<'_> {
         let mut scratch = String::new();
         let mut count = MatchCount::default();
 
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1055,7 +1350,7 @@ impl OpeningStatisticsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1100,7 +1395,7 @@ impl OpeningRowsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1158,7 +1453,7 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.db.records.iter() {
+        for rec in self.records.iter() {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;

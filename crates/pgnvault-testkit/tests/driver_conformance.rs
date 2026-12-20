@@ -783,3 +783,70 @@ fn driver_in_memory_metadata_eco_index_and_q0_q3_parity() {
     assert_eq!(snapshots[0].3, (1, vec![GameId(0)]));
     assert_eq!(compact_db.snapshot_policy(), SnapshotPolicy::Compact);
 }
+
+#[test]
+fn driver_durable_and_idempotent_batch_writer_mutations() {
+    use chessdb::record::{Entity, Header};
+    use chessdb::write::{DurableBatchWriter, IdempotentBatchWriter, Mutation, MutationKey};
+    use pgnvault_driver::DriverIngestConfig;
+
+    let db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+    let snap0 = db.snapshot();
+    let cancel = Cancel::default();
+
+    let base_header = db
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            let rr = s.read_record(GameId(0), &mut scratch)?;
+            Ok::<_, chessdb::record::Error>(rr.record.game.header.clone())
+        })
+        .unwrap();
+    let new_game = Game {
+        header: Header {
+            id: GameId(999),
+            white: Entity {
+                id: None,
+                name: Some("Delta".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("Epsilon".into()),
+            },
+            ..base_header
+        },
+        start: Start::Standard,
+        line: Line {
+            initial_comments: Vec::new(),
+            moves: Vec::new(),
+        },
+    };
+
+    let key = MutationKey([7u8; 16]);
+    let batch = vec![Mutation::Insert(new_game.clone())];
+
+    let r1 = db
+        .commit_idempotent(snap0, key, batch.clone(), &cancel)
+        .unwrap();
+    assert_eq!(r1.inserted, vec![GameId(2)]);
+    assert_eq!(r1.snapshot.generation, snap0.generation + 1);
+
+    // Identical replay returns original receipt
+    let r2 = db.commit_idempotent(snap0, key, batch, &cancel).unwrap();
+    assert_eq!(r2, r1);
+
+    // Reusing same key with different batch conflicts
+    let conflict = db.commit_idempotent(snap0, key, vec![Mutation::Delete(GameId(0))], &cancel);
+    assert!(conflict.is_err());
+
+    // Stale expected snapshot is rejected atomically
+    let stale = db.commit_batch(snap0, vec![Mutation::Delete(GameId(1))], &cancel);
+    assert!(stale.is_err());
+
+    // Deleting a missing game fails
+    let bad_del = db.commit_batch(r1.snapshot, vec![Mutation::Delete(GameId(99))], &cancel);
+    assert!(bad_del.is_err());
+}
