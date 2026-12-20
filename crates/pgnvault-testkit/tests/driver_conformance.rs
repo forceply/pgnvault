@@ -574,3 +574,93 @@ fn driver_ingest_policies_compact_checkpointed_and_full_parity() {
     }
     assert_eq!(anchors_g0_full.len(), 5);
 }
+
+#[test]
+fn driver_exact_position_probe_parity_across_snapshot_policies() {
+    use pgnvault_driver::{DriverIngestConfig, SnapshotPolicy};
+
+    let compact_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+    let ckpt_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+    let full_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::full_snapshots(),
+    )
+    .unwrap();
+
+    assert_eq!(compact_db.snapshot_policy(), SnapshotPolicy::Compact);
+    assert_eq!(
+        ckpt_db.snapshot_policy(),
+        SnapshotPolicy::Checkpointed { every_plies: 2 }
+    );
+    assert_eq!(full_db.snapshot_policy(), SnapshotPolicy::FullSnapshots);
+
+    let target_board = transposition_target_board();
+    let target = ExactPosition::from_board(&target_board);
+    let win_main = Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap();
+    let q_exact = Query::new(Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(Expr::atom(BoardAtom::Exact(target)), win_main).unwrap(),
+    )));
+
+    // Also test a position that only exists inside a variation (not mainline)
+    let mut var_board = Board::startpos();
+    for (f, t) in [("d2", "d4"), ("g8", "f6"), ("c2", "c4"), ("g7", "g6")] {
+        let mv = legal_move(&var_board, f, t, None);
+        var_board.play(mv).unwrap();
+    }
+    let var_target = ExactPosition::from_board(&var_board);
+    let q_var_main = Query::new(Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(Expr::atom(BoardAtom::Exact(var_target)), win_main).unwrap(),
+    )));
+
+    // Also test an unreachable position
+    let mut unreach = Board::startpos();
+    let m1 = legal_move(&unreach, "e2", "e4", None);
+    unreach.play(m1).unwrap();
+    let m2 = legal_move(&unreach, "e7", "e5", None);
+    unreach.play(m2).unwrap();
+    let m3 = legal_move(&unreach, "g1", "f3", None);
+    unreach.play(m3).unwrap();
+    let unreach_target = ExactPosition::from_board(&unreach);
+    let q_unreach = Query::new(Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(Expr::atom(BoardAtom::Exact(unreach_target)), win_main).unwrap(),
+    )));
+
+    let mut exact_results = Vec::new();
+    let mut var_results = Vec::new();
+    let mut unreach_results = Vec::new();
+
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let cancel = Cancel::default();
+        let (c_exact, ids_exact, c_var, c_unreach) = db
+            .read(&cancel, |s| {
+                let ce = s.query_count(&q_exact)?;
+                let pe = s.page(
+                    &q_exact,
+                    &PageRequest::new(10).unwrap(),
+                    Cancellation::default(),
+                )?;
+                let cv = s.query_count(&q_var_main)?;
+                let cu = s.query_count(&q_unreach)?;
+                Ok::<_, chessdb::record::Error>((ce, pe.ids, cv, cu))
+            })
+            .unwrap();
+        exact_results.push((c_exact, ids_exact));
+        var_results.push(c_var);
+        unreach_results.push(c_unreach);
+    }
+
+    assert_eq!(exact_results[0], exact_results[1]);
+    assert_eq!(exact_results[1], exact_results[2]);
+    assert_eq!(exact_results[0], (2, vec![GameId(0), GameId(1)]));
+
+    assert_eq!(var_results, vec![0, 0, 0]);
+    assert_eq!(unreach_results, vec![0, 0, 0]);
+}
