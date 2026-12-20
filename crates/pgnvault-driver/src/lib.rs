@@ -712,6 +712,135 @@ impl<'a> PgnSession<'a> {
             .ok_or(Error::NotFound)
     }
 
+    /// Compute a conservative sorted candidate `GameId` set using `InMemoryMetadataIndex`
+    /// for top-level metadata atoms or `AND`-conjunctions containing metadata atoms.
+    /// Returns `None` when full record scan is required (preserving exact parity).
+    fn candidate_ids_for_query(&self, query: &Query) -> Option<Vec<u64>> {
+        use chessdb::query::{Expr, MetadataAtom, RecordAtom};
+
+        fn collect_atoms<'a>(expr: &'a Expr<RecordAtom>, out: &mut Vec<&'a RecordAtom>) {
+            match expr {
+                Expr::Atom(atom) => out.push(atom),
+                Expr::All(parts) => {
+                    for part in parts {
+                        collect_atoms(part, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // Only prune for ordered ID queries without custom sort
+        if query.sort() != chessdb::query::Sort::Id {
+            return None;
+        }
+
+        let mut atoms = Vec::new();
+        collect_atoms(query.expression(), &mut atoms);
+        if atoms.is_empty() {
+            return None;
+        }
+
+        let idx = self.db.metadata_index();
+        let mut sets: Vec<Vec<u64>> = Vec::new();
+        for atom in atoms {
+            if let RecordAtom::Metadata(meta) = atom {
+                match meta {
+                    MetadataAtom::Text {
+                        field: TextField::White,
+                        value,
+                        mode: chessdb::text::TextMatch::Exact,
+                    } => {
+                        sets.push(idx.lookup_white_exact(value).to_vec());
+                    }
+                    MetadataAtom::Text {
+                        field: TextField::Black,
+                        value,
+                        mode: chessdb::text::TextMatch::Exact,
+                    } => {
+                        sets.push(idx.lookup_black_exact(value).to_vec());
+                    }
+                    MetadataAtom::Text {
+                        field: TextField::Event,
+                        value,
+                        mode: chessdb::text::TextMatch::Exact,
+                    } => {
+                        sets.push(idx.lookup_event_exact(value).to_vec());
+                    }
+                    MetadataAtom::Text {
+                        field: TextField::Eco,
+                        value,
+                        mode: chessdb::text::TextMatch::Exact,
+                    } => {
+                        sets.push(idx.lookup_eco_exact(value).to_vec());
+                    }
+                    MetadataAtom::Number {
+                        field: chessdb::metadata::NumberField::Year,
+                        min,
+                        max,
+                    } => {
+                        let lo = min.unwrap_or(0);
+                        let hi = max.unwrap_or(u32::MAX);
+                        sets.push(idx.lookup_year_range(lo, hi));
+                    }
+                    MetadataAtom::Rating {
+                        side: chessdb::metadata::PlayerSide::White,
+                        kind: chessdb::metadata::RatingKind::ELO,
+                        min,
+                        max,
+                    } => {
+                        let lo = min.unwrap_or(0);
+                        let hi = max.unwrap_or(u32::MAX);
+                        sets.push(idx.lookup_white_elo_range(lo, hi));
+                    }
+                    MetadataAtom::Rating {
+                        side: chessdb::metadata::PlayerSide::Black,
+                        kind: chessdb::metadata::RatingKind::ELO,
+                        min,
+                        max,
+                    } => {
+                        let lo = min.unwrap_or(0);
+                        let hi = max.unwrap_or(u32::MAX);
+                        sets.push(idx.lookup_black_elo_range(lo, hi));
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        if sets.is_empty() {
+            return None;
+        }
+
+        for v in &mut sets {
+            v.sort_unstable();
+            v.dedup();
+        }
+        sets.sort_by_key(Vec::len);
+
+        let mut acc = sets.remove(0);
+        for s in sets {
+            let mut next = Vec::new();
+            let (mut i, mut j) = (0, 0);
+            while i < acc.len() && j < s.len() {
+                match acc[i].cmp(&s[j]) {
+                    std::cmp::Ordering::Less => i += 1,
+                    std::cmp::Ordering::Greater => j += 1,
+                    std::cmp::Ordering::Equal => {
+                        next.push(acc[i]);
+                        i += 1;
+                        j += 1;
+                    }
+                }
+            }
+            acc = next;
+            if acc.is_empty() {
+                break;
+            }
+        }
+        Some(acc)
+    }
+
     /// Walk a record's mainline (and variations if required by `state.needs_variations()`)
     /// feeding positions into `chessdb-exec`'s [`ReplayState`].
     fn evaluate_record_with_plan(
@@ -1329,25 +1458,50 @@ impl QueryPages for PgnSession<'_> {
         let mut state = plan.state();
         let mut scratch = String::new();
 
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
+        let candidates = self.candidate_ids_for_query(query);
+        let eval_rec = |rec: &IndexedPgnRecord,
+                        state: &mut ReplayState<'_>,
+                        scratch: &mut String,
+                        collector: &mut PageCollector<'_>|
+         -> Result<bool, Error> {
             self.check_cancel(cancel)?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
-                continue;
+                return Ok(false);
             }
             if let Some(after) = collector.ordered_resume_after()
                 && rec.id <= after
             {
-                continue;
+                return Ok(false);
             }
-            let (truth, _) =
-                self.evaluate_record_with_plan(rec, &plan, &mut state, &mut scratch, cancel)?;
+            let (truth, _) = self.evaluate_record_with_plan(rec, &plan, state, scratch, cancel)?;
             if truth == Truth::Yes {
                 collector.push(rec.id, rec).map_err(Error::from)?;
                 if collector.ordered_id_complete() {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+
+        if let Some(ids) = candidates {
+            for gid in ids {
+                if self.deleted_ids.contains(&gid) {
+                    continue;
+                }
+                let Some(rec) = self.records.get(gid as usize).filter(|r| r.id.0 == gid) else {
+                    continue;
+                };
+                if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
+                    break;
+                }
+            }
+        } else {
+            for rec in self
+                .records
+                .iter()
+                .filter(|r| !self.deleted_ids.contains(&r.id.0))
+            {
+                if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
                     break;
                 }
             }
@@ -1396,24 +1550,49 @@ impl SearchCount for PgnSession<'_> {
         let mut scratch = String::new();
         let mut count = MatchCount::default();
 
-        for rec in self
-            .records
-            .iter()
-            .filter(|r| !self.deleted_ids.contains(&r.id.0))
-        {
-            self.cancel.check()?;
-            if !query.eligibility().accepts(rec.playable.attributes.kind) {
-                continue;
+        if let Some(ids) = self.candidate_ids_for_query(query) {
+            for gid in ids {
+                if self.deleted_ids.contains(&gid) {
+                    continue;
+                }
+                let Some(rec) = self.records.get(gid as usize).filter(|r| r.id.0 == gid) else {
+                    continue;
+                };
+                self.cancel.check()?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    continue;
+                }
+                let (truth, _) = self.evaluate_record_with_plan(
+                    rec,
+                    &plan,
+                    &mut state,
+                    &mut scratch,
+                    Cancellation::default(),
+                )?;
+                if truth == Truth::Yes {
+                    count.observe().map_err(Error::from)?;
+                }
             }
-            let (truth, _) = self.evaluate_record_with_plan(
-                rec,
-                &plan,
-                &mut state,
-                &mut scratch,
-                Cancellation::default(),
-            )?;
-            if truth == Truth::Yes {
-                count.observe().map_err(Error::from)?;
+        } else {
+            for rec in self
+                .records
+                .iter()
+                .filter(|r| !self.deleted_ids.contains(&r.id.0))
+            {
+                self.cancel.check()?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    continue;
+                }
+                let (truth, _) = self.evaluate_record_with_plan(
+                    rec,
+                    &plan,
+                    &mut state,
+                    &mut scratch,
+                    Cancellation::default(),
+                )?;
+                if truth == Truth::Yes {
+                    count.observe().map_err(Error::from)?;
+                }
             }
         }
         Ok(count.total())
