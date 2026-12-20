@@ -1,0 +1,18 @@
+[package]
+name = "pgnvault"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "ForcePly-native PGN processing facade over pgnvault-core (with optional driver feature)"
+
+[features]
+default = []
+driver = ["dep:pgnvault-driver"]
+pext = ["pgnvault-core/pext"]
+replay-foundation = ["pgnvault-core/replay-foundation"]
+
+[dependencies]
+pgnvault-core = { workspace = true }
+pgnvault-driver = { workspace = true, optional = true }
