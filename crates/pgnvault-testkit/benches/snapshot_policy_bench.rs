@@ -29,6 +29,7 @@ use chessdb::read::{Database, SearchCount};
 use chessdb::record::Cancel;
 use chessdb::text::TextMatch;
 use gigachess::Board;
+use pgnvault_core::writer::CanonicalWriterConfig;
 use pgnvault_driver::{DriverIngestConfig, PgnDatabase, SnapshotPolicy};
 use pgnvault_testkit::expect::legal_move;
 
@@ -185,7 +186,7 @@ fn main() {
     let mut parity_ref: Option<(u64, u64, u64, u64, u64)> = None;
 
     println!(
-        "policy,games,anchors,pruned_cand,vm_hwm_kib,q0_p50_us,q1_p50_us,q2_p50_us,q3_p50_us,q3_sel_p50_us,q3_sel_p95_us"
+        "policy,games,anchors,pruned_cand,vm_hwm_kib,q0_p50_us,q1_p50_us,q2_p50_us,q3_p50_us,q3_sel_p50_us,q3_sel_p95_us,exp_pass_ms,exp_canon_ms"
     );
     for (label, cfg) in configs {
         let db = PgnDatabase::from_bytes_with_config(corpus.as_slice(), cfg).unwrap();
@@ -224,6 +225,9 @@ fn main() {
         let mut d2 = Vec::with_capacity(rounds);
         let mut d3 = Vec::with_capacity(rounds);
         let mut d3_sel = Vec::with_capacity(rounds);
+        let mut exp_pass = Vec::with_capacity(rounds);
+        let mut exp_canon = Vec::with_capacity(rounds);
+        let snap = db.snapshot();
 
         for _ in 0..rounds {
             let t0 = Instant::now();
@@ -260,6 +264,18 @@ fn main() {
                 .unwrap();
             black_box(&p3s);
             d3_sel.push(t3s.elapsed());
+
+            let tp = Instant::now();
+            let out_p = db.export_passthrough_for_snapshot(snap).unwrap();
+            black_box(&out_p);
+            exp_pass.push(tp.elapsed());
+
+            let tc = Instant::now();
+            let out_c = db
+                .export_canonical_for_snapshot(snap, CanonicalWriterConfig::default())
+                .unwrap();
+            black_box(&out_c);
+            exp_canon.push(tc.elapsed());
         }
 
         let hwm = read_vm_hwm_kib();
@@ -269,7 +285,7 @@ fn main() {
             SnapshotPolicy::FullSnapshots => label,
         };
         println!(
-            "{},{},{},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
+            "{},{},{},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1},{:.2},{:.2}",
             policy_name,
             db.len(),
             db.anchor_count(),
@@ -281,6 +297,8 @@ fn main() {
             percentile_us(&d3, 0.5),
             percentile_us(&d3_sel, 0.5),
             percentile_us(&d3_sel, 0.95),
+            percentile_us(&exp_pass, 0.5) / 1000.0,
+            percentile_us(&exp_canon, 0.5) / 1000.0,
         );
     }
 }
