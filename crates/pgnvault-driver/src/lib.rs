@@ -571,11 +571,6 @@ impl PgnDatabase {
         self.snapshot_policy
     }
 
-    /// Clone an `Arc` to the current indexed record slice.
-    pub(crate) fn records_arc(&self) -> Arc<Vec<IndexedPgnRecord>> {
-        Arc::clone(&self.state.read().expect("state lock poisoned").records)
-    }
-
     /// Clone an `Arc` to the disposable in-memory metadata and ECO lookup index.
     pub fn metadata_index(&self) -> Arc<InMemoryMetadataIndex> {
         Arc::clone(
@@ -619,6 +614,7 @@ impl PgnDatabase {
 pub struct PgnSession<'a> {
     db: &'a PgnDatabase,
     records: Arc<Vec<IndexedPgnRecord>>,
+    deleted_ids: std::collections::HashSet<u64>,
     cancel: &'a Cancel,
 }
 
@@ -630,6 +626,9 @@ impl<'a> PgnSession<'a> {
     }
 
     fn record_by_id(&self, id: GameId) -> Result<&IndexedPgnRecord, Error> {
+        if self.deleted_ids.contains(&id.0) {
+            return Err(Error::NotFound);
+        }
         let idx = usize::try_from(id.0).map_err(|_| Error::NotFound)?;
         self.records
             .get(idx)
@@ -848,10 +847,14 @@ impl Database for PgnDatabase {
         operation: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        let records = self.records_arc();
+        let (records, deleted_ids) = {
+            let guard = self.state.read().expect("state lock poisoned");
+            (Arc::clone(&guard.records), guard.deleted_ids.clone())
+        };
         let session = PgnSession {
             db: self,
             records,
+            deleted_ids,
             cancel,
         };
         operation(&session)
@@ -1137,7 +1140,11 @@ impl RecordBrowse for PgnSession<'_> {
         let query = Query::new(chessdb::query::Expr::True).with_eligibility(scope);
         let mut collector =
             PageCollector::new(self.snapshot(), &query, request).map_err(Error::from)?;
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.cancel.check()?;
             if let Some(after) = collector.ordered_resume_after()
                 && rec.id <= after
@@ -1246,7 +1253,11 @@ impl QueryPages for PgnSession<'_> {
         let mut state = plan.state();
         let mut scratch = String::new();
 
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.check_cancel(cancel)?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1309,7 +1320,11 @@ impl SearchCount for PgnSession<'_> {
         let mut scratch = String::new();
         let mut count = MatchCount::default();
 
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1350,7 +1365,11 @@ impl OpeningStatisticsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1395,7 +1414,11 @@ impl OpeningRowsTrait for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
@@ -1453,7 +1476,11 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
         let probe = ExactPositionProbe::new(target);
         let mut scratch = String::new();
 
-        for rec in self.records.iter() {
+        for rec in self
+            .records
+            .iter()
+            .filter(|r| !self.deleted_ids.contains(&r.id.0))
+        {
             self.cancel.check()?;
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
