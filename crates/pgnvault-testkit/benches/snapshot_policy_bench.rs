@@ -20,7 +20,7 @@ use chessdb::MoveNumbering;
 use chessdb::annotation::{
     Criterion as AnnCriterion, Inventory, Predicate as AnnPredicate, Scope as AnnScope,
 };
-use chessdb::metadata::TextField;
+use chessdb::metadata::{NumberField, PlayerSide, RatingKind, TextField};
 use chessdb::query::{
     BoardAtom, Cancellation, ExactPosition, Expr, MetadataAtom, PageRequest, PositionSearch, Query,
     QueryPages, RecordAtom, VariationScope, Window,
@@ -53,11 +53,15 @@ fn build_corpus(games: usize) -> Vec<u8> {
         let (res, moves) = SAMPLE_GAMES[i % SAMPLE_GAMES.len()];
         let white = if i % 2 == 0 { "Alpha" } else { "Gamma" };
         let black = if i % 2 == 0 { "Beta" } else { "Delta" };
+        let year = if i % 100 == 0 { 2026 } else { 2025 };
+        let elo = if i % 100 == 0 { 2760 } else { 2450 };
         let line = format!(
-            "[Event \"PolicyBench\"]\n[Site \"Jerusalem\"]\n[Date \"2026.12.20\"]\n[Round \"{}\"]\n[White \"{}\"]\n[Black \"{}\"]\n[Result \"{}\"]\n\n{}\n\n",
+            "[Event \"PolicyBench\"]\n[Site \"Jerusalem\"]\n[Date \"{}.12.20\"]\n[Round \"{}\"]\n[White \"{}\"]\n[Black \"{}\"]\n[WhiteElo \"{}\"]\n[Result \"{}\"]\n\n{}\n\n",
+            year,
             i + 1,
             white,
             black,
+            elo,
             res,
             moves
         );
@@ -130,6 +134,7 @@ fn main() {
     let q2 = Query::new(Expr::atom(RecordAtom::Exists(
         PositionSearch::new(Expr::atom(BoardAtom::Exact(target.clone())), win_all).unwrap(),
     )));
+    let target_sel = target.clone();
     let q3 = Query::new(
         Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
             field: TextField::White,
@@ -149,15 +154,39 @@ fn main() {
     )
     .with_annotation_inventory(Inventory::NativeSource);
 
+    let q3_sel = Query::new(Expr::All(vec![
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::White,
+            value: "Alpha".into(),
+            mode: TextMatch::Exact,
+        })),
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Number {
+            field: NumberField::Year,
+            min: Some(2026),
+            max: Some(2026),
+        })),
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Rating {
+            side: PlayerSide::White,
+            kind: RatingKind::ELO,
+            min: Some(2700),
+            max: Some(2850),
+        })),
+        Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(Expr::atom(BoardAtom::Exact(target_sel)), win_main).unwrap(),
+        )),
+    ]));
+
     let configs = [
         ("compact", DriverIngestConfig::compact()),
         ("checkpointed", DriverIngestConfig::checkpointed(stride)),
         ("full_snapshots", DriverIngestConfig::full_snapshots()),
     ];
 
-    let mut parity_ref: Option<(u64, u64, u64, u64)> = None;
+    let mut parity_ref: Option<(u64, u64, u64, u64, u64)> = None;
 
-    println!("policy,games,anchors,vm_hwm_kib,q0_p50_us,q1_p50_us,q2_p50_us,q3_p50_us,q3_p95_us");
+    println!(
+        "policy,games,anchors,pruned_cand,vm_hwm_kib,q0_p50_us,q1_p50_us,q2_p50_us,q3_p50_us,q3_sel_p50_us,q3_sel_p95_us"
+    );
     for (label, cfg) in configs {
         let db = PgnDatabase::from_bytes_with_config(corpus.as_slice(), cfg).unwrap();
         assert_eq!(db.source_bytes(), corpus.as_slice());
@@ -171,7 +200,8 @@ fn main() {
                 let c1 = s.query_count(&q1)?;
                 let c2 = s.query_count(&q2)?;
                 let c3 = s.query_count(&q3)?;
-                Ok::<_, chessdb::record::Error>((c0, c1, c2, c3))
+                let c3_sel = s.query_count(&q3_sel)?;
+                Ok::<_, chessdb::record::Error>((c0, c1, c2, c3, c3_sel))
             })
             .unwrap();
         if let Some(expected) = parity_ref {
@@ -180,10 +210,20 @@ fn main() {
             parity_ref = Some(parity);
         }
 
+        let pruned_cand = {
+            let idx = db.metadata_index();
+            let mut ids = idx.lookup_white_exact("Alpha").to_vec();
+            let years = idx.lookup_year_range(2026, 2026);
+            let elos = idx.lookup_white_elo_range(2700, 2850);
+            ids.retain(|id| years.binary_search(id).is_ok() && elos.binary_search(id).is_ok());
+            ids.len()
+        };
+
         let mut d0 = Vec::with_capacity(rounds);
         let mut d1 = Vec::with_capacity(rounds);
         let mut d2 = Vec::with_capacity(rounds);
         let mut d3 = Vec::with_capacity(rounds);
+        let mut d3_sel = Vec::with_capacity(rounds);
 
         for _ in 0..rounds {
             let t0 = Instant::now();
@@ -213,6 +253,13 @@ fn main() {
                 .unwrap();
             black_box(&p3);
             d3.push(t3.elapsed());
+
+            let t3s = Instant::now();
+            let p3s = db
+                .read(&cancel, |s| s.page(&q3_sel, &req, Cancellation::default()))
+                .unwrap();
+            black_box(&p3s);
+            d3_sel.push(t3s.elapsed());
         }
 
         let hwm = read_vm_hwm_kib();
@@ -222,16 +269,18 @@ fn main() {
             SnapshotPolicy::FullSnapshots => label,
         };
         println!(
-            "{},{},{},{},{:.1},{:.1},{:.1},{:.1},{:.1}",
+            "{},{},{},{},{},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
             policy_name,
             db.len(),
             db.anchor_count(),
+            pruned_cand,
             hwm,
             percentile_us(&d0, 0.5),
             percentile_us(&d1, 0.5),
             percentile_us(&d2, 0.5),
             percentile_us(&d3, 0.5),
-            percentile_us(&d3, 0.95),
+            percentile_us(&d3_sel, 0.5),
+            percentile_us(&d3_sel, 0.95),
         );
     }
 }
