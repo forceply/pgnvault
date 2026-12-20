@@ -1,0 +1,500 @@
+//! `pgnvault-driver` (`Q0`–`Q3`) integration and `chessdb-conformance =0.5.0` suite
+//! against the independently authored `G12` transposition/variation/annotation corpus (`N11`).
+
+#![forbid(unsafe_code)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use chessdb::annotation::{
+    Criterion as AnnCriterion, Inventory, Predicate as AnnPredicate, Scope as AnnScope,
+};
+use chessdb::metadata::{Fact, MetadataView, PartialDate, Score, TextField};
+use chessdb::query::{
+    BoardAtom, Cancellation, Eligibility, ExactPosition, ExplorerRow, ExplorerStats, Expr,
+    MetadataAtom, PageRequest, PositionSearch, Projection, Query, QueryPages, QueryWitnesses,
+    RecordAtom, Sort, VariationScope, Window,
+};
+use chessdb::read::{Database, OpeningCount, RecordRead, SearchCount};
+use chessdb::record::records::{PlayableRecord, RecordAttributes};
+use chessdb::record::{Annotation, Cancel, Entity, Game, Header, Line, Node, Start};
+use chessdb::text::TextMatch;
+use chessdb::{
+    BorrowedHeader, BorrowedMainline, BorrowedVariations, GameId, MainlineView, MoveNumbering,
+};
+use chessdb_conformance::{
+    GoldenAnnotationOutcome, GoldenAnnotationQuery, GoldenOpening, GoldenPreparedOpening,
+    GoldenRead, check_annotation_query, check_opening, check_prepared_opening, check_read,
+};
+use gigachess::Board;
+use pgnvault_core::replay::ReplayConfig;
+use pgnvault_driver::PgnDatabase;
+use pgnvault_testkit::expect::{legal_move, replay_moves};
+use pgnvault_testkit::fixtures::G12_TRANSPOSITION_CORPUS;
+
+/// Independently construct the exact expected `PlayableRecord`s for `G12_TRANSPOSITION_CORPUS`
+/// directly from chess rules via `gigachess =0.6.0` (never from `PgnDatabase`).
+fn g12_golden_records() -> Vec<PlayableRecord> {
+    let start = Board::startpos();
+
+    // Game 0: 1. d4 Nf6 2. c4 e6 {Indian transpose} (2... g6) 3. Nc3 1-0
+    let g0_main = replay_moves(
+        &start,
+        &[
+            ("d2", "d4", None),
+            ("g8", "f6", None),
+            ("c2", "c4", None),
+            ("e7", "e6", None),
+            ("b1", "c3", None),
+        ],
+    );
+    // Variation 2... g6 forks from position after 2. c4 (ply 3, index 2)
+    let after_c4 = Board::from_board96(&g0_main.plies[2].raw_board96_after).unwrap();
+    let g6_mv = legal_move(&after_c4, "g7", "g6", None);
+
+    let g0_line = Line {
+        initial_comments: Vec::new(),
+        moves: vec![
+            Node {
+                word: g0_main.plies[0].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g0_main.plies[1].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g0_main.plies[2].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g0_main.plies[3].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec!["Indian transpose".into()],
+                    nags: vec![],
+                },
+                alternatives: vec![Line {
+                    initial_comments: vec![],
+                    moves: vec![Node {
+                        word: g6_mv.word(),
+                        annotation: Annotation {
+                            before: vec![],
+                            after: vec![],
+                            nags: vec![],
+                        },
+                        alternatives: vec![],
+                    }],
+                }],
+            },
+            Node {
+                word: g0_main.plies[4].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+        ],
+    };
+    let g0 = Game {
+        header: Header {
+            id: GameId(0),
+            white: Entity {
+                id: None,
+                name: Some("Alpha".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("Beta".into()),
+            },
+            event: Entity {
+                id: None,
+                name: Some("TranspositionA".into()),
+            },
+            site: Entity::default(),
+            date: PartialDate {
+                year: 2026,
+                month: Some(1),
+                day: Some(1),
+            },
+            white_elo: Fact::Missing,
+            black_elo: Fact::Missing,
+            result: Fact::Value(Score::WhiteWin),
+            eco: None,
+            round: None,
+            tags: BTreeMap::new(),
+            mainline_plies: 5,
+        },
+        start: Start::Standard,
+        line: g0_line,
+    };
+    let r0 = PlayableRecord {
+        attributes: RecordAttributes::authored(&g0).unwrap(),
+        game: g0,
+    };
+
+    // Game 1: 1. c4 e6 2. d4 Nf6 $1 3. Nf3 0-1
+    let g1_main = replay_moves(
+        &start,
+        &[
+            ("c2", "c4", None),
+            ("e7", "e6", None),
+            ("d2", "d4", None),
+            ("g8", "f6", None),
+            ("g1", "f3", None),
+        ],
+    );
+    let g1_line = Line {
+        initial_comments: Vec::new(),
+        moves: vec![
+            Node {
+                word: g1_main.plies[0].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g1_main.plies[1].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g1_main.plies[2].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g1_main.plies[3].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![1],
+                },
+                alternatives: vec![],
+            },
+            Node {
+                word: g1_main.plies[4].mv.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![],
+                },
+                alternatives: vec![],
+            },
+        ],
+    };
+    let g1 = Game {
+        header: Header {
+            id: GameId(1),
+            white: Entity {
+                id: None,
+                name: Some("Gamma".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("Delta".into()),
+            },
+            event: Entity {
+                id: None,
+                name: Some("TranspositionB".into()),
+            },
+            site: Entity::default(),
+            date: PartialDate {
+                year: 2026,
+                month: Some(1),
+                day: Some(2),
+            },
+            white_elo: Fact::Missing,
+            black_elo: Fact::Missing,
+            result: Fact::Value(Score::BlackWin),
+            eco: None,
+            round: None,
+            tags: BTreeMap::new(),
+            mainline_plies: 5,
+        },
+        start: Start::Standard,
+        line: g1_line,
+    };
+    let r1 = PlayableRecord {
+        attributes: RecordAttributes::authored(&g1).unwrap(),
+        game: g1,
+    };
+
+    vec![r0, r1]
+}
+
+fn transposition_target_board() -> Board {
+    let mut b = Board::startpos();
+    for (f, t) in [("d2", "d4"), ("g8", "f6"), ("c2", "c4"), ("e7", "e6")] {
+        let mv = legal_move(&b, f, t, None);
+        b.play(mv).unwrap();
+    }
+    b
+}
+
+#[test]
+fn conformance_check_read_passes_on_g12_corpus() {
+    let db = PgnDatabase::from_bytes(G12_TRANSPOSITION_CORPUS, ReplayConfig::default()).unwrap();
+    let golden_recs = g12_golden_records();
+    let golden = GoldenRead {
+        scope: Eligibility::Games,
+        records: &golden_recs,
+        inventory: Inventory::NativeSource,
+        missing: Some(GameId(99)),
+        unsupported: Some(Eligibility::GuidingTexts),
+    };
+    check_read(&db, &golden).expect("chessdb-conformance check_read must pass");
+}
+
+#[test]
+fn conformance_check_opening_and_prepared_opening_pass_on_g12_transposition() {
+    let db = PgnDatabase::from_bytes(G12_TRANSPOSITION_CORPUS, ReplayConfig::default()).unwrap();
+    let stale_db = PgnDatabase::from_bytes_with_generation(
+        G12_TRANSPOSITION_CORPUS,
+        ReplayConfig::default(),
+        2,
+    )
+    .unwrap();
+
+    let target_board = transposition_target_board();
+    let target = ExactPosition::from_board(&target_board);
+    let mismatch_target = ExactPosition::from_board(&Board::startpos());
+
+    let nc3_word = legal_move(&target_board, "b1", "c3", None).word();
+    let nf3_word = legal_move(&target_board, "g1", "f3", None).word();
+
+    let rows = vec![
+        ExplorerRow {
+            id: GameId(0),
+            ply: 4,
+            next: Some(nc3_word),
+        },
+        ExplorerRow {
+            id: GameId(1),
+            ply: 4,
+            next: Some(nf3_word),
+        },
+    ];
+    let mut continuations = BTreeMap::new();
+    continuations.insert(
+        Some(nc3_word),
+        ExplorerStats {
+            count: 1,
+            white_wins: 1,
+            ..Default::default()
+        },
+    );
+    continuations.insert(
+        Some(nf3_word),
+        ExplorerStats {
+            count: 1,
+            black_wins: 1,
+            ..Default::default()
+        },
+    );
+
+    let query = Query::new(Expr::True);
+    let golden_opening = GoldenOpening {
+        query: &query,
+        target: &target,
+        rows: &rows,
+        continuations: &continuations,
+    };
+
+    db.read(&Cancel::default(), |s| {
+        check_opening(s, &golden_opening).expect("check_opening must pass");
+        assert_eq!(s.opening_count(&query, &target)?, 2);
+        Ok(())
+    })
+    .unwrap();
+
+    let golden_prepared = GoldenPreparedOpening {
+        opening: golden_opening,
+        additional_sorts: &[Sort::DateAscending, Sort::DateDescending],
+        mismatch_target: &mismatch_target,
+        stale_database: Some(&stale_db),
+    };
+    check_prepared_opening(&db, &golden_prepared)
+        .expect("chessdb-conformance check_prepared_opening must pass");
+}
+
+#[test]
+fn conformance_check_annotation_queries_pass_on_g12() {
+    let db = PgnDatabase::from_bytes(G12_TRANSPOSITION_CORPUS, ReplayConfig::default()).unwrap();
+
+    // Text comment query: "Indian transpose" -> GameId(0)
+    let pred_text = AnnPredicate::new(
+        AnnScope::MainlineMove,
+        AnnCriterion::Text {
+            value: "indian".into(),
+            mode: TextMatch::Contains,
+        },
+    );
+    let q_text = Query::new(Expr::atom(RecordAtom::Annotation(pred_text)))
+        .with_annotation_inventory(Inventory::NativeSource);
+    check_annotation_query(
+        &db,
+        &GoldenAnnotationQuery {
+            query: &q_text,
+            outcome: GoldenAnnotationOutcome::Ids(&[GameId(0)]),
+        },
+    )
+    .expect("text annotation query conformance must pass");
+
+    // Symbol NAG `$1` query -> GameId(1)
+    let pred_nag = AnnPredicate::new(AnnScope::MainlineMove, AnnCriterion::Symbol(1));
+    let q_nag = Query::new(Expr::atom(RecordAtom::Annotation(pred_nag)))
+        .with_annotation_inventory(Inventory::NativeSource);
+    check_annotation_query(
+        &db,
+        &GoldenAnnotationQuery {
+            query: &q_nag,
+            outcome: GoldenAnnotationOutcome::Ids(&[GameId(1)]),
+        },
+    )
+    .expect("symbol NAG annotation query conformance must pass");
+}
+
+#[test]
+fn q0_q1_q2_q3_queries_and_borrowed_profiles_work_end_to_end() {
+    let db = PgnDatabase::from_bytes(G12_TRANSPOSITION_CORPUS, ReplayConfig::default()).unwrap();
+    let target_board = transposition_target_board();
+    let target = ExactPosition::from_board(&target_board);
+
+    // Variation target: after 1. d4 Nf6 2. c4 g6 (inside RAV of Game 0)
+    let mut var_board = Board::startpos();
+    for (f, t) in [("d2", "d4"), ("g8", "f6"), ("c2", "c4"), ("g7", "g6")] {
+        let mv = legal_move(&var_board, f, t, None);
+        var_board.play(mv).unwrap();
+    }
+    let var_target = ExactPosition::from_board(&var_board);
+
+    db.read(&Cancel::default(), |s| {
+        // BorrowedHeader, BorrowedMainline, BorrowedVariations
+        let h0 = s.borrowed_header(GameId(0))?;
+        assert_eq!(h0.text(TextField::White), Fact::Value("Alpha"));
+        assert_eq!(h0.score(), Fact::Value(Score::WhiteWin));
+
+        let mut ml_scratch = ();
+        let ml0 = s.borrowed_mainline(GameId(0), &mut ml_scratch)?;
+        assert_eq!(ml0.moves().len(), 5);
+
+        let mut var_scratch = ();
+        let mut seen_vars = BTreeSet::new();
+        s.visit_variations(
+            GameId(0),
+            &mut var_scratch,
+            |path, line| -> Result<(), ()> {
+                seen_vars.insert((path.to_vec(), line.len()));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(seen_vars.len(), 1);
+        assert!(seen_vars.contains(&(vec![3, 0], 1)));
+
+        // Q0: Metadata filter (White == "Gamma")
+        let q0 = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::White,
+            value: "Gamma".into(),
+            mode: TextMatch::Exact,
+        })));
+        assert_eq!(s.query_count(&q0)?, 1);
+        let p0 = s.page(&q0, &PageRequest::new(10).unwrap(), Cancellation::default())?;
+        assert_eq!(p0.ids, vec![GameId(1)]);
+
+        // Q1: Exact position transposition query matches both games at ply 4 with witnesses
+        let win_main = Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap();
+        let q1 = Query::new(Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(Expr::atom(BoardAtom::Exact(target.clone())), win_main).unwrap(),
+        )))
+        .with_projection(Projection::AllWitnesses);
+        assert_eq!(s.query_count(&q1)?, 2);
+        let w0 = s
+            .record_witnesses(GameId(0), &q1, Cancellation::default())?
+            .expect("Game 0 must match transposition");
+        let w1 = s
+            .record_witnesses(GameId(1), &q1, Cancellation::default())?
+            .expect("Game 1 must match transposition");
+        assert_eq!(w0[0].ply, 4);
+        assert_eq!(w1[0].ply, 4);
+
+        // Q2: Variation-scoped board query matches `2... g6` ONLY with AllVariations
+        let q2_main = Query::new(Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(Expr::atom(BoardAtom::Exact(var_target.clone())), win_main)
+                .unwrap(),
+        )));
+        assert_eq!(s.query_count(&q2_main)?, 0);
+
+        let win_all =
+            Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::AllVariations).unwrap();
+        let q2_all = Query::new(Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(Expr::atom(BoardAtom::Exact(var_target)), win_all).unwrap(),
+        )));
+        assert_eq!(s.query_count(&q2_all)?, 1);
+        let p2 = s.page(
+            &q2_all,
+            &PageRequest::new(10).unwrap(),
+            Cancellation::default(),
+        )?;
+        assert_eq!(p2.ids, vec![GameId(0)]);
+
+        // Q3: Compound query (White == "Alpha" AND transposition AND annotation("Indian"))
+        let q3 = Query::new(
+            Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+                field: TextField::White,
+                value: "Alpha".into(),
+                mode: TextMatch::Exact,
+            }))
+            .and(Expr::atom(RecordAtom::Exists(
+                PositionSearch::new(Expr::atom(BoardAtom::Exact(target)), win_main).unwrap(),
+            )))
+            .and(Expr::atom(RecordAtom::Annotation(AnnPredicate::new(
+                AnnScope::Any,
+                AnnCriterion::Text {
+                    value: "Indian".into(),
+                    mode: TextMatch::Contains,
+                },
+            )))),
+        )
+        .with_annotation_inventory(Inventory::NativeSource);
+        assert_eq!(s.query_count(&q3)?, 1);
+        let p3 = s.page(&q3, &PageRequest::new(10).unwrap(), Cancellation::default())?;
+        assert_eq!(p3.ids, vec![GameId(0)]);
+
+        // Verify ReadRecord returns active playable record
+        let mut r_scratch = ();
+        let rr = s.read_record(GameId(0), &mut r_scratch)?;
+        assert_eq!(rr.record.game.header.id, GameId(0));
+
+        Ok(())
+    })
+    .unwrap();
+}
