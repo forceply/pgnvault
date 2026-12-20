@@ -60,3 +60,14 @@ The full first release SHALL be reproducibly packaged, provenance-cleared, verif
 #### Scenario: Candidate reaches release review
 - **WHEN** packaging and the CBVault, BlindBase and PlyBridge smoke/round-trip paths are exercised for the same immutable candidate
 - **THEN** checksums, shipped license/notice inventory, dependency resolutions, feature and platform tests, documented API scope, corrective path and independent release receipt SHALL agree; no tag or registry publish SHALL occur without owner approval.
+
+### Requirement: Explicit PGN export profiles
+The CBVault integration SHALL preserve the existing export default and expose canonical export as an explicit choice. Both generated profiles SHALL use the same decoded game data, without intermediate text conversion. Original-byte passthrough SHALL require retained original PGN.
+
+#### Scenario: Binary source export
+- **WHEN** CBVault exports CBH/2CBH without original PGN text
+- **THEN** it SHALL generate the chosen profile, not claim passthrough; byte equivalence with ChessBase SHALL be claimed only for documented, verified version/options/fixture combinations.
+
+#### Scenario: Both writers omit the same content
+- **WHEN** generated exports are compared against each other and independent source evidence
+- **THEN** missing representable content or incorrect annotation attachment SHALL fail even if both writers agree; unrepresentable or unknown content SHALL be diagnosed, or rejected in strict mode. The frozen canonical profile SHALL emit identical bytes for the same ordered records and options across workers and supported platforms.

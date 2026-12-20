@@ -21,3 +21,7 @@ PgnVault's native parser and ChessDB driver are merged, but green CI is not a re
 ## Impact
 
 Affects `pgnvault-core`, `pgnvault-driver`, `pgnvault`, testkit, release CI and the permanent benchmark lab. No package publication, tag, merge to a consumer, or transfer of restricted sources is authorized by this proposal. Release requires a signed-off, immutable candidate and explicit owner approval.
+
+## Export Compatibility
+
+Keep CBVault’s existing default. Distinguish original-byte passthrough, generated ChessBase-style output, and explicitly selectable canonical PGN.

@@ -20,3 +20,7 @@
 - [ ] Set owner-approved first-release version, intended publishable crates and internal version requirements; leave testkit private. Verify package contents, published-dependency graph, docs/examples, MSRV/platform/features, notices, registry name availability/ownership and consumer smoke from produced tarballs.
 - [ ] Replace stale scaffold README/changelog; document supported input, capabilities/limits, durability and recovery, independent evidence and bounded claim. Prepare release notes, checksums and go/no-go record.
 - [ ] Independent reviewer signs correctness, provenance, performance wording and artifact checks for the immutable candidate. Stop on unresolved loss, false durability, failed claim gate or packaging issue. Request explicit owner approval before tagging or publishing.
+
+## 5. Export Profile Qualification
+- [ ] Add an explicit canonical option without changing the CBVault default; verify the original-byte passthrough precondition and canonical determinism.
+- [ ] Verify bounded ChessBase byte-parity claims using pinned references; compare both generated outputs to independent source evidence and exercise unexplained-symbol and unsupported-content diagnostics.
