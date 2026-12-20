@@ -220,14 +220,22 @@ impl DriverIngestConfig {
 pub struct InMemoryMetadataIndex {
     pub white_exact: HashMap<String, Vec<u64>>,
     pub black_exact: HashMap<String, Vec<u64>>,
+    pub event_exact: HashMap<String, Vec<u64>>,
     pub eco_exact: BTreeMap<String, Vec<u64>>,
+    pub year: BTreeMap<u32, Vec<u64>>,
+    pub white_elo: BTreeMap<u32, Vec<u64>>,
+    pub black_elo: BTreeMap<u32, Vec<u64>>,
 }
 
 impl InMemoryMetadataIndex {
     pub fn build(records: &[IndexedPgnRecord]) -> Self {
         let mut white_exact: HashMap<String, Vec<u64>> = HashMap::new();
         let mut black_exact: HashMap<String, Vec<u64>> = HashMap::new();
+        let mut event_exact: HashMap<String, Vec<u64>> = HashMap::new();
         let mut eco_exact: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+        let mut year: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
+        let mut white_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
+        let mut black_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
 
         for rec in records {
             let gid = rec.id.0;
@@ -237,15 +245,31 @@ impl InMemoryMetadataIndex {
             if let Fact::Value(b) = rec.text(TextField::Black) {
                 black_exact.entry(b.to_owned()).or_default().push(gid);
             }
+            if let Fact::Value(ev) = rec.text(TextField::Event) {
+                event_exact.entry(ev.to_owned()).or_default().push(gid);
+            }
             if let Fact::Value(eco) = rec.text(TextField::Eco) {
                 eco_exact.entry(eco.to_owned()).or_default().push(gid);
+            }
+            if let Fact::Value(y) = rec.number(NumberField::Year) {
+                year.entry(y).or_default().push(gid);
+            }
+            if let Fact::Value(elo) = rec.rating(PlayerSide::White, RatingKind::ELO) {
+                white_elo.entry(elo).or_default().push(gid);
+            }
+            if let Fact::Value(elo) = rec.rating(PlayerSide::Black, RatingKind::ELO) {
+                black_elo.entry(elo).or_default().push(gid);
             }
         }
 
         Self {
             white_exact,
             black_exact,
+            event_exact,
             eco_exact,
+            year,
+            white_elo,
+            black_elo,
         }
     }
 
@@ -257,8 +281,42 @@ impl InMemoryMetadataIndex {
         self.black_exact.get(name).map_or(&[], Vec::as_slice)
     }
 
+    pub fn lookup_event_exact(&self, event: &str) -> &[u64] {
+        self.event_exact.get(event).map_or(&[], Vec::as_slice)
+    }
+
     pub fn lookup_eco_exact(&self, eco: &str) -> &[u64] {
         self.eco_exact.get(eco).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn lookup_year_range(&self, min_year: u32, max_year: u32) -> Vec<u64> {
+        let mut out = Vec::new();
+        for (_, ids) in self.year.range(min_year..=max_year) {
+            out.extend_from_slice(ids);
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    pub fn lookup_white_elo_range(&self, min_elo: u32, max_elo: u32) -> Vec<u64> {
+        let mut out = Vec::new();
+        for (_, ids) in self.white_elo.range(min_elo..=max_elo) {
+            out.extend_from_slice(ids);
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    pub fn lookup_black_elo_range(&self, min_elo: u32, max_elo: u32) -> Vec<u64> {
+        let mut out = Vec::new();
+        for (_, ids) in self.black_elo.range(min_elo..=max_elo) {
+            out.extend_from_slice(ids);
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }
 
