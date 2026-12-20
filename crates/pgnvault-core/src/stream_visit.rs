@@ -282,6 +282,51 @@ impl StreamState {
                 break;
             }
 
+            // Fast P0 entry: skip canonical tag block and transition straight into movetext skip
+            // without bouncing through the outer MOVETEXT_CLASS dispatch twice per game.
+            if !wants_tags
+                && !wants_movetext
+                && !in_record
+                && cancel.is_none()
+                && input[pos] == b'['
+            {
+                let (consumed, _, skipped) = skip_canonical_tag_block(&input[pos..], max_tags);
+                if skipped > 0 {
+                    in_record = true;
+                    in_movetext = false;
+                    rec_start_offset = stream_offset + pos as u64;
+                    rec_had_error = pending_gap_error;
+                    pending_gap_error = false;
+                    rec_had_unclosed = false;
+                    rav_depth = 0;
+                    tag_count = skipped;
+                    move_count = 0;
+                    if visitor.begin_game(RecordId(next_record_id)).is_break() {
+                        report.observer_stopped = true;
+                        fatal_stop = true;
+                        break;
+                    }
+                    pos += consumed;
+                    while pos < total && (input[pos] == b'\n' || input[pos] == b'\r') {
+                        pos += 1;
+                    }
+                    if pos >= total {
+                        break;
+                    }
+                    let nb = input[pos];
+                    if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | 0 | 0xEF) {
+                        in_movetext = true;
+                        if visitor.begin_movetext().is_break() {
+                            report.observer_stopped = true;
+                            fatal_stop = true;
+                            break;
+                        }
+                    } else {
+                        continue;
+                    }
+                }
+            }
+
             // Fast SWAR skip when visitor does not want movetext (with inline O-O castling skip)
             if !wants_movetext && in_record && in_movetext {
                 if rav_depth == 0 {
