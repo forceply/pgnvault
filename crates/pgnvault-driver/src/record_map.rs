@@ -18,7 +18,7 @@ use gigachess::{Board, Variant};
 use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized};
 use pgnvault_core::policy::{DuplicateTagPolicy, ParseMode, RecordId, VariantMode};
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
+use pgnvault_core::san::FastReplayBoard;
 use pgnvault_core::scan::{OwnedTag, RecordSpan, select_tag_value};
 
 /// Native PGN projection coverage receipt (`Inventory::NativeSource`).
@@ -323,8 +323,8 @@ fn detect_variant(tags: &[OwnedTag], mode: VariantMode, policy: DuplicateTagPoli
 }
 
 struct LineBuilder {
-    board: Board,
-    pre_last_move: Board,
+    board: FastReplayBoard,
+    pre_last_move: FastReplayBoard,
     line: Line,
 }
 
@@ -462,9 +462,10 @@ pub fn build_indexed_record(
             return Ok(());
         }
         let (b, st) = resolve_driver_start(tags, config)?;
+        let frb = FastReplayBoard::from_board(b);
         stack.push(LineBuilder {
-            board: b,
-            pre_last_move: b,
+            board: frb,
+            pre_last_move: frb,
             line: Line {
                 initial_comments: Vec::new(),
                 moves: Vec::with_capacity(32),
@@ -494,11 +495,10 @@ pub fn build_indexed_record(
                     ensure_start(&mut start_state, &mut stack, &tags)?;
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    match resolve_san_strict_and_play_fast_bytes(
-                        &mut frame.board,
-                        text.as_bytes(),
-                        config.suffix_policy,
-                    ) {
+                    match frame
+                        .board
+                        .play_san_bytes(text.as_bytes(), config.suffix_policy)
+                    {
                         Ok(res) => {
                             frame.pre_last_move = pre;
                             frame.line.moves.push(Node {
