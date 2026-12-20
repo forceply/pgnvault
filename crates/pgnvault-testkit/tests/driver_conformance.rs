@@ -1089,3 +1089,92 @@ fn driver_expr_all_metadata_and_exact_position_pruning_parity() {
         assert_eq!(ids, vec![GameId(0)]);
     }
 }
+
+#[test]
+fn driver_expr_any_and_fallback_full_scan_parity_across_policies() {
+    use chessdb::write::{DurableBatchWriter, Mutation};
+    use pgnvault_driver::DriverIngestConfig;
+
+    let pgn = concat!(
+        "[Event \"Candidates 2026\"]\n[Site \"Berlin\"]\n[Date \"2026.04.01\"]\n[Round \"1\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"2750\"]\n[BlackElo \"2680\"]\n[ECO \"E60\"]\n[Result \"1-0\"]\n\n1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 1-0\n\n",
+        "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n\n",
+        "[Event \"Rapid Cup\"]\n[Site \"Tel Aviv\"]\n[Date \"2024.08.10\"]\n[Round \"3\"]\n[White \"Epsilon\"]\n[Black \"Zeta\"]\n[WhiteElo \"2300\"]\n[BlackElo \"2310\"]\n[ECO \"C20\"]\n[Result \"1/2-1/2\"]\n\n1. e4 e5 1/2-1/2\n",
+    );
+
+    let compact_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::compact()).unwrap();
+    let ckpt_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::checkpointed(2))
+            .unwrap();
+    let full_db =
+        PgnDatabase::from_bytes_with_config(pgn.as_bytes(), DriverIngestConfig::full_snapshots())
+            .unwrap();
+
+    // Expr::Any falls back to full scan (not index-pruned) and must preserve exact parity.
+    let q_any = Query::new(Expr::Any(vec![
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::White,
+            value: "Alpha".into(),
+            mode: TextMatch::Exact,
+        })),
+        Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::Eco,
+            value: "B90".into(),
+            mode: TextMatch::Exact,
+        })),
+    ]));
+
+    // Non-exact text match also falls back to full scan.
+    let q_contains = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Event,
+        value: "Cup".into(),
+        mode: TextMatch::Contains,
+    })));
+
+    let mut any_results = Vec::new();
+    let mut contains_results = Vec::new();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let cancel = Cancel::default();
+        let (a_res, c_res) = db
+            .read(&cancel, |s| {
+                let req = PageRequest::new(10).unwrap();
+                let ac = s.query_count(&q_any)?;
+                let ap = s.page(&q_any, &req, Cancellation::default())?;
+                let cc = s.query_count(&q_contains)?;
+                let cp = s.page(&q_contains, &req, Cancellation::default())?;
+                Ok::<_, chessdb::record::Error>(((ac, ap.ids), (cc, cp.ids)))
+            })
+            .unwrap();
+        any_results.push(a_res);
+        contains_results.push(c_res);
+    }
+
+    assert_eq!(any_results[0], (2, vec![GameId(0), GameId(1)]));
+    assert_eq!(any_results[0], any_results[1]);
+    assert_eq!(any_results[1], any_results[2]);
+
+    assert_eq!(contains_results[0], (1, vec![GameId(2)]));
+    assert_eq!(contains_results[0], contains_results[1]);
+    assert_eq!(contains_results[1], contains_results[2]);
+
+    // Tombstone GameId(0) and verify Expr::Any and Contains fallback exclude it identically.
+    let cancel = Cancel::default();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let snap = db.snapshot();
+        let _ = db
+            .commit_batch(snap, vec![Mutation::Delete(GameId(0))], &cancel)
+            .unwrap();
+        let (ac, ap_ids, cc, cp_ids) = db
+            .read(&cancel, |s| {
+                let req = PageRequest::new(10).unwrap();
+                let ac = s.query_count(&q_any)?;
+                let ap = s.page(&q_any, &req, Cancellation::default())?;
+                let cc = s.query_count(&q_contains)?;
+                let cp = s.page(&q_contains, &req, Cancellation::default())?;
+                Ok::<_, chessdb::record::Error>((ac, ap.ids, cc, cp.ids))
+            })
+            .unwrap();
+        assert_eq!((ac, ap_ids), (1, vec![GameId(1)]));
+        assert_eq!((cc, cp_ids), (1, vec![GameId(2)]));
+    }
+}
