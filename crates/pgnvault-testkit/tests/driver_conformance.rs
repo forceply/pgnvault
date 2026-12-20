@@ -905,3 +905,86 @@ fn driver_from_reader_returns_import_report_and_matches_from_bytes() {
     );
     assert_eq!(reader_db.anchor_count(), bytes_db.anchor_count());
 }
+
+#[test]
+fn driver_extended_metadata_index_and_q0_q3_parity() {
+    use pgnvault_driver::{DriverIngestConfig, SnapshotPolicy};
+
+    let pgn = concat!(
+        "[Event \"Candidates 2026\"]\n[Site \"Berlin\"]\n[Date \"2026.04.01\"]\n[Round \"1\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"2750\"]\n[BlackElo \"2680\"]\n[ECO \"E60\"]\n[Result \"1-0\"]\n\n1. d4 Nf6 2. c4 g6 1-0\n\n",
+        "[Event \"Blitz Open\"]\n[Site \"Jerusalem\"]\n[Date \"2025.12.15\"]\n[Round \"2\"]\n[White \"Gamma\"]\n[Black \"Delta\"]\n[WhiteElo \"2410\"]\n[BlackElo \"2520\"]\n[ECO \"B90\"]\n[Result \"0-1\"]\n\n1. e4 c5 0-1\n",
+    ).as_bytes();
+    let indexed_pgn_db =
+        PgnDatabase::from_bytes_with_config(pgn, DriverIngestConfig::compact()).unwrap();
+    assert_eq!(indexed_pgn_db.len(), 2);
+    let compact_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+    let ckpt_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::checkpointed(2),
+    )
+    .unwrap();
+    let full_db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::full_snapshots(),
+    )
+    .unwrap();
+
+    assert_eq!(compact_db.snapshot_policy(), SnapshotPolicy::Compact);
+    assert_eq!(
+        ckpt_db.snapshot_policy(),
+        SnapshotPolicy::Checkpointed { every_plies: 2 }
+    );
+    assert_eq!(full_db.snapshot_policy(), SnapshotPolicy::FullSnapshots);
+
+    assert_eq!(compact_db.anchor_count(), 0);
+    assert!(ckpt_db.anchor_count() > 0);
+    assert!(full_db.anchor_count() > ckpt_db.anchor_count());
+
+    // Zero-stride clamp check
+    let clamped_cfg = DriverIngestConfig::checkpointed(0);
+    assert_eq!(
+        clamped_cfg.snapshot_policy,
+        SnapshotPolicy::Checkpointed { every_plies: 1 }
+    );
+
+    // Query & read parity across all three policies
+    let q_all = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::White,
+        value: "Alpha".into(),
+        mode: TextMatch::Exact,
+    })));
+    let mut counts = Vec::new();
+    let mut anchors_g0_full = Vec::new();
+    for db in [&compact_db, &ckpt_db, &full_db] {
+        let cancel = Cancel::default();
+        let (count, game_id) = db
+            .read(&cancel, |s| {
+                let c = s.query_count(&q_all)?;
+                let mut scratch = ();
+                let rr = s.read_record(GameId(0), &mut scratch)?;
+                Ok::<_, chessdb::record::Error>((c, rr.record.game.header.id))
+            })
+            .unwrap();
+        counts.push(count);
+        assert_eq!(game_id, GameId(0));
+    }
+    assert_eq!(counts, vec![1, 1, 1]);
+
+    // Checkpointed and FullSnapshots anchors match each other at every multiple of 2
+    for ply in [1usize, 2, 3, 4, 5] {
+        assert_eq!(compact_db.anchored_board96_after_ply(0, ply), None);
+        let full_b = full_db.anchored_board96_after_ply(0, ply);
+        assert!(full_b.is_some());
+        anchors_g0_full.push(full_b.unwrap());
+        if ply % 2 == 0 {
+            assert_eq!(ckpt_db.anchored_board96_after_ply(0, ply), full_b);
+        } else {
+            assert_eq!(ckpt_db.anchored_board96_after_ply(0, ply), None);
+        }
+    }
+    assert_eq!(anchors_g0_full.len(), 5);
+}
