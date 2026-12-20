@@ -20,15 +20,19 @@ use std::ops::ControlFlow;
 use std::thread;
 use std::time::Instant;
 
-use gigachess::{Board, Variant};
+use gigachess::Variant;
 use pgnvault_core::lex::CommentStyle;
-use pgnvault_core::parallel::{ParallelConfig, ParallelMode, parallel_replay, parallel_stats};
+use pgnvault_core::parallel::{
+    ParallelConfig, ParallelMode, find_speculative_game_splits, parallel_replay, parallel_stats,
+};
 use pgnvault_core::policy::{RecordId, RecordStatus, SuffixPolicy, VariantMode};
 use pgnvault_core::replay::{ReplayConfig, replay_pgn};
-use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
+use pgnvault_core::san::FastReplayBoard;
 use pgnvault_core::scan::{ParseOptions, scan_partition, scan_partition_with_observer};
 use pgnvault_core::stats::{StatsCounters, compute_stats};
-use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_reader};
+use pgnvault_core::stream_visit::{
+    PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_checked, visit_pgn_reader,
+};
 
 const FNV_OFFSET: u64 = 14_695_981_039_346_656_037;
 const FNV_PRIME: u64 = 1_099_511_628_211;
@@ -138,7 +142,7 @@ struct LegalVisitor {
     errors: u64,
     fp: u64,
     game_plies: u64,
-    board: Board,
+    board: FastReplayBoard,
     fen_buf: Vec<u8>,
     has_fen: bool,
     failed_game: bool,
@@ -151,7 +155,7 @@ impl LegalVisitor {
             errors: 0,
             fp: FNV_OFFSET,
             game_plies: 0,
-            board: Board::startpos(),
+            board: FastReplayBoard::startpos(),
             fen_buf: Vec::new(),
             has_fen: false,
             failed_game: false,
@@ -182,11 +186,11 @@ impl PgnVisitor for LegalVisitor {
     #[inline(always)]
     fn begin_movetext(&mut self) -> ControlFlow<()> {
         if !self.has_fen {
-            self.board = Board::startpos();
+            self.board = FastReplayBoard::startpos();
         } else if let Ok(fen_str) = std::str::from_utf8(&self.fen_buf)
             && let Ok(b) = gigachess::fen::parse_fen_with_variant(fen_str, Variant::Standard)
         {
-            self.board = b;
+            self.board = FastReplayBoard::from_board(b);
         } else {
             self.errors += 1;
             self.failed_game = true;
@@ -198,12 +202,10 @@ impl PgnVisitor for LegalVisitor {
         if self.failed_game {
             return ControlFlow::Continue(());
         }
-        if resolve_san_strict_and_play_fast_bytes(
-            &mut self.board,
-            san,
-            SuffixPolicy::ValidatePresent,
-        )
-        .is_ok()
+        if self
+            .board
+            .play_san_bytes(san, SuffixPolicy::ValidatePresent)
+            .is_ok()
         {
             self.game_plies += 1;
         } else {
@@ -378,82 +380,131 @@ fn main() {
             );
         }
         "legal-par" => {
-            let (part, rep) = scan_partition(&data, &opts);
-            let n = part.records.len();
-            let chunk_size = n.div_ceil(workers).max(1);
-            let data_ref = data.as_slice();
-            let opts_ref = &opts;
-            let mut chunk_outputs: Vec<(u64, u64, u64, Vec<u64>)> = Vec::with_capacity(workers);
-            thread::scope(|s| {
-                let mut handles = Vec::new();
-                for chunk in part.records.chunks(chunk_size) {
-                    handles.push(s.spawn(move || {
-                        let start = chunk.first().unwrap().trimmed_range.start as usize;
-                        let end = chunk.last().unwrap().trimmed_range.end as usize;
-                        struct ChunkLegal {
-                            inner: LegalVisitor,
-                            per_game: Vec<u64>,
-                        }
-                        impl PgnVisitor for ChunkLegal {
-                            #[inline(always)]
-                            fn wants_variations(&self) -> bool {
-                                false
-                            }
-                            #[inline(always)]
-                            fn begin_game(&mut self, id: RecordId) -> ControlFlow<()> {
-                                self.inner.begin_game(id)
-                            }
-                            #[inline(always)]
-                            fn tag(&mut self, name: &[u8], raw_value: &[u8]) -> ControlFlow<()> {
-                                self.inner.tag(name, raw_value)
-                            }
-                            #[inline(always)]
-                            fn begin_movetext(&mut self) -> ControlFlow<()> {
-                                self.inner.begin_movetext()
-                            }
-                            #[inline(always)]
-                            fn san(&mut self, san: &[u8], sym: Option<u8>) -> ControlFlow<()> {
-                                self.inner.san(san, sym)
-                            }
-                            #[inline(always)]
-                            fn end_game(
-                                &mut self,
-                                id: RecordId,
-                                status: RecordStatus,
-                            ) -> ControlFlow<()> {
-                                self.per_game.push(self.inner.game_plies);
-                                self.inner.end_game(id, status)
-                            }
-                        }
-                        let mut v = ChunkLegal {
-                            inner: LegalVisitor::new(),
-                            per_game: Vec::with_capacity(chunk.len()),
-                        };
-                        let r = visit_pgn_bytes(&data_ref[start..end], opts_ref, &mut v);
-                        (
-                            v.inner.games,
-                            v.inner.plies,
-                            v.inner.errors + r.error_records,
-                            v.per_game,
-                        )
-                    }));
+            struct ChunkLegal {
+                inner: LegalVisitor,
+                per_game: Vec<u64>,
+            }
+            impl PgnVisitor for ChunkLegal {
+                #[inline(always)]
+                fn wants_variations(&self) -> bool {
+                    false
                 }
-                for h in handles {
-                    chunk_outputs.push(h.join().expect("worker panicked"));
+                #[inline(always)]
+                fn begin_game(&mut self, id: RecordId) -> ControlFlow<()> {
+                    self.inner.begin_game(id)
                 }
-            });
-            let mut games = 0u64;
-            let mut plies = 0u64;
-            let mut errors = rep.error_records;
-            let mut fp = FNV_OFFSET;
-            for (g, p, e, per_game) in chunk_outputs {
-                games += g;
-                plies += p;
-                errors += e;
-                for gp in per_game {
-                    fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
+                #[inline(always)]
+                fn tag(&mut self, name: &[u8], raw_value: &[u8]) -> ControlFlow<()> {
+                    self.inner.tag(name, raw_value)
+                }
+                #[inline(always)]
+                fn begin_movetext(&mut self) -> ControlFlow<()> {
+                    self.inner.begin_movetext()
+                }
+                #[inline(always)]
+                fn san(&mut self, san: &[u8], sym: Option<u8>) -> ControlFlow<()> {
+                    self.inner.san(san, sym)
+                }
+                #[inline(always)]
+                fn end_game(&mut self, id: RecordId, status: RecordStatus) -> ControlFlow<()> {
+                    self.per_game.push(self.inner.game_plies);
+                    self.inner.end_game(id, status)
                 }
             }
+
+            let data_ref = data.as_slice();
+            let opts_ref = &opts;
+
+            // Zero-pre-scan verified speculative parallel path (falls back to scan_partition on non-clean split)
+            let mut spec_done = None;
+            if let Some(splits) = find_speculative_game_splits(data_ref, workers) {
+                let num_chunks = splits.len() - 1;
+                let mut chunk_outputs: Vec<(bool, u64, u64, u64, Vec<u64>)> =
+                    Vec::with_capacity(num_chunks);
+                thread::scope(|s| {
+                    let mut handles = Vec::with_capacity(num_chunks);
+                    for w in splits.windows(2) {
+                        let slice = &data_ref[w[0]..w[1]];
+                        handles.push(s.spawn(move || {
+                            let mut v = ChunkLegal {
+                                inner: LegalVisitor::new(),
+                                per_game: Vec::with_capacity(slice.len() / 600),
+                            };
+                            let (r, clean) = visit_pgn_bytes_checked(slice, opts_ref, &mut v);
+                            (
+                                clean && v.inner.errors == 0,
+                                v.inner.games,
+                                v.inner.plies,
+                                v.inner.errors + r.error_records,
+                                v.per_game,
+                            )
+                        }));
+                    }
+                    for h in handles {
+                        chunk_outputs.push(h.join().expect("worker panicked"));
+                    }
+                });
+                if chunk_outputs.iter().all(|c| c.0) {
+                    let mut games = 0u64;
+                    let mut plies = 0u64;
+                    let mut errors = 0u64;
+                    let mut fp = FNV_OFFSET;
+                    for (_, g, p, e, per_game) in chunk_outputs {
+                        games += g;
+                        plies += p;
+                        errors += e;
+                        for gp in per_game {
+                            fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
+                        }
+                    }
+                    spec_done = Some((games, plies, errors, fp));
+                }
+            }
+
+            let (games, plies, errors, fp) = if let Some(res) = spec_done {
+                res
+            } else {
+                let (part, rep) = scan_partition(&data, &opts);
+                let n = part.records.len();
+                let chunk_size = n.div_ceil(workers).max(1);
+                let mut chunk_outputs: Vec<(u64, u64, u64, Vec<u64>)> = Vec::with_capacity(workers);
+                thread::scope(|s| {
+                    let mut handles = Vec::new();
+                    for chunk in part.records.chunks(chunk_size) {
+                        handles.push(s.spawn(move || {
+                            let start = chunk.first().unwrap().trimmed_range.start as usize;
+                            let end = chunk.last().unwrap().trimmed_range.end as usize;
+                            let mut v = ChunkLegal {
+                                inner: LegalVisitor::new(),
+                                per_game: Vec::with_capacity(chunk.len()),
+                            };
+                            let r = visit_pgn_bytes(&data_ref[start..end], opts_ref, &mut v);
+                            (
+                                v.inner.games,
+                                v.inner.plies,
+                                v.inner.errors + r.error_records,
+                                v.per_game,
+                            )
+                        }));
+                    }
+                    for h in handles {
+                        chunk_outputs.push(h.join().expect("worker panicked"));
+                    }
+                });
+                let mut games = 0u64;
+                let mut plies = 0u64;
+                let mut errors = rep.error_records;
+                let mut fp = FNV_OFFSET;
+                for (g, p, e, per_game) in chunk_outputs {
+                    games += g;
+                    plies += p;
+                    errors += e;
+                    for gp in per_game {
+                        fp = (fp ^ gp).wrapping_mul(FNV_PRIME);
+                    }
+                }
+                (games, plies, errors, fp)
+            };
             let ns = t0.elapsed().as_nanos();
             println!(
                 "{{\"mode\":\"legal-par\",\"workers\":{workers},\"games\":{games},\"plies\":{plies},\"errors\":{errors},\"fingerprint\":{fp},\"ns\":{ns}}}"

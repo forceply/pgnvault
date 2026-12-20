@@ -4,8 +4,8 @@ use std::ops::ControlFlow;
 
 use crate::fastscan::{
     TOKEN_DELIM_LUT, WS_LUT, find_brace_end_or_nul, find_nl_or_nul,
-    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_outer_special,
-    find_tag_quote_special,
+    find_p0_movetext_special_depth0, find_p0_movetext_special_nested, find_tag_fast_end,
+    find_tag_outer_special, find_tag_quote_special,
 };
 use crate::policy::{
     BudgetDimension, ByteSpan, CancelToken, CoverageLevel, CoverageReport, Diagnostic,
@@ -786,7 +786,7 @@ where
             continue;
         }
 
-        // Tag pair `[Name "Value"]`
+        // Tag pair `[Name "Value"]` — tight fast-skip loop across consecutive canonical tag lines
         if b == b'[' {
             if !in_record {
                 in_record = true;
@@ -797,6 +797,30 @@ where
                 rec_had_unclosed = false;
                 rav_depth = 0;
                 tag_count = 0;
+            }
+
+            // Fast-skip consecutive single-line canonical tags (`[Name "Value"]\n`) in one SIMD pass each
+            if cancel.is_none() {
+                while pos < total && input[pos] == b'[' && tag_count < max_tags {
+                    let (rel, odd_quotes) = find_tag_fast_end(&input[pos + 1..]);
+                    let stop = pos + 1 + rel;
+                    if stop < total && input[stop] == b']' && !odd_quotes {
+                        tag_count += 1;
+                        pos = stop + 1;
+                        rec_last_non_ws_end = pos;
+                        if pos < total && input[pos] == b'\r' {
+                            pos += 1;
+                        }
+                        if pos < total && input[pos] == b'\n' {
+                            pos += 1;
+                        }
+                    } else {
+                        break;
+                    }
+                }
+                if pos >= total || input[pos] != b'[' {
+                    continue;
+                }
             }
 
             tag_count += 1;
