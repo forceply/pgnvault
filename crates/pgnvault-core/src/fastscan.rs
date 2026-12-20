@@ -240,44 +240,13 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Auto-vectorized 16-byte SIMD scan inside `P0` movetext at `rav_depth == 0`.
+/// Fast LUT scan inside `P0` movetext at `rav_depth == 0`.
 /// Stops at `0x00`, `>= 0x80`, `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     let mut i = 0usize;
-
-    for chunk in bytes.chunks_exact(16) {
-        let arr: &[u8; 16] = chunk.try_into().unwrap();
-        let mut hit = false;
-        for &b in arr {
-            hit |= (b == 0)
-                | (b >= 0x80)
-                | (b == b'-')
-                | (b == b'*')
-                | (b == b'[')
-                | (b == b'{')
-                | (b == b';')
-                | (b == b'(')
-                | (b == b')')
-                | (b == b'%');
-        }
-        if hit {
-            for (k, &b) in arr.iter().enumerate() {
-                if b == 0
-                    || b >= 0x80
-                    || matches!(b, b'-' | b'*' | b'[' | b'{' | b';' | b'(' | b')' | b'%')
-                {
-                    return i + k;
-                }
-            }
-        }
-        i += 16;
-    }
-
     while i < bytes.len() {
-        let b = bytes[i];
-        if b == 0 || b >= 0x80 || matches!(b, b'-' | b'*' | b'[' | b'{' | b';' | b'(' | b')' | b'%')
-        {
+        if P0_DEPTH0_STOP_LUT[bytes[i] as usize] {
             return i;
         }
         i += 1;
@@ -285,43 +254,49 @@ pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
     bytes.len()
 }
 
-/// Auto-vectorized 16-byte SIMD scan inside `P0` movetext at `rav_depth > 0`.
+pub const P0_DEPTH0_STOP_LUT: [bool; 256] = {
+    let mut t = [false; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        if i == 0
+            || i >= 0x80
+            || matches!(
+                i as u8,
+                b'-' | b'*' | b'[' | b'{' | b';' | b'(' | b')' | b'%'
+            )
+        {
+            t[i] = true;
+        }
+        i += 1;
+    }
+    t
+};
+
+/// Fast LUT scan inside `P0` movetext at `rav_depth > 0`.
 /// Stops at `0x00`, `>= 0x80`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_nested(bytes: &[u8]) -> usize {
     let mut i = 0usize;
-
-    for chunk in bytes.chunks_exact(16) {
-        let arr: &[u8; 16] = chunk.try_into().unwrap();
-        let mut hit = false;
-        for &b in arr {
-            hit |= (b == 0)
-                | (b >= 0x80)
-                | (b == b'{')
-                | (b == b';')
-                | (b == b'(')
-                | (b == b')')
-                | (b == b'%');
-        }
-        if hit {
-            for (k, &b) in arr.iter().enumerate() {
-                if b == 0 || b >= 0x80 || matches!(b, b'{' | b';' | b'(' | b')' | b'%') {
-                    return i + k;
-                }
-            }
-        }
-        i += 16;
-    }
-
     while i < bytes.len() {
-        let b = bytes[i];
-        if b == 0 || b >= 0x80 || matches!(b, b'{' | b';' | b'(' | b')' | b'%') {
+        if P0_NESTED_STOP_LUT[bytes[i] as usize] {
             return i;
         }
         i += 1;
     }
     bytes.len()
 }
+
+pub const P0_NESTED_STOP_LUT: [bool; 256] = {
+    let mut t = [false; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        if i == 0 || i >= 0x80 || matches!(i as u8, b'{' | b';' | b'(' | b')' | b'%') {
+            t[i] = true;
+        }
+        i += 1;
+    }
+    t
+};
 
 /// Scan a tag name until whitespace, `'"'`, `']'`, or `0x00`.
 /// Returns `(index, has_non_ascii_before)`.
