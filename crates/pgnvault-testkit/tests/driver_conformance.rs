@@ -1823,3 +1823,76 @@ fn driver_commit_idempotent_replay_after_replace_record_and_delete() {
     assert_eq!(results[1], results[2]);
     assert_eq!(results[0].2, (true, 0, Vec::new()));
 }
+
+#[test]
+fn driver_mutation_insert_interaction_with_snapshot_exports() {
+    use chessdb::record::{Entity, Header};
+    use chessdb::write::{DurableBatchWriter, Mutation};
+    use pgnvault_core::writer::CanonicalWriterConfig;
+    use pgnvault_driver::DriverIngestConfig;
+
+    let orig = G12_TRANSPOSITION_CORPUS.to_vec();
+    let db =
+        PgnDatabase::from_bytes_with_config(orig.as_slice(), DriverIngestConfig::checkpointed(2))
+            .unwrap();
+    let snap0 = db.snapshot();
+    let pass0 = db.export_passthrough_for_snapshot(snap0).unwrap();
+    let canon0 = db
+        .export_canonical_for_snapshot(snap0, CanonicalWriterConfig::default())
+        .unwrap();
+
+    let base_header = db
+        .read(&Cancel::default(), |s| {
+            let mut scratch = ();
+            let rr = s.read_record(GameId(0), &mut scratch)?;
+            Ok::<_, chessdb::record::Error>(rr.record.game.header.clone())
+        })
+        .unwrap();
+
+    let inserted_game = Game {
+        header: Header {
+            id: GameId(777),
+            white: Entity {
+                id: None,
+                name: Some("InsertedExportWhite".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("InsertedExportBlack".into()),
+            },
+            ..base_header
+        },
+        start: Start::Standard,
+        line: Line {
+            initial_comments: Vec::new(),
+            moves: Vec::new(),
+        },
+    };
+
+    let receipt = db
+        .commit_batch(
+            snap0,
+            vec![Mutation::Insert(inserted_game)],
+            &Cancel::default(),
+        )
+        .unwrap();
+    assert_eq!(receipt.inserted, vec![GameId(2)]);
+    assert_eq!(db.len(), 3);
+
+    // Stale snapshot export still conflicts.
+    assert!(matches!(
+        db.export_passthrough_for_snapshot(snap0),
+        Err(chessdb::record::Error::Conflict)
+    ));
+
+    // Exports slice from immutable `source_bytes` spans, so newly inserted in-memory
+    // records are not yet materialized into passthrough or canonical PGN output.
+    let snap1 = db.snapshot();
+    let pass1 = db.export_passthrough_for_snapshot(snap1).unwrap();
+    let canon1 = db
+        .export_canonical_for_snapshot(snap1, CanonicalWriterConfig::default())
+        .unwrap();
+    assert_eq!(pass1, pass0);
+    assert_eq!(canon1, canon0);
+    assert_eq!(db.source_bytes(), orig.as_slice());
+}
