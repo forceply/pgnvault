@@ -241,6 +241,21 @@ pub fn find_tag_outer_special(bytes: &[u8]) -> usize {
 }
 
 /// Fast LUT scan inside `P0` movetext at `rav_depth == 0`.
+/// Stops at `0x00`, `-`, `*`, `[` (4-way stop: avoids 8-compare SIMD/LUT overhead).
+#[inline]
+pub fn find_p0_movetext_depth0_fast(bytes: &[u8]) -> usize {
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == 0 || b == b'-' || b == b'*' || b == b'[' {
+            return i;
+        }
+        i += 1;
+    }
+    bytes.len()
+}
+
+/// Fast LUT scan inside `P0` movetext at `rav_depth == 0`.
 /// Stops at `0x00`, `>= 0x80`, `-`, `*`, `[`, `{`, `;`, `(`, `)`, `%`.
 #[inline]
 pub fn find_p0_movetext_special_depth0(bytes: &[u8]) -> usize {
