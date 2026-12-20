@@ -849,4 +849,32 @@ fn driver_durable_and_idempotent_batch_writer_mutations() {
     // Deleting a missing game fails
     let bad_del = db.commit_batch(r1.snapshot, vec![Mutation::Delete(GameId(99))], &cancel);
     assert!(bad_del.is_err());
+
+    // Delete GameId(1) ("Gamma") and verify tombstone filtering across read_record & Q0 queries
+    let r3 = db
+        .commit_batch(r1.snapshot, vec![Mutation::Delete(GameId(1))], &cancel)
+        .unwrap();
+    assert_eq!(r3.snapshot.generation, r1.snapshot.generation + 1);
+
+    let q_gamma = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::White,
+        value: "Gamma".into(),
+        mode: TextMatch::Exact,
+    })));
+    let (gamma_count, gamma_ids, read_err) = db
+        .read(&cancel, |s| {
+            let c = s.query_count(&q_gamma)?;
+            let p = s.page(
+                &q_gamma,
+                &PageRequest::new(10).unwrap(),
+                Cancellation::default(),
+            )?;
+            let mut scratch = ();
+            let err = s.read_record(GameId(1), &mut scratch).unwrap_err();
+            Ok::<_, chessdb::record::Error>((c, p.ids, err))
+        })
+        .unwrap();
+    assert_eq!(gamma_count, 0);
+    assert!(gamma_ids.is_empty());
+    assert!(matches!(read_err, chessdb::record::Error::NotFound));
 }
