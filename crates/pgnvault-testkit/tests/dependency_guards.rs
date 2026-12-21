@@ -241,16 +241,32 @@ fn guard_publishable_crates_bundle_exact_license_and_notices() {
             "{crate_name} LICENSE drift"
         );
         assert_eq!(
-            std::fs::read(dir.join("THIRD_PARTY_NOTICES.md")).unwrap(),
-            root_notices,
-            "{crate_name} THIRD_PARTY_NOTICES drift"
-        );
-        assert_eq!(
             std::fs::read(dir.join("licenses/UltraChess-MIT.txt")).unwrap(),
             root_ultra,
             "{crate_name} UltraChess-MIT drift"
         );
-        if crate_name != "pgnvault-core" {
+        if crate_name == "pgnvault-core" {
+            let core_notice = std::fs::read_to_string(dir.join("THIRD_PARTY_NOTICES.md")).unwrap();
+            assert!(
+                core_notice.contains("UltraChess-MIT.txt")
+                    && core_notice.contains("flate2")
+                    && core_notice.contains("ruzstd"),
+                "pgnvault-core THIRD_PARTY_NOTICES.md missing required core notices"
+            );
+            assert!(
+                !core_notice.contains("ChessDB-NOTICE.txt"),
+                "pgnvault-core THIRD_PARTY_NOTICES.md must not link to omitted ChessDB-NOTICE.txt"
+            );
+            assert!(
+                !dir.join("licenses/ChessDB-NOTICE.txt").exists(),
+                "pgnvault-core should not bundle ChessDB-NOTICE.txt"
+            );
+        } else {
+            assert_eq!(
+                std::fs::read(dir.join("THIRD_PARTY_NOTICES.md")).unwrap(),
+                root_notices,
+                "{crate_name} THIRD_PARTY_NOTICES drift"
+            );
             assert_eq!(
                 std::fs::read(dir.join("licenses/ChessDB-NOTICE.txt")).unwrap(),
                 root_chessdb,

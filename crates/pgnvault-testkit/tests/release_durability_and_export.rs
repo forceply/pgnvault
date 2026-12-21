@@ -1127,3 +1127,427 @@ fn step2_parallel_splits_fake_headers_in_comments_and_forced_fallback_parity() {
     assert_eq!(par_f_replay, seq_f_replay);
     let _ = AtomicBool::new(false);
 }
+
+#[test]
+fn review_regression_concurrent_open_during_in_flight_commit_never_sweeps_pending_pgn() {
+    use std::time::Duration;
+
+    let orig =
+        b"[Event \"Race0\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    let fixture = TempDirFixture::new("open-race-sweep", orig);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    let mk_game = |name: &str| {
+        make_rich_game(
+            GameId(0),
+            name,
+            "Opp",
+            "Race",
+            Score::WhiteWin,
+            Start::Standard,
+            Line::default(),
+        )
+    };
+
+    // Commit gen 2 first
+    let r2 = db
+        .commit_batch(
+            db.snapshot(),
+            vec![Mutation::Insert(mk_game("Gen2"))],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(r2.snapshot.generation, 2);
+
+    // Pause commit gen 3 at AfterPgnRenameBeforeManifestWrite while a separate opener calls open_path
+    let reached_hook = Arc::new(AtomicBool::new(false));
+    let reached_clone = Arc::clone(&reached_hook);
+    db.set_commit_fault_hook(Some(Arc::new(move |pt| {
+        if pt == CommitFaultPoint::AfterPgnRenameBeforeManifestWrite {
+            reached_clone.store(true, Ordering::Release);
+            thread::sleep(Duration::from_millis(120));
+        }
+        Ok(())
+    })))
+    .unwrap();
+
+    let pgn_path = fixture.pgn_path.clone();
+    let reached_for_reader = Arc::clone(&reached_hook);
+    let reader_thread = thread::spawn(move || {
+        while !reached_for_reader.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(5));
+        }
+        PgnDatabase::open_path(&pgn_path, DriverIngestConfig::compact()).unwrap()
+    });
+
+    let r3 = db
+        .commit_batch(
+            r2.snapshot,
+            vec![Mutation::Insert(mk_game("Gen3"))],
+            &cancel,
+        )
+        .unwrap();
+    db.set_commit_fault_hook(None).unwrap();
+    assert_eq!(r3.snapshot.generation, 3);
+
+    let concurrent_db = reader_thread.join().unwrap();
+    assert!(
+        concurrent_db.snapshot().generation == 2 || concurrent_db.snapshot().generation == 3,
+        "concurrent open must see a valid generation"
+    );
+
+    // Reopening MUST succeed with gen 3 (gen-3.pgn was NEVER swept by concurrent open!)
+    let reopened = fixture.open(DriverIngestConfig::compact());
+    assert_eq!(reopened.snapshot(), r3.snapshot);
+    assert_eq!(reopened.len(), 3);
+
+    // Also verify ordinary open does NOT delete an unreferenced gen-99.pgn left on disk,
+    // while the next exclusive commit sweeps it cleanly.
+    let ws = default_workspace_dir(&fixture.pgn_path);
+    let orphan_gen = ws.join("gen-99.pgn");
+    std::fs::write(&orphan_gen, b"stale orphan").unwrap();
+    let _ = fixture.open(DriverIngestConfig::compact());
+    assert!(
+        orphan_gen.exists(),
+        "open_path must not delete files without exclusive write lock"
+    );
+    let _r4 = reopened
+        .commit_batch(
+            r3.snapshot,
+            vec![Mutation::Insert(mk_game("Gen4"))],
+            &cancel,
+        )
+        .unwrap();
+    assert!(
+        !orphan_gen.exists(),
+        "exclusive commit should sweep stale orphan gen-99.pgn"
+    );
+}
+
+#[test]
+fn review_regression_windows_manifest_bak_crash_recovers_generation_and_fails_closed_on_corrupt() {
+    let orig =
+        b"[Event \"WinBak\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    let fixture = TempDirFixture::new("win-bak", orig);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    let g2 = make_rich_game(
+        GameId(0),
+        "SurvivedBak",
+        "Black2",
+        "Gen2Evt",
+        Score::Draw,
+        Start::Standard,
+        Line::default(),
+    );
+    let key2 = MutationKey([0x55; 16]);
+    let r2 = db
+        .commit_idempotent(
+            db.snapshot(),
+            key2,
+            vec![Mutation::Insert(g2.clone())],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(r2.snapshot.generation, 2);
+
+    // Simulate Windows replace crash window: manifest.v1 moved to manifest.v1.bak before tmp rename
+    let ws = default_workspace_dir(&fixture.pgn_path);
+    let mp = ws.join("manifest.v1");
+    let bp = ws.join("manifest.v1.bak");
+    std::fs::rename(&mp, &bp).unwrap();
+    assert!(!mp.exists() && bp.exists());
+
+    // Reopen MUST recover gen 2 (NOT revert to gen 1 and NOT delete gen-2.pgn)
+    let recovered = fixture.open(DriverIngestConfig::compact());
+    assert_eq!(recovered.snapshot(), r2.snapshot);
+    assert_eq!(recovered.len(), 2);
+    assert!(ws.join("gen-2.pgn").exists());
+    // Idempotency receipt also survived via manifest.v1.bak
+    let replay = recovered
+        .commit_idempotent(
+            chessdb::query::Snapshot {
+                source: r2.snapshot.source,
+                generation: 1,
+            },
+            key2,
+            vec![Mutation::Insert(g2)],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(replay, r2);
+
+    // Subsequent commit succeeds, publishes manifest.v1, and sweeps manifest.v1.bak
+    let g3 = make_rich_game(
+        GameId(0),
+        "Gen3AfterBak",
+        "Black3",
+        "Gen3Evt",
+        Score::WhiteWin,
+        Start::Standard,
+        Line::default(),
+    );
+    let r3 = recovered
+        .commit_batch(r2.snapshot, vec![Mutation::Insert(g3)], &cancel)
+        .unwrap();
+    assert_eq!(r3.snapshot.generation, 3);
+    assert!(mp.exists());
+    assert!(!bp.exists());
+
+    // Corrupt manifest.v1.bak with manifest.v1 absent MUST fail closed with Error::Corrupt
+    std::fs::remove_file(&mp).unwrap();
+    std::fs::write(&bp, "corrupted manifest backup").unwrap();
+    let corrupt_err =
+        PgnDatabase::open_path(&fixture.pgn_path, DriverIngestConfig::compact()).unwrap_err();
+    assert!(matches!(corrupt_err, Error::Corrupt(_)));
+}
+
+#[test]
+fn review_regression_single_member_gzip_rejects_trailing_member_and_trailing_garbage() {
+    let g = "[Event \"GzipMember\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n\n";
+    let member_payload = g.repeat(400).into_bytes();
+    let mut enc1 = GzEncoder::new(Vec::new(), Compression::default());
+    enc1.write_all(&member_payload).unwrap();
+    let m1 = enc1.finish().unwrap();
+
+    let mut enc2 = GzEncoder::new(Vec::new(), Compression::fast());
+    enc2.write_all(&member_payload).unwrap();
+    let m2 = enc2.finish().unwrap();
+
+    let mut two_members = m1.clone();
+    two_members.extend_from_slice(&m2);
+
+    let opts = ParseOptions::default();
+
+    // Multi-member enabled -> 800 games, verified
+    let (p_multi, r_multi) = scan_gzip_stream_with_limits(
+        two_members.as_slice(),
+        &opts,
+        CompressionLimits {
+            allow_multi_member: true,
+            ..CompressionLimits::default()
+        },
+    );
+    assert!(r_multi.decoder_verified);
+    assert_eq!(p_multi.records.len(), 800);
+
+    // Single-member mode -> MUST reject second member (NOT silently certify 400 games!)
+    let (_, r_single) = scan_gzip_stream_with_limits(
+        two_members.as_slice(),
+        &opts,
+        CompressionLimits {
+            allow_multi_member: false,
+            ..CompressionLimits::default()
+        },
+    );
+    assert!(
+        !r_single.decoder_verified,
+        "single-member gzip must not certify a truncated two-member stream"
+    );
+    assert!(
+        r_single
+            .diagnostics
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::DecoderTruncatedOrCorrupt)
+    );
+
+    // Single-member mode with trailing garbage bytes -> MUST reject
+    let mut with_garbage = m1;
+    with_garbage.extend_from_slice(b"TRAILING_GARBAGE");
+    let (_, r_garb) = scan_gzip_stream_with_limits(
+        with_garbage.as_slice(),
+        &opts,
+        CompressionLimits {
+            allow_multi_member: false,
+            ..CompressionLimits::default()
+        },
+    );
+    assert!(!r_garb.decoder_verified);
+    assert!(
+        r_garb
+            .diagnostics
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::DecoderTruncatedOrCorrupt)
+    );
+}
+
+#[test]
+fn review_regression_sparse_tags_both_lost_and_reserved_record_kind_policy() {
+    // 1. Sparse game with absent White, Black, Site, Round, Event stays None across replace + reopen
+    let sparse_pgn = b"[Event \"SparseOnly\"]\n[Result \"*\"]\n\n1. e4 e5 *\n";
+    let fixture = TempDirFixture::new("sparse-sem", sparse_pgn);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    let mut game = db
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            Ok(s.read_record(GameId(0), &mut scratch)?.record.game)
+        })
+        .unwrap();
+    assert_eq!(game.header.white.name, None);
+    assert_eq!(game.header.black.name, None);
+    assert_eq!(game.header.site.name, None);
+    assert_eq!(game.header.round, None);
+
+    game.header.result = Fact::Value(Score::WhiteWin);
+    let r2 = db
+        .commit_batch(
+            db.snapshot(),
+            vec![Mutation::Replace(game.clone())],
+            &cancel,
+        )
+        .unwrap();
+
+    // Both passthrough and canonical exports + reopen preserve None (not Some("?"))
+    let pass = db.export_passthrough_for_snapshot(r2.snapshot).unwrap();
+    let canon = db
+        .export_canonical_for_snapshot(r2.snapshot, CanonicalWriterConfig::default())
+        .unwrap();
+    for check_db in [
+        fixture.open(DriverIngestConfig::compact()),
+        PgnDatabase::from_bytes_with_config(pass, DriverIngestConfig::compact()).unwrap(),
+        PgnDatabase::from_bytes_with_config(canon, DriverIngestConfig::compact()).unwrap(),
+    ] {
+        let g = check_db
+            .read(&cancel, |s| {
+                let mut scratch = ();
+                Ok(s.read_record(GameId(0), &mut scratch)?.record.game)
+            })
+            .unwrap();
+        assert_eq!(g.header.event.name.as_deref(), Some("SparseOnly"));
+        assert_eq!(g.header.white.name, None);
+        assert_eq!(g.header.black.name, None);
+        assert_eq!(g.header.site.name, None);
+        assert_eq!(g.header.round, None);
+        assert_eq!(g.header.result, Fact::Value(Score::WhiteWin));
+    }
+
+    // 2. Literal "?" in STR text tag is rejected on write
+    let mut bad_q = game.clone();
+    bad_q.header.site.name = Some("?".into());
+    assert!(matches!(
+        db.commit_batch(r2.snapshot, vec![Mutation::Replace(bad_q)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    // 3. Score::BothLost is rejected explicitly with Error::Unsupported
+    let mut both_lost = game;
+    both_lost.header.result = Fact::Value(Score::BothLost);
+    assert!(matches!(
+        db.commit_batch(r2.snapshot, vec![Mutation::Replace(both_lost)], &cancel),
+        Err(Error::Unsupported(_))
+    ));
+
+    // 4. Reserved PgnVaultRecordKind tag: Game/Analysis accepted, unknown value rejected with Error::Invalid
+    let valid_analysis = b"[Event \"A\"]\n[PgnVaultRecordKind \"Analysis\"]\n[Result \"*\"]\n\n*\n";
+    let db_an =
+        PgnDatabase::from_bytes(valid_analysis.as_slice(), ReplayConfig::default()).unwrap();
+    let kind = db_an
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            Ok(s.read_record(GameId(0), &mut scratch)?
+                .record
+                .attributes
+                .kind)
+        })
+        .unwrap();
+    assert_eq!(kind, RecordKind::Analysis);
+
+    let bad_kind = b"[Event \"A\"]\n[PgnVaultRecordKind \"UnknownKind\"]\n[Result \"*\"]\n\n*\n";
+    let err = PgnDatabase::from_bytes(bad_kind.as_slice(), ReplayConfig::default()).unwrap_err();
+    assert!(matches!(err, Error::Invalid(_)));
+}
+
+#[test]
+fn review_regression_passthrough_splice_preserves_bom_and_percent_across_generations() {
+    let orig: Vec<u8> = concat!(
+        "\u{FEFF}% file header escape\r\n",
+        "[Event \"G0\"]\r\n[Site \"S0\"]\r\n[Date \"2026.01.01\"]\r\n[Round \"1\"]\r\n[White \"W0\"]\r\n[Black \"B0\"]\r\n[Result \"1-0\"]\r\n\r\n1. e4 e5 1-0\r\n\r\n",
+        "[Event \"G1\"]\r\n[Site \"S1\"]\r\n[Date \"2026.01.02\"]\r\n[Round \"2\"]\r\n[White \"W1\"]\r\n[Black \"B1\"]\r\n[Result \"0-1\"]\r\n\r\n1. d4 d5 0-1\r\n"
+    )
+    .as_bytes()
+    .to_vec();
+    let leading = b"\xEF\xBB\xBF% file header escape\r\n";
+    let g1_exact = b"[Event \"G1\"]\r\n[Site \"S1\"]\r\n[Date \"2026.01.02\"]\r\n[Round \"2\"]\r\n[White \"W1\"]\r\n[Black \"B1\"]\r\n[Result \"0-1\"]\r\n\r\n1. d4 d5 0-1\r\n";
+
+    let fixture = TempDirFixture::new("splice-multi-gen", &orig);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    // Gen 2: Replace Game 0 -> leading BOM + % escape line AND untouched Game 1 CRLF bytes + trailer survive!
+    let repl0 = make_rich_game(
+        GameId(0),
+        "ReplacedW0",
+        "ReplacedB0",
+        "ReplacedG0",
+        Score::Draw,
+        Start::Standard,
+        Line::default(),
+    );
+    let r2 = db
+        .commit_batch(db.snapshot(), vec![Mutation::Replace(repl0)], &cancel)
+        .unwrap();
+    let pass2 = db.export_passthrough_for_snapshot(r2.snapshot).unwrap();
+    assert!(
+        pass2.starts_with(leading),
+        "leading BOM + % escape must survive Game 0 replacement"
+    );
+    assert!(
+        pass2.ends_with(g1_exact),
+        "untouched Game 1 CRLF bytes + trailer must survive Game 0 replacement"
+    );
+
+    // Reopen gen 2 and commit gen 3 (Insert Game 2) -> leading prefix AND untouched Game 1 CRLF bytes STILL survive!
+    let db2 = fixture.open(DriverIngestConfig::compact());
+    let ins2 = make_rich_game(
+        GameId(99),
+        "AddedW2",
+        "AddedB2",
+        "AddedG2",
+        Score::WhiteWin,
+        Start::Standard,
+        Line::default(),
+    );
+    let r3 = db2
+        .commit_batch(r2.snapshot, vec![Mutation::Insert(ins2)], &cancel)
+        .unwrap();
+    let pass3 = db2.export_passthrough_for_snapshot(r3.snapshot).unwrap();
+    assert!(
+        pass3.starts_with(leading),
+        "leading BOM + % escape must survive across reopen and gen 3 commit"
+    );
+    assert!(
+        pass3
+            .windows(g1_exact.len() - 2)
+            .any(|w| w == &g1_exact[..g1_exact.len() - 2]),
+        "untouched Game 1 CRLF record must survive across reopen and gen 3 commit"
+    );
+
+    // Delete Game 0 on a fresh fixture -> leading BOM + % escape AND Game 1 + trailer survive!
+    let fixture2 = TempDirFixture::new("splice-del-g0", &orig);
+    let db_del = fixture2.open(DriverIngestConfig::compact());
+    let rd = db_del
+        .commit_batch(
+            db_del.snapshot(),
+            vec![Mutation::Delete(GameId(0))],
+            &cancel,
+        )
+        .unwrap();
+    let pass_del = db_del.export_passthrough_for_snapshot(rd.snapshot).unwrap();
+    assert!(pass_del.starts_with(leading));
+    assert!(pass_del.ends_with(g1_exact));
+
+    // Duplicate tag policy: ErrorOnDuplicate explicitly rejects ambiguous duplicate tags
+    let dup_pgn =
+        b"[Event \"A\"]\n[White \"W1\"]\n[White \"W2\"]\n[Black \"B\"]\n[Result \"*\"]\n\n*\n";
+    let mut strict_dup = ReplayConfig::default();
+    strict_dup.parse_options.duplicate_tag_policy =
+        pgnvault_core::policy::DuplicateTagPolicy::ErrorOnDuplicate;
+    assert!(matches!(
+        PgnDatabase::from_bytes(dup_pgn.as_slice(), strict_dup),
+        Err(Error::Invalid(_))
+    ));
+}

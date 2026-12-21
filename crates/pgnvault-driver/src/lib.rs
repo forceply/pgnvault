@@ -368,6 +368,7 @@ struct DatabaseState {
     active_backing: Arc<[u8]>,
     active_count: usize,
     orig_record_count: usize,
+    leading_gap: ByteSpan,
     trailing_gap: ByteSpan,
     /// True once any mutation has been committed relative to the immutable original `source`.
     has_mutations: bool,
@@ -600,6 +601,11 @@ fn state_from_manifest(
         slots[idx] = Some(rec);
     }
 
+    let leading_gap = slots
+        .iter()
+        .flatten()
+        .next()
+        .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
     let active_count = manifest.active_ids.len();
     let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
     let board96_anchors = build_anchors_for_records(&slots, policy);
@@ -616,6 +622,7 @@ fn state_from_manifest(
         active_backing: Arc::from(active_bytes.into_boxed_slice()),
         active_count,
         orig_record_count: manifest.orig_record_count,
+        leading_gap,
         trailing_gap,
         has_mutations: manifest.generation > 1,
         mutated_ids,
@@ -638,6 +645,29 @@ fn export_passthrough_state<W: Write>(
     }
 
     let backing = state.active_backing.as_ref();
+    let has_active = state.records.iter().any(Option::is_some);
+    if !has_active {
+        return Ok(());
+    }
+
+    // Splice contract:
+    // - Leading file prefix (offset-0 UTF-8 BOM, pre-record `%` escape lines, leading trivia)
+    //   is file-owned and preserved whenever at least one active record exists, even if game 0
+    //   was replaced or deleted.
+    // - Untouched records retain their exact trimmed source bytes; adjacent untouched original
+    //   records retain their exact inter-record gap verbatim.
+    // - Mutated/inserted records serialize canonically with normalized `\n\n` boundaries.
+    // - Trailing file gap is preserved verbatim when the original last record remains untouched
+    //   at the end, and otherwise normalized to a single trailing `\n`.
+    if !state.leading_gap.is_empty()
+        && (state.leading_gap.end as usize) <= backing.len()
+        && state.leading_gap.start <= state.leading_gap.end
+    {
+        let lead = &backing[state.leading_gap.start as usize..state.leading_gap.end as usize];
+        out.write_all(lead)
+            .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
+    }
+
     let mut written_any = false;
     let mut last_byte_nl = false;
     let mut prev_untouched_id: Option<u64> = None;
@@ -652,8 +682,8 @@ fn export_passthrough_state<W: Write>(
             let end = rec.span.trimmed_range.end as usize;
             let gap_start = rec.span.preceding_gap.start as usize;
 
-            if !written_any && rec.id.0 == 0 && gap_start == 0 {
-                let slice = &backing[0..end];
+            if !written_any {
+                let slice = &backing[start..end];
                 out.write_all(slice)
                     .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
                 last_byte_nl = slice.ends_with(b"\n");
@@ -663,11 +693,9 @@ fn export_passthrough_state<W: Write>(
                     .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
                 last_byte_nl = slice.ends_with(b"\n");
             } else {
-                if written_any {
-                    let sep: &[u8] = if last_byte_nl { b"\n" } else { b"\n\n" };
-                    out.write_all(sep)
-                        .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
-                }
+                let sep: &[u8] = if last_byte_nl { b"\n" } else { b"\n\n" };
+                out.write_all(sep)
+                    .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
                 let slice = &backing[start..end];
                 out.write_all(slice)
                     .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
@@ -810,6 +838,9 @@ impl PgnDatabase {
         let source_hash = fingerprint_128(&vec);
 
         let (parsed, trailing_gap) = parse_bytes_to_records(&vec, &config)?;
+        let leading_gap = parsed
+            .first()
+            .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
         let orig_record_count = parsed.len();
         let active_count = parsed.len();
         let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
@@ -830,6 +861,7 @@ impl PgnDatabase {
                 active_backing: source_arc,
                 active_count,
                 orig_record_count,
+                leading_gap,
                 trailing_gap,
                 has_mutations: false,
                 mutated_ids: HashSet::new(),
@@ -897,10 +929,17 @@ impl PgnDatabase {
         let config = ingest.replay;
         let policy = ingest.snapshot_policy;
 
-        let state = if let Some((manifest, active_bytes)) = storage.load_manifest_if_present()? {
+        let loaded_manifest = {
+            let _read_lock = storage.acquire_read_lock_if_workspace_exists()?;
+            storage.load_manifest_if_present()?
+        };
+        let state = if let Some((manifest, active_bytes)) = loaded_manifest {
             state_from_manifest(&source_arc, active_bytes, &manifest, &config, policy)?
         } else {
             let (parsed, trailing_gap) = parse_bytes_to_records(&source_arc, &config)?;
+            let leading_gap = parsed
+                .first()
+                .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
             let orig_record_count = parsed.len();
             let active_count = parsed.len();
             let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
@@ -915,6 +954,7 @@ impl PgnDatabase {
                 active_backing: Arc::clone(&source_arc),
                 active_count,
                 orig_record_count,
+                leading_gap,
                 trailing_gap,
                 has_mutations: false,
                 mutated_ids: HashSet::new(),
@@ -1285,6 +1325,7 @@ impl PgnDatabase {
             active_backing: Arc::clone(&state_guard.active_backing),
             active_count,
             orig_record_count: state_guard.orig_record_count,
+            leading_gap: state_guard.leading_gap,
             trailing_gap: state_guard.trailing_gap,
             has_mutations: true,
             mutated_ids: mutated_ids.clone(),

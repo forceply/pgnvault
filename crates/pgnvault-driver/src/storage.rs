@@ -609,6 +609,16 @@ impl Drop for WriteLockGuard {
     }
 }
 
+pub(crate) struct ReadLockGuard {
+    file: File,
+}
+
+impl Drop for ReadLockGuard {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 pub fn default_workspace_dir(source_path: &Path) -> PathBuf {
     let mut os = source_path.as_os_str().to_os_string();
     os.push(".pgnvault");
@@ -635,8 +645,11 @@ fn atomic_replace(tmp_path: &Path, dst_path: &Path) -> Result<(), Error> {
         #[cfg(windows)]
         Err(_) => {
             // On Windows, fs::rename may fail if dst_path already exists.
-            // Backup existing manifest, rename tmp into place, then remove backup.
-            let bak = dst_path.with_extension("v1.bak");
+            // Move existing dst_path to `<dst>.bak` (recovered by `load_manifest_if_present`
+            // if a crash intervenes), rename tmp into place, then remove backup.
+            let mut bak_os = dst_path.as_os_str().to_os_string();
+            bak_os.push(".bak");
+            let bak = PathBuf::from(bak_os);
             let _ = fs::remove_file(&bak);
             if dst_path.exists() {
                 fs::rename(dst_path, &bak)
@@ -659,6 +672,10 @@ fn atomic_replace(tmp_path: &Path, dst_path: &Path) -> Result<(), Error> {
 impl FileStorage {
     pub fn manifest_path(&self) -> PathBuf {
         self.workspace_dir.join("manifest.v1")
+    }
+
+    pub fn manifest_backup_path(&self) -> PathBuf {
+        self.workspace_dir.join("manifest.v1.bak")
     }
 
     pub fn lock_path(&self) -> PathBuf {
@@ -684,11 +701,44 @@ impl FileStorage {
         Ok(WriteLockGuard { file })
     }
 
-    /// Sweep orphan temporary files left behind by interrupted pre-commit crashes.
-    pub fn sweep_orphans(&self, keep_active_pgn: Option<&str>) {
+    /// Acquire a shared OS lock on `write.lock` when the workspace directory already exists,
+    /// ensuring opens never race with an in-flight writer publishing or sweeping generations.
+    pub fn acquire_read_lock_if_workspace_exists(&self) -> Result<Option<ReadLockGuard>, Error> {
+        if !self.workspace_dir.exists() {
+            return Ok(None);
+        }
+        let lp = self.lock_path();
+        let file = match OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lp)
+        {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                if !lp.exists() {
+                    return Ok(None);
+                }
+                OpenOptions::new()
+                    .read(true)
+                    .open(&lp)
+                    .map_err(|err| Error::Io(format!("open read-only write.lock: {err}")))?
+            }
+            Err(e) => return Err(Error::Io(format!("open write.lock for read: {e}"))),
+        };
+        file.lock_shared()
+            .map_err(|e| Error::Io(format!("shared lock write.lock: {e}")))?;
+        Ok(Some(ReadLockGuard { file }))
+    }
+
+    /// Sweep orphan temporary files and superseded generations strictly while holding
+    /// the exclusive [`WriteLockGuard`]. Never called during read/open paths.
+    pub fn sweep_orphans(&self, _lock: &WriteLockGuard, keep_active_pgn: Option<&str>) {
         let Ok(entries) = fs::read_dir(&self.workspace_dir) else {
             return;
         };
+        let has_primary_manifest = self.manifest_path().exists();
         for entry in entries.flatten() {
             let name = entry.file_name();
             let s = name.to_string_lossy();
@@ -696,24 +746,35 @@ impl FileStorage {
             let is_stale_gen = s.starts_with("gen-")
                 && s.ends_with(".pgn")
                 && keep_active_pgn.is_none_or(|k| k != s.as_ref());
-            if is_tmp || is_stale_gen {
+            let is_stale_bak = has_primary_manifest && s == "manifest.v1.bak";
+            if is_tmp || is_stale_gen || is_stale_bak {
                 let _ = fs::remove_file(entry.path());
             }
         }
     }
 
+    /// Load and cryptographically verify the active manifest and its PGN generation.
+    ///
+    /// - Never deletes files (safe under both shared read lock and exclusive write lock).
+    /// - If `manifest.v1` is absent but `manifest.v1.bak` exists (Windows replace crash window),
+    ///   recovers from `manifest.v1.bak` and fails closed with `Error::Corrupt` if `.bak` is
+    ///   corrupted rather than silently reverting to generation 1.
     pub fn load_manifest_if_present(&self) -> Result<Option<(ManifestV1, Vec<u8>)>, Error> {
         let mp = self.manifest_path();
-        if !mp.exists() {
-            self.sweep_orphans(None);
+        let bp = self.manifest_backup_path();
+        let chosen = if mp.exists() {
+            mp
+        } else if bp.exists() {
+            bp
+        } else {
             return Ok(None);
-        }
-        let text =
-            fs::read_to_string(&mp).map_err(|e| Error::Io(format!("read manifest.v1: {e}")))?;
+        };
+        let text = fs::read_to_string(&chosen)
+            .map_err(|e| Error::Io(format!("read {}: {e}", chosen.display())))?;
         let manifest = ManifestV1::parse(&text)?;
         if manifest.source_sha256 != self.source_sha256 {
             return Err(Error::Corrupt(
-                "original PGN file digest no longer matches manifest.v1 source_sha256".into(),
+                "original PGN file digest no longer matches manifest source_sha256".into(),
             ));
         }
         let active_path = self.workspace_dir.join(&manifest.active_pgn);
@@ -730,7 +791,6 @@ impl FileStorage {
                 manifest.active_pgn
             )));
         }
-        self.sweep_orphans(Some(&manifest.active_pgn));
         Ok(Some((manifest, active_bytes)))
     }
 
@@ -825,7 +885,7 @@ impl FileStorage {
         sync_dir(&self.workspace_dir)?;
 
         // Best-effort cleanup of superseded gen-*.pgn files
-        self.sweep_orphans(Some(&manifest.active_pgn));
+        self.sweep_orphans(_lock, Some(&manifest.active_pgn));
 
         // Post-commit hook (for testing post-commit cancellation/faults)
         let _ = self.check_fault(CommitFaultPoint::AfterManifestPublish);

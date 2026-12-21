@@ -8,7 +8,7 @@
 use std::io::{self, BufRead, BufReader, Read};
 use std::ops::ControlFlow;
 
-use flate2::read::{GzDecoder, MultiGzDecoder};
+use flate2::bufread::{GzDecoder, MultiGzDecoder};
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 
@@ -68,8 +68,8 @@ fn read_retrying<R: Read>(reader: &mut R, buf: &mut [u8]) -> io::Result<usize> {
 }
 
 enum GzInner<R: Read> {
-    Multi(MultiGzDecoder<R>),
-    Single(GzDecoder<R>),
+    Multi(MultiGzDecoder<BufReader<R>>),
+    Single(GzDecoder<BufReader<R>>),
 }
 
 impl<R: Read> Read for GzInner<R> {
@@ -82,8 +82,8 @@ impl<R: Read> Read for GzInner<R> {
 }
 
 /// Streaming RFC 1952 gzip reader supporting stored, fixed, and dynamic DEFLATE blocks
-/// as well as multi-member streams, with strict CRC32 + ISIZE trailer verification and
-/// explicit decompressed-byte limits (`N08`, `G07`).
+/// as well as multi-member streams, with strict CRC32 + ISIZE trailer verification,
+/// single-member trailing-byte rejection, and explicit decompressed-byte limits (`N08`, `G07`).
 pub struct CertifiedGzipReader<R: Read> {
     inner: GzInner<R>,
     limits: CompressionLimits,
@@ -98,10 +98,11 @@ impl<R: Read> CertifiedGzipReader<R> {
     }
 
     pub fn with_limits(inner: R, limits: CompressionLimits) -> Self {
+        let buffered = BufReader::with_capacity(8192, inner);
         let gz = if limits.allow_multi_member {
-            GzInner::Multi(MultiGzDecoder::new(inner))
+            GzInner::Multi(MultiGzDecoder::new(buffered))
         } else {
-            GzInner::Single(GzDecoder::new(inner))
+            GzInner::Single(GzDecoder::new(buffered))
         };
         Self {
             inner: gz,
@@ -149,6 +150,30 @@ impl<R: Read> Read for CertifiedGzipReader<R> {
                         io::ErrorKind::InvalidData,
                         "empty or invalid gzip stream (missing header)",
                     ));
+                }
+                // In single-member mode, reject any unread trailing bytes or concatenated
+                // gzip members instead of silently truncating after member 1.
+                if let GzInner::Single(d) = &mut self.inner {
+                    let rem = loop {
+                        match d.get_mut().fill_buf() {
+                            Ok(b) => break b,
+                            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                            Err(e) => {
+                                self.corrupt = true;
+                                return Err(io::Error::new(
+                                    io::ErrorKind::InvalidData,
+                                    format!("gzip trailing-byte check failed: {e}"),
+                                ));
+                            }
+                        }
+                    };
+                    if !rem.is_empty() {
+                        self.corrupt = true;
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "trailing bytes or concatenated gzip member rejected when allow_multi_member is false",
+                        ));
+                    }
                 }
                 self.verified = true;
                 Ok(0)

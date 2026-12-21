@@ -316,7 +316,9 @@ fn result_strings(
         Fact::Value(Score::BlackWin) => Ok(("0-1", "0-1", GameTermination::BlackWins)),
         Fact::Value(Score::Draw) => Ok(("1/2-1/2", "1/2-1/2", GameTermination::Draw)),
         Fact::Value(Score::Unfinished) => Ok(("*", "*", GameTermination::Star)),
-        Fact::Value(Score::BothLost) => Ok(("0-0", "*", GameTermination::Star)),
+        Fact::Value(Score::BothLost) => Err(Error::Unsupported(
+            "Score::BothLost (0-0) cannot be unambiguously represented in standard PGN movetext",
+        )),
         Fact::Missing => Ok(("?", "*", GameTermination::Star)),
         Fact::Value(_) => Err(Error::Unsupported(
             "score variant cannot be represented in PGN",
@@ -341,12 +343,24 @@ pub(crate) fn validate_and_index_record(
     // Validate tags and scalar facts before mutating any state.
     let (_res_tag, _res_term, term_enum) = result_strings(record.game.header.result)?;
     let _ = format_partial_date(record.game.header.date)?;
+    for (field, opt) in [
+        ("Event", record.game.header.event.name.as_deref()),
+        ("Site", record.game.header.site.name.as_deref()),
+        ("Round", record.game.header.round.as_deref()),
+        ("White", record.game.header.white.name.as_deref()),
+        ("Black", record.game.header.black.name.as_deref()),
+    ] {
+        if let Some(val) = opt {
+            let trimmed = val.trim();
+            if trimmed.is_empty() || trimmed == "?" {
+                return Err(Error::Invalid(format!(
+                    "STR tag `{field}` value `{val}` collides with PGN unknown/absent sentinel; use None instead"
+                )));
+            }
+            let _ = escape_pgn_tag_value(val)?;
+        }
+    }
     for opt in [
-        record.game.header.event.name.as_deref(),
-        record.game.header.site.name.as_deref(),
-        record.game.header.round.as_deref(),
-        record.game.header.white.name.as_deref(),
-        record.game.header.black.name.as_deref(),
         record.game.header.eco.as_deref(),
         record.attributes.annotator.as_deref(),
         record.attributes.source.as_deref(),

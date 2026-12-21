@@ -1085,10 +1085,14 @@ pub(crate) fn compute_stats_checked(
             CLS_LBRACK => {
                 // If already in movetext at depth 0, previous record ended Incomplete
                 if in_record && in_movetext && rav_depth == 0 {
+                    let mut rec_end = pos;
+                    while rec_end > 0 && WS_LUT[input[rec_end - 1] as usize] {
+                        rec_end -= 1;
+                    }
                     let id = RecordId(next_record_id);
                     report.diagnostics.push(Diagnostic {
                         record_id: Some(id),
-                        span: ByteSpan::new(pos as u64, pos as u64),
+                        span: ByteSpan::new(rec_end as u64, rec_end as u64),
                         kind: DiagnosticKind::IncompleteRecord,
                         detail: "record ended before next tag without game termination marker"
                             .into(),
@@ -1861,9 +1865,13 @@ pub(crate) fn compute_stats_checked(
             rec_had_unclosed = true;
         }
         if !rec_had_unclosed {
+            let mut rec_end = pos;
+            while rec_end > 0 && WS_LUT[input[rec_end - 1] as usize] {
+                rec_end -= 1;
+            }
             report.diagnostics.push(Diagnostic {
                 record_id: Some(id),
-                span: ByteSpan::new(pos as u64, pos as u64),
+                span: ByteSpan::new(rec_end as u64, rec_end as u64),
                 kind: DiagnosticKind::IncompleteRecord,
                 detail: "record ended at EOF without game termination marker".into(),
             });
