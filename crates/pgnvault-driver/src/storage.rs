@@ -1,22 +1,26 @@
-//! File-backed atomic durable commit, recovery, and persisted idempotency protocol.
+//! File-backed lock-coordinated two-phase commit, recovery, and persisted idempotency protocol.
 //!
 //! Protocol (`manifest.v1` + `gen-<G>.pgn`):
 //! - The original backing `.pgn` file is NEVER modified (source immutability).
 //! - Active committed state lives inside an adjacent workspace directory (by default
 //!   `<pgn_path>.pgnvault/`) containing:
-//!   - `write.lock`: cross-process OS advisory lock (`std::fs::File::lock()`).
+//!   - `write.lock`: cross-process OS advisory lock (`File::lock()` for commits,
+//!     `File::lock_shared()` for opens).
 //!   - `gen-<G>.pgn`: complete interoperable PGN snapshot for generation `G`
 //!     (written via temp file + `sync_all()` + rename).
 //!   - `manifest.v1`: minimal versioned, SHA-256-checksummed metadata linking
 //!     original source SHA-256, current generation, active PGN filename + SHA-256,
 //!     stable `GameId` slot mapping (`active_ids`, `mutated_ids`, `next_game_id`),
 //!     and bounded persisted idempotency receipts (written via temp file +
-//!     `sync_all()` + atomic replace).
-//! - Crash before `manifest.v1` publish leaves the previous committed generation
-//!   intact and orphan `*.tmp.*` / unreferenced `gen-*.pgn` files are ignored and
-//!   swept on reopen.
-//! - Crash after `manifest.v1` publish recovers the complete committed generation
-//!   and its acknowledged receipts deterministically.
+//!     `sync_all()` + rename; on Windows fallback, preserves `manifest.v1.bak`
+//!     until the replacement succeeds).
+//! - Process interruption before `manifest.v1` publish leaves the last acknowledged
+//!   generation readable (via `manifest.v1`, or `manifest.v1.bak` if interrupted during
+//!   Windows backup-replace). Orphan `*.tmp.*` / superseded `gen-*.pgn` / stale
+//!   `manifest.v1.bak` files are swept strictly while holding the exclusive write lock.
+//! - Scope note: file writes call `sync_all()` (plus workspace directory `sync_all()` on
+//!   Unix; Windows does not expose portable directory `fsync` here). Recovery is verified
+//!   against process-crash and fault-injection checkpoints, not hardware power-loss tests.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
@@ -65,9 +69,15 @@ pub enum CommitFaultPoint {
     AfterPgnTempWriteBeforeRename,
     /// Fail after renaming `gen-<G>.pgn` into place, before writing `manifest.v1.tmp`.
     AfterPgnRenameBeforeManifestWrite,
-    /// Fail after writing `manifest.v1.tmp` before atomic publish to `manifest.v1`.
+    /// Fail after writing `manifest.v1.tmp` before publishing `manifest.v1`.
     AfterManifestTempWriteBeforePublish,
-    /// Triggered strictly AFTER `manifest.v1` has been durably published (for testing
+    /// Fail after moving `manifest.v1` -> `manifest.v1.bak` and before renaming
+    /// `manifest.v1.tmp` -> `manifest.v1` (models Windows backup-replace interruption).
+    AfterManifestBackupBeforePublish,
+    /// Fail when renaming `manifest.v1.tmp` -> `manifest.v1` during backup-replace
+    /// (models Windows replacement or retry failure while preserving the backup).
+    DuringManifestReplaceFailure,
+    /// Triggered strictly AFTER `manifest.v1` has been published (for testing
     /// post-commit crash / cancellation behavior).
     AfterManifestPublish,
 }
@@ -639,33 +649,96 @@ fn sync_dir(dir: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn atomic_replace(tmp_path: &Path, dst_path: &Path) -> Result<(), Error> {
+fn backup_path_for(dst_path: &Path) -> PathBuf {
+    let mut bak_os = dst_path.as_os_str().to_os_string();
+    bak_os.push(".bak");
+    PathBuf::from(bak_os)
+}
+
+/// Replace `dst_path` with `tmp_path` while NEVER discarding a sole surviving `<dst>.bak`.
+///
+/// Safety invariant:
+/// - If `dst_path` exists, we only remove a stale `<dst>.bak` *before* moving `dst_path -> bak`
+///   (while `dst_path` itself is still intact on disk).
+/// - If `dst_path` is absent (for example, retrying after an interruption left only `manifest.v1.bak`),
+///   `<dst>.bak` is NEVER deleted before `tmp_path -> dst_path` succeeds.
+/// - On replacement failure, we attempt best-effort rollback `bak -> dst_path` and never delete `bak`,
+///   so the last acknowledged manifest remains readable via either `dst_path` or `<dst>.bak`.
+#[cfg(windows)]
+fn remove_file_clearing_readonly(path: &Path) -> std::io::Result<()> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            if let Ok(meta) = fs::metadata(path) {
+                let mut perms = meta.permissions();
+                if perms.readonly() {
+                    #[allow(clippy::permissions_set_readonly_false)]
+                    perms.set_readonly(false);
+                    let _ = fs::set_permissions(path, perms);
+                    return fs::remove_file(path);
+                }
+            }
+            Err(e)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+#[cfg(not(windows))]
+fn remove_file_clearing_readonly(path: &Path) -> std::io::Result<()> {
+    fs::remove_file(path)
+}
+
+fn replace_via_backup<F>(tmp_path: &Path, dst_path: &Path, check_fault: F) -> Result<(), Error>
+where
+    F: Fn(CommitFaultPoint) -> Result<(), Error>,
+{
+    let bak = backup_path_for(dst_path);
+
+    if dst_path.exists() {
+        if bak.exists() {
+            remove_file_clearing_readonly(&bak)
+                .map_err(|e| Error::Io(format!("remove stale backup `{}`: {e}", bak.display())))?;
+        }
+        fs::rename(dst_path, &bak)
+            .map_err(|e| Error::Io(format!("backup existing `{}`: {e}", dst_path.display())))?;
+    }
+
+    check_fault(CommitFaultPoint::AfterManifestBackupBeforePublish)?;
+
+    if let Err(err) = check_fault(CommitFaultPoint::DuringManifestReplaceFailure) {
+        if !dst_path.exists() && bak.exists() {
+            let _ = fs::rename(&bak, dst_path);
+        }
+        return Err(err);
+    }
+
+    if let Err(e) = fs::rename(tmp_path, dst_path) {
+        if !dst_path.exists() && bak.exists() {
+            let _ = fs::rename(&bak, dst_path);
+        }
+        return Err(Error::Io(format!(
+            "replace `{}` failed: {e}",
+            dst_path.display()
+        )));
+    }
+
+    if bak.exists() {
+        let _ = remove_file_clearing_readonly(&bak);
+    }
+    Ok(())
+}
+
+fn replace_file(tmp_path: &Path, dst_path: &Path) -> Result<(), Error> {
     match fs::rename(tmp_path, dst_path) {
         Ok(()) => Ok(()),
         #[cfg(windows)]
-        Err(_) => {
-            // On Windows, fs::rename may fail if dst_path already exists.
-            // Move existing dst_path to `<dst>.bak` (recovered by `load_manifest_if_present`
-            // if a crash intervenes), rename tmp into place, then remove backup.
-            let mut bak_os = dst_path.as_os_str().to_os_string();
-            bak_os.push(".bak");
-            let bak = PathBuf::from(bak_os);
-            let _ = fs::remove_file(&bak);
-            if dst_path.exists() {
-                fs::rename(dst_path, &bak)
-                    .map_err(|e| Error::Io(format!("backup existing manifest: {e}")))?;
-            }
-            if let Err(e) = fs::rename(tmp_path, dst_path) {
-                if bak.exists() {
-                    let _ = fs::rename(&bak, dst_path);
-                }
-                return Err(Error::Io(format!("atomic replace failed: {e}")));
-            }
-            let _ = fs::remove_file(&bak);
-            Ok(())
-        }
+        Err(_) => replace_via_backup(tmp_path, dst_path, |_| Ok(())),
         #[cfg(not(windows))]
-        Err(e) => Err(Error::Io(format!("atomic rename failed: {e}"))),
+        Err(e) => Err(Error::Io(format!(
+            "rename `{}` failed: {e}",
+            dst_path.display()
+        ))),
     }
 }
 
@@ -744,11 +817,11 @@ impl FileStorage {
             let s = name.to_string_lossy();
             let is_tmp = s.contains(".tmp.");
             let is_stale_gen = s.starts_with("gen-")
-                && s.ends_with(".pgn")
+                && (s.ends_with(".pgn") || s.ends_with(".pgn.bak"))
                 && keep_active_pgn.is_none_or(|k| k != s.as_ref());
             let is_stale_bak = has_primary_manifest && s == "manifest.v1.bak";
             if is_tmp || is_stale_gen || is_stale_bak {
-                let _ = fs::remove_file(entry.path());
+                let _ = remove_file_clearing_readonly(&entry.path());
             }
         }
     }
@@ -769,9 +842,12 @@ impl FileStorage {
         } else {
             return Ok(None);
         };
-        let text = fs::read_to_string(&chosen)
-            .map_err(|e| Error::Io(format!("read {}: {e}", chosen.display())))?;
-        let manifest = ManifestV1::parse(&text)?;
+        let bytes =
+            fs::read(&chosen).map_err(|e| Error::Io(format!("read {}: {e}", chosen.display())))?;
+        let text = std::str::from_utf8(&bytes).map_err(|e| {
+            Error::Corrupt(format!("{} contains invalid UTF-8: {e}", chosen.display()))
+        })?;
+        let manifest = ManifestV1::parse(text)?;
         if manifest.source_sha256 != self.source_sha256 {
             return Err(Error::Corrupt(
                 "original PGN file digest no longer matches manifest source_sha256".into(),
@@ -794,6 +870,10 @@ impl FileStorage {
         Ok(Some((manifest, active_bytes)))
     }
 
+    fn has_fault_hook(&self) -> bool {
+        self.fault_hook.read().is_ok_and(|guard| guard.is_some())
+    }
+
     fn check_fault(&self, point: CommitFaultPoint) -> Result<(), Error> {
         if let Ok(guard) = self.fault_hook.read()
             && let Some(hook) = guard.as_ref()
@@ -801,6 +881,19 @@ impl FileStorage {
             hook(point)?;
         }
         Ok(())
+    }
+
+    fn publish_manifest(&self, tmp_path: &Path, dst_path: &Path) -> Result<(), Error> {
+        if self.has_fault_hook() {
+            return replace_via_backup(tmp_path, dst_path, |pt| self.check_fault(pt));
+        }
+        match fs::rename(tmp_path, dst_path) {
+            Ok(()) => Ok(()),
+            #[cfg(windows)]
+            Err(_) => replace_via_backup(tmp_path, dst_path, |pt| self.check_fault(pt)),
+            #[cfg(not(windows))]
+            Err(e) => Err(Error::Io(format!("publish manifest rename failed: {e}"))),
+        }
     }
 
     pub fn set_fault_hook(&self, hook: Option<CommitFaultCallback>) {
@@ -858,7 +951,7 @@ impl FileStorage {
                 .map_err(|e| Error::Io(format!("fsync temp PGN: {e}")))?;
         }
 
-        atomic_replace(&pgn_tmp, &pgn_dst)?;
+        replace_file(&pgn_tmp, &pgn_dst)?;
         sync_dir(&self.workspace_dir)?;
 
         self.check_fault(CommitFaultPoint::AfterPgnRenameBeforeManifestWrite)?;
@@ -881,7 +974,7 @@ impl FileStorage {
         self.check_fault(CommitFaultPoint::AfterManifestTempWriteBeforePublish)?;
 
         // === COMMIT BOUNDARY ===
-        atomic_replace(&manifest_tmp, &self.manifest_path())?;
+        self.publish_manifest(&manifest_tmp, &self.manifest_path())?;
         sync_dir(&self.workspace_dir)?;
 
         // Best-effort cleanup of superseded gen-*.pgn files

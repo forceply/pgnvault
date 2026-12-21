@@ -387,9 +387,10 @@ struct DatabaseState {
 ///   [`PgnDatabase::from_reader`] are strictly read-only (`max_batch_size() == None`,
 ///   mutating calls return `Error::ReadOnly`) and never claim false durability.
 /// - File-backed handles opened via [`PgnDatabase::open_path`] or
-///   [`PgnDatabase::open_with_workspace`] support durable, atomic, crash-recoverable,
+///   [`PgnDatabase::open_with_workspace`] support lock-coordinated, two-phase durable
 ///   and idempotent batch commits (`DurableBatchWriter` / `IdempotentBatchWriter`)
-///   while leaving the original `.pgn` file completely unchanged.
+///   verified against process-crash and fault-injection checkpoints while leaving the
+///   original `.pgn` file completely unchanged.
 #[derive(Clone, Debug)]
 pub struct PgnDatabase {
     source: Arc<[u8]>,
@@ -570,6 +571,20 @@ fn parse_bytes_to_records(
     Ok((records, partition.trailing_gap))
 }
 
+/// Compute the file-owned leading prefix span inside the immutable original `source` bytes
+/// (offset-0 UTF-8 BOM, pre-record `%` escape lines, and leading trivia).
+fn source_leading_gap(source: &[u8], options: &pgnvault_core::scan::ParseOptions) -> ByteSpan {
+    let mut lead = ByteSpan::new(0, 0);
+    let mut saw_record = false;
+    let (trailing_gap, _) =
+        pgnvault_core::scan::scan_partition_with_observer(source, options, |span| {
+            lead = span.preceding_gap;
+            saw_record = true;
+            std::ops::ControlFlow::Break(())
+        });
+    if saw_record { lead } else { trailing_gap }
+}
+
 fn state_from_manifest(
     source_bytes: &Arc<[u8]>,
     active_bytes: Vec<u8>,
@@ -601,17 +616,15 @@ fn state_from_manifest(
         slots[idx] = Some(rec);
     }
 
-    let leading_gap = slots
-        .iter()
-        .flatten()
-        .next()
-        .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
+    // Anchor the file-owned leading prefix (offset-0 BOM + pre-record `%` lines + trivia)
+    // to the immutable original `source_bytes` so passthrough export is independent of
+    // reopening—even across `delete-all` -> reopen -> `insert`.
+    let leading_gap = source_leading_gap(source_bytes, &replay_config.parse_options);
     let active_count = manifest.active_ids.len();
     let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
     let board96_anchors = build_anchors_for_records(&slots, policy);
     let receipt_index = FileStorage::build_receipt_map(&manifest.receipts);
     let mutated_ids = FileStorage::mutated_set(&manifest.mutated_ids);
-    let _ = source_bytes;
 
     Ok(DatabaseState {
         snapshot: Snapshot {
@@ -660,10 +673,10 @@ fn export_passthrough_state<W: Write>(
     // - Trailing file gap is preserved verbatim when the original last record remains untouched
     //   at the end, and otherwise normalized to a single trailing `\n`.
     if !state.leading_gap.is_empty()
-        && (state.leading_gap.end as usize) <= backing.len()
+        && (state.leading_gap.end as usize) <= source.len()
         && state.leading_gap.start <= state.leading_gap.end
     {
-        let lead = &backing[state.leading_gap.start as usize..state.leading_gap.end as usize];
+        let lead = &source[state.leading_gap.start as usize..state.leading_gap.end as usize];
         out.write_all(lead)
             .map_err(|e| Error::Io(format!("passthrough export write failed: {e}")))?;
     }
@@ -840,7 +853,7 @@ impl PgnDatabase {
         let (parsed, trailing_gap) = parse_bytes_to_records(&vec, &config)?;
         let leading_gap = parsed
             .first()
-            .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
+            .map_or(trailing_gap, |r| r.span.preceding_gap);
         let orig_record_count = parsed.len();
         let active_count = parsed.len();
         let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
@@ -939,7 +952,7 @@ impl PgnDatabase {
             let (parsed, trailing_gap) = parse_bytes_to_records(&source_arc, &config)?;
             let leading_gap = parsed
                 .first()
-                .map_or(ByteSpan::new(0, 0), |r| r.span.preceding_gap);
+                .map_or(trailing_gap, |r| r.span.preceding_gap);
             let orig_record_count = parsed.len();
             let active_count = parsed.len();
             let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();

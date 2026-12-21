@@ -91,6 +91,12 @@ pub fn c01_expected_partition() -> PartitionSummary {
             },
         ],
         trailing_gap: ByteSpan::new(total, total),
+        scan_report: pgnvault_core::policy::CoverageReport {
+            consumed_bytes: total,
+            committed_records: 2,
+            decoder_verified: true,
+            ..Default::default()
+        },
     }
 }
 

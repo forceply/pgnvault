@@ -6,7 +6,7 @@
 
 use std::thread;
 
-use crate::policy::{CoverageReport, ParseMode, RecordId};
+use crate::policy::{CoverageReport, DiagnosticKind, ParseMode, RecordId};
 use crate::replay::{ReplayConfig, ReplayedRecord, replay_record};
 use crate::scan::{ParseOptions, PartitionSummary, scan_partition};
 use crate::stats::{StatsCounters, compute_stats_checked, count_record_stats};
@@ -69,6 +69,22 @@ pub enum ParallelMode {
     Preindexed,
 }
 
+/// Execution path taken by [`parallel_stats_with_trace`] or [`parallel_replay_with_trace`].
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ParallelExecutionPath {
+    /// Single-worker sequential path (or `OneShot` input below speculative split threshold).
+    Sequential,
+    /// Multi-worker `OneShot` verified speculative split path (no full pre-scan).
+    SpeculativeOneShot,
+    /// Multi-worker `OneShot` fallback path taken after speculative split verification failed.
+    FallbackAfterSpeculative,
+    /// Multi-worker `Preindexed` path using the caller-supplied [`PartitionSummary`].
+    Preindexed,
+    /// Exact single-pass sequential fallback triggered by structurally malformed input
+    /// to guarantee exact strict/tolerant diagnostic parity with `compute_stats`.
+    MalformedSequentialFallback,
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ParallelConfig {
     pub mode: ParallelMode,
@@ -84,18 +100,49 @@ impl Default for ParallelConfig {
     }
 }
 
+fn scan_report_has_non_incomplete_errors(report: &CoverageReport) -> bool {
+    if !report.decoder_verified
+        || report.error_records > 0
+        || report.cancelled
+        || report.observer_stopped
+    {
+        return true;
+    }
+    report.diagnostics.iter().any(|d| {
+        !matches!(
+            d.kind,
+            DiagnosticKind::IncompleteRecord | DiagnosticKind::UnclosedVariation
+        )
+    })
+}
+
 /// Compute seven-counter statistics in parallel across `config.workers` threads (`N10`, `P8`).
 ///
-/// Produces bit-identical [`StatsCounters`] and [`CoverageReport`] regardless of worker count.
+/// Produces bit-identical [`StatsCounters`] and [`CoverageReport`] regardless of worker count
+/// or scheduling mode (`OneShot` vs `Preindexed`).
 pub fn parallel_stats(
     input: &[u8],
     config: ParallelConfig,
     options: &ParseOptions,
     preindexed: Option<&PartitionSummary>,
 ) -> (StatsCounters, CoverageReport) {
+    let (counters, report, _) = parallel_stats_with_trace(input, config, options, preindexed);
+    (counters, report)
+}
+
+/// Like [`parallel_stats`], also returning the [`ParallelExecutionPath`] actually taken.
+pub fn parallel_stats_with_trace(
+    input: &[u8],
+    config: ParallelConfig,
+    options: &ParseOptions,
+    preindexed: Option<&PartitionSummary>,
+) -> (StatsCounters, CoverageReport, ParallelExecutionPath) {
     if config.workers <= 1 && (config.mode == ParallelMode::OneShot || preindexed.is_none()) {
-        return crate::stats::compute_stats(input, options);
+        let (st, rep) = crate::stats::compute_stats(input, options);
+        return (st, rep, ParallelExecutionPath::Sequential);
     }
+
+    let mut took_speculative_fallback = false;
 
     // Zero-pre-scan verified speculative parallel path for OneShot multi-worker stats:
     // eliminates the serial P0 partition bottleneck while guaranteeing 100% bit-identity.
@@ -130,32 +177,46 @@ pub fn parallel_stats(
                 total.add_assign(st);
                 report.committed_records += rep.committed_records;
             }
-            return (total, report);
+            return (total, report, ParallelExecutionPath::SpeculativeOneShot);
         }
+        took_speculative_fallback = true;
     }
 
     let owned_partition;
-    let (partition, mut report) = match (config.mode, preindexed) {
+    let (partition, mut report, base_path) = match (config.mode, preindexed) {
         (ParallelMode::Preindexed, Some(p)) => {
-            let r = CoverageReport {
-                consumed_bytes: p.total_bytes,
-                committed_records: p.records.len() as u64,
-                decoder_verified: true,
-                ..Default::default()
-            };
-            (p, r)
+            (p, p.scan_report.clone(), ParallelExecutionPath::Preindexed)
         }
         _ => {
             let (p, r) = scan_partition(input, options);
             owned_partition = p;
-            (&owned_partition, r)
+            let path = if took_speculative_fallback {
+                ParallelExecutionPath::FallbackAfterSpeculative
+            } else {
+                ParallelExecutionPath::Sequential
+            };
+            (&owned_partition, r, path)
         }
     };
+
+    // If the scan stage encountered structural errors (unclosed tag/comment, unexpected ')',
+    // non-leading BOM, NUL, budget exceeded, cancellation), delegate to single-pass
+    // `compute_stats` so strict halting, consumed_bytes, and diagnostic ordering match 100%
+    // without duplicate diagnostics or missed strict stops.
+    if scan_report_has_non_incomplete_errors(&report) {
+        let (st, exact_rep) = crate::stats::compute_stats(input, options);
+        let path = if took_speculative_fallback {
+            ParallelExecutionPath::FallbackAfterSpeculative
+        } else {
+            ParallelExecutionPath::MalformedSequentialFallback
+        };
+        return (st, exact_rep, path);
+    }
 
     let workers = config.workers.max(1);
     let n = partition.records.len();
     if n == 0 {
-        return (StatsCounters::default(), report);
+        return (StatsCounters::default(), report, base_path);
     }
 
     let chunk_size = n.div_ceil(workers);
@@ -194,6 +255,22 @@ pub fn parallel_stats(
         }
     });
 
+    // If any record raised a record-level diagnostic/error (e.g., MalformedTag, InvalidUtf8,
+    // invalid numeric NAG, or MovesPerRecord budget), fall back to exact single-pass
+    // `compute_stats` so strict early-halt and diagnostic ordering remain identical.
+    let worker_had_issues = chunk_results
+        .iter()
+        .any(|(_, diags, errs)| !diags.is_empty() || *errs > 0);
+    if worker_had_issues {
+        let (st, exact_rep) = crate::stats::compute_stats(input, options);
+        let path = if took_speculative_fallback {
+            ParallelExecutionPath::FallbackAfterSpeculative
+        } else {
+            ParallelExecutionPath::MalformedSequentialFallback
+        };
+        return (st, exact_rep, path);
+    }
+
     // Deterministic ordered merge by RecordId
     let mut total = StatsCounters::default();
     for (st, diags, errs) in chunk_results {
@@ -202,7 +279,7 @@ pub fn parallel_stats(
         report.error_records += errs;
     }
 
-    (total, report)
+    (total, report, base_path)
 }
 
 /// Replay all records in parallel across `config.workers` threads, merging in exact `RecordId` order (`N10`, `P8`).
@@ -212,6 +289,19 @@ pub fn parallel_replay(
     replay_cfg: &ReplayConfig,
     preindexed: Option<&PartitionSummary>,
 ) -> (Vec<ReplayedRecord>, CoverageReport) {
+    let (records, report, _) = parallel_replay_with_trace(input, config, replay_cfg, preindexed);
+    (records, report)
+}
+
+/// Like [`parallel_replay`], also returning the [`ParallelExecutionPath`] actually taken.
+pub fn parallel_replay_with_trace(
+    input: &[u8],
+    config: ParallelConfig,
+    replay_cfg: &ReplayConfig,
+    preindexed: Option<&PartitionSummary>,
+) -> (Vec<ReplayedRecord>, CoverageReport, ParallelExecutionPath) {
+    let mut took_speculative_fallback = false;
+
     // Zero-pre-scan verified speculative parallel path for OneShot multi-worker replay:
     // partitions and replays each chunk in parallel on the same worker, keeping slices hot in cache.
     if config.mode == ParallelMode::OneShot
@@ -264,15 +354,19 @@ pub fn parallel_replay(
 
         if chunk_outputs.iter().all(|(clean, _, _)| *clean) {
             let total_recs: usize = chunk_outputs.iter().map(|(_, _, v)| v.len()).sum();
+            let total_committed: u64 = chunk_outputs
+                .iter()
+                .map(|(_, prep, _)| prep.committed_records)
+                .sum();
             let mut merged = Vec::with_capacity(total_recs);
             let mut report = CoverageReport {
                 consumed_bytes: input.len() as u64,
+                committed_records: total_committed,
                 decoder_verified: true,
                 ..Default::default()
             };
             let mut next_id = 0u64;
-            for (_, prep, chunk) in chunk_outputs {
-                report.committed_records += prep.committed_records;
+            for (_, _, chunk) in chunk_outputs {
                 for item in chunk {
                     let global_id = RecordId(next_id);
                     next_id += 1;
@@ -296,38 +390,38 @@ pub fn parallel_replay(
                             report.diagnostics.extend(diags);
                             report.error_records += 1;
                             if replay_cfg.parse_options.parse_mode == ParseMode::Strict {
-                                return (merged, report);
+                                return (merged, report, ParallelExecutionPath::SpeculativeOneShot);
                             }
                         }
                     }
                 }
             }
-            return (merged, report);
+            return (merged, report, ParallelExecutionPath::SpeculativeOneShot);
         }
+        took_speculative_fallback = true;
     }
 
     let owned_partition;
-    let (partition, mut report) = match (config.mode, preindexed) {
+    let (partition, mut report, path) = match (config.mode, preindexed) {
         (ParallelMode::Preindexed, Some(p)) => {
-            let r = CoverageReport {
-                consumed_bytes: p.total_bytes,
-                committed_records: p.records.len() as u64,
-                decoder_verified: true,
-                ..Default::default()
-            };
-            (p, r)
+            (p, p.scan_report.clone(), ParallelExecutionPath::Preindexed)
         }
         _ => {
             let (p, r) = scan_partition(input, &replay_cfg.parse_options);
             owned_partition = p;
-            (&owned_partition, r)
+            let pth = if took_speculative_fallback {
+                ParallelExecutionPath::FallbackAfterSpeculative
+            } else {
+                ParallelExecutionPath::Sequential
+            };
+            (&owned_partition, r, pth)
         }
     };
 
     let workers = config.workers.max(1);
     let n = partition.records.len();
     if n == 0 {
-        return (Vec::new(), report);
+        return (Vec::new(), report, path);
     }
 
     let chunk_size = n.div_ceil(workers);
@@ -371,12 +465,12 @@ pub fn parallel_replay(
                     report.diagnostics.extend(diags);
                     report.error_records += 1;
                     if replay_cfg.parse_options.parse_mode == ParseMode::Strict {
-                        return (merged, report);
+                        return (merged, report, path);
                     }
                 }
             }
         }
     }
 
-    (merged, report)
+    (merged, report, path)
 }

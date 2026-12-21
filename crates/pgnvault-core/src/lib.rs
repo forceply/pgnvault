@@ -28,7 +28,8 @@ pub use lex::{
 };
 pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
 pub use parallel::{
-    ParallelConfig, ParallelMode, find_speculative_game_splits, parallel_replay, parallel_stats,
+    ParallelConfig, ParallelExecutionPath, ParallelMode, find_speculative_game_splits,
+    parallel_replay, parallel_replay_with_trace, parallel_stats, parallel_stats_with_trace,
 };
 pub use policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CommentWhitespace, CoverageLevel,

@@ -55,6 +55,10 @@ pub struct PartitionSummary {
     pub total_bytes: u64,
     pub records: Vec<RecordSpan>,
     pub trailing_gap: ByteSpan,
+    /// Full scan-stage coverage report (including diagnostics, incomplete/error counts,
+    /// `consumed_bytes`, `decoder_verified`, `cancelled`, and `observer_stopped`) so
+    /// `ParallelMode::Preindexed` carries scan-stage diagnostics verbatim (`N10`).
+    pub scan_report: CoverageReport,
 }
 
 /// Raw borrowed tag slice anchored to source bytes (`N02`).
@@ -315,6 +319,7 @@ pub fn scan_partition(input: &[u8], options: &ParseOptions) -> (PartitionSummary
         total_bytes: input.len() as u64,
         records,
         trailing_gap,
+        scan_report: report.clone(),
     };
     (summary, report)
 }

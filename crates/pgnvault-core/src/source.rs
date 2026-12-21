@@ -486,6 +486,7 @@ pub fn scan_partition_reader<R: Read>(
             total_bytes,
             records,
             trailing_gap,
+            scan_report: report.clone(),
         },
         report,
     )
@@ -794,7 +795,7 @@ pub fn scan_gzip_stream_with_limits<R: Read>(
     limits: CompressionLimits,
 ) -> (PartitionSummary, CoverageReport) {
     let mut gz = CertifiedGzipReader::with_limits(reader, limits);
-    let (summary, mut report) = scan_partition_reader(&mut gz, options);
+    let (mut summary, mut report) = scan_partition_reader(&mut gz, options);
     if !gz.is_verified() || gz.is_corrupt() {
         report.decoder_verified = false;
         if !report
@@ -809,6 +810,7 @@ pub fn scan_gzip_stream_with_limits<R: Read>(
                 detail: "gzip trailer verification failed".into(),
             });
         }
+        summary.scan_report = report.clone();
     }
     (summary, report)
 }
@@ -828,7 +830,7 @@ pub fn scan_zstd_stream_with_limits<R: Read>(
     limits: CompressionLimits,
 ) -> (PartitionSummary, CoverageReport) {
     let mut zs = CertifiedZstdReader::with_limits(reader, limits);
-    let (summary, mut report) = scan_partition_reader(&mut zs, options);
+    let (mut summary, mut report) = scan_partition_reader(&mut zs, options);
     if !zs.is_verified() || zs.is_corrupt() {
         report.decoder_verified = false;
         if !report
@@ -843,6 +845,7 @@ pub fn scan_zstd_stream_with_limits<R: Read>(
                 detail: "zstd trailer/checksum verification failed".into(),
             });
         }
+        summary.scan_report = report.clone();
     }
     (summary, report)
 }

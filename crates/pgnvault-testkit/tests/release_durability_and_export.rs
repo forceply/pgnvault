@@ -31,7 +31,10 @@ use chessdb::write::{DurableBatchWriter, IdempotentBatchWriter, Mutation, Mutati
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use gigachess::{Board, Variant};
-use pgnvault_core::parallel::{ParallelConfig, ParallelMode, parallel_replay, parallel_stats};
+use pgnvault_core::parallel::{
+    ParallelConfig, ParallelExecutionPath, ParallelMode, find_speculative_game_splits,
+    parallel_replay, parallel_replay_with_trace, parallel_stats, parallel_stats_with_trace,
+};
 use pgnvault_core::policy::{
     BudgetDimension, CancelToken, DiagnosticKind, ParseMode, ResourceBudget, VariantMode,
 };
@@ -1550,4 +1553,809 @@ fn review_regression_passthrough_splice_preserves_bom_and_percent_across_generat
         PgnDatabase::from_bytes(dup_pgn.as_slice(), strict_dup),
         Err(Error::Invalid(_))
     ));
+}
+
+#[test]
+fn final_patch_windows_manifest_backup_preservation_and_invalid_utf8_corrupt() {
+    let orig =
+        b"[Event \"WinBak0\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    let fixture = TempDirFixture::new("win-bak-preserve", orig);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+    let ws = default_workspace_dir(&fixture.pgn_path);
+    let mp = ws.join("manifest.v1");
+    let bp = ws.join("manifest.v1.bak");
+
+    let g2 = make_rich_game(
+        GameId(0),
+        "AckGen2W",
+        "AckGen2B",
+        "AckGen2Evt",
+        Score::Draw,
+        Start::Standard,
+        Line::default(),
+    );
+    let key2 = MutationKey([0x66; 16]);
+    let r2 = db
+        .commit_idempotent(
+            db.snapshot(),
+            key2,
+            vec![Mutation::Insert(g2.clone())],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(r2.snapshot.generation, 2);
+    assert!(mp.exists() && !bp.exists());
+
+    // 1. Interrupt right after moving manifest.v1 -> manifest.v1.bak before renaming tmp -> manifest.v1
+    db.set_commit_fault_hook(Some(Arc::new(|pt| {
+        if pt == CommitFaultPoint::AfterManifestBackupBeforePublish {
+            Err(Error::Io("simulated interruption after backup".into()))
+        } else {
+            Ok(())
+        }
+    })))
+    .unwrap();
+    let g3 = make_rich_game(
+        GameId(0),
+        "RetryGen3W",
+        "RetryGen3B",
+        "RetryGen3Evt",
+        Score::WhiteWin,
+        Start::Standard,
+        Line::default(),
+    );
+    assert!(matches!(
+        db.commit_batch(r2.snapshot, vec![Mutation::Insert(g3.clone())], &cancel),
+        Err(Error::Io(_))
+    ));
+    assert!(
+        !mp.exists(),
+        "manifest.v1 should be absent after backup interruption"
+    );
+    assert!(
+        bp.exists(),
+        "manifest.v1.bak must hold last acknowledged gen 2"
+    );
+
+    // 2. Retry fails during replacement while ONLY manifest.v1.bak exists:
+    //    NEVER discard the sole backup!
+    let db_retry = fixture.open(DriverIngestConfig::compact());
+    assert_eq!(db_retry.snapshot(), r2.snapshot);
+    db_retry
+        .set_commit_fault_hook(Some(Arc::new(|pt| {
+            if pt == CommitFaultPoint::DuringManifestReplaceFailure {
+                Err(Error::Io("simulated Windows retry replace failure".into()))
+            } else {
+                Ok(())
+            }
+        })))
+        .unwrap();
+    assert!(matches!(
+        db_retry.commit_batch(r2.snapshot, vec![Mutation::Insert(g3.clone())], &cancel),
+        Err(Error::Io(_))
+    ));
+    assert!(
+        mp.exists() || bp.exists(),
+        "last acknowledged manifest must survive retry failure"
+    );
+
+    // Reopen must still read acknowledged gen 2 and its idempotency receipt
+    let reopened = fixture.open(DriverIngestConfig::compact());
+    assert_eq!(reopened.snapshot(), r2.snapshot);
+    assert_eq!(reopened.len(), 2);
+    let replay = reopened
+        .commit_idempotent(
+            chessdb::query::Snapshot {
+                source: r2.snapshot.source,
+                generation: 1,
+            },
+            key2,
+            vec![Mutation::Insert(g2)],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(replay, r2);
+
+    // 3. Real OS Windows replacement failure and fallback tests
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        // First ensure manifest.v1 is in place
+        if !mp.exists() && bp.exists() {
+            std::fs::rename(&bp, &mp).unwrap();
+        }
+        // Hold manifest.v1 open without FILE_SHARE_DELETE (share_mode = 1 = FILE_SHARE_READ)
+        // so real OS MoveFileExW/rename fails while preserving gen 2.
+        let lock_holder = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&mp)
+            .unwrap();
+        let err = reopened
+            .commit_batch(r2.snapshot, vec![Mutation::Insert(g3.clone())], &cancel)
+            .unwrap_err();
+        assert!(
+            matches!(err, Error::Io(_)),
+            "expected real Windows sharing violation Io error, got {err:?}"
+        );
+        drop(lock_holder);
+
+        // Last acknowledged gen 2 must remain readable
+        let after_win_fail = fixture.open(DriverIngestConfig::compact());
+        assert_eq!(after_win_fail.snapshot(), r2.snapshot);
+        assert_eq!(after_win_fail.len(), 2);
+
+        // Set manifest.v1 read-only so direct fs::rename fails with AccessDenied on Windows
+        // and exercises the real Windows backup-replace fallback path to publish gen 3.
+        let mut perms = std::fs::metadata(&mp).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&mp, perms).unwrap();
+        let r3_win = after_win_fail
+            .commit_batch(r2.snapshot, vec![Mutation::Insert(g3.clone())], &cancel)
+            .unwrap();
+        assert_eq!(r3_win.snapshot.generation, 3);
+        assert!(mp.exists() && !bp.exists());
+        let after_win_ro = fixture.open(DriverIngestConfig::compact());
+        assert_eq!(after_win_ro.snapshot(), r3_win.snapshot);
+        assert_eq!(after_win_ro.len(), 3);
+    }
+
+    // Subsequent clean commit succeeds and sweeps backup on non-Windows as well
+    #[cfg(not(windows))]
+    {
+        let r3 = reopened
+            .commit_batch(r2.snapshot, vec![Mutation::Insert(g3)], &cancel)
+            .unwrap();
+        assert_eq!(r3.snapshot.generation, 3);
+        assert!(mp.exists() && !bp.exists());
+    }
+
+    // 4. Invalid UTF-8 in manifest.v1 AND in manifest.v1.bak MUST map to Error::Corrupt (not Error::Io)
+    std::fs::write(&mp, [0xFFu8, 0xFE, 0xFD, 0x80]).unwrap();
+    let err_primary =
+        PgnDatabase::open_path(&fixture.pgn_path, DriverIngestConfig::compact()).unwrap_err();
+    assert!(
+        matches!(err_primary, Error::Corrupt(_)),
+        "invalid UTF-8 in manifest.v1 must return Error::Corrupt, got {err_primary:?}"
+    );
+
+    std::fs::remove_file(&mp).unwrap();
+    std::fs::write(&bp, [0xFFu8, 0xFE, 0xFD, 0x80]).unwrap();
+    let err_bak =
+        PgnDatabase::open_path(&fixture.pgn_path, DriverIngestConfig::compact()).unwrap_err();
+    assert!(
+        matches!(err_bak, Error::Corrupt(_)),
+        "invalid UTF-8 in manifest.v1.bak must return Error::Corrupt, got {err_bak:?}"
+    );
+}
+
+#[test]
+fn final_patch_live_and_reopened_record_exact_parity_padded_tags_and_rejections() {
+    let orig = b"[Event \"Base\"]\n[White \"W0\"]\n[Black \"B0\"]\n[Result \"*\"]\n\n*\n";
+    let fixture = TempDirFixture::new("live-reopen-parity", orig);
+    let db = fixture.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    // Build a record with padded STR values, padded adjacent optional fields, and padded extra tag
+    let mut padded_game = Game {
+        header: Header {
+            id: GameId(999),
+            white: Entity {
+                id: None,
+                name: Some("  Carlsen, Magnus  ".into()),
+            },
+            black: Entity {
+                id: None,
+                name: Some("  Nepomniachtchi, Ian  ".into()),
+            },
+            event: Entity {
+                id: None,
+                name: Some("  Spring Open  ".into()),
+            },
+            site: Entity {
+                id: None,
+                name: Some(" ? ".into()), // padded question mark is distinct from exact "?" sentinel
+            },
+            date: PartialDate {
+                year: 2026,
+                month: Some(12),
+                day: None,
+            },
+            white_elo: Fact::Value(2830),
+            black_elo: Fact::Missing,
+            result: Fact::Value(Score::WhiteWin),
+            eco: Some(" B90 ".into()),
+            round: Some(" 3.1 ".into()),
+            tags: BTreeMap::from([("CustomNote".into(), "  padded extra  ".into())]),
+            mainline_plies: 0,
+        },
+        start: Start::Standard,
+        line: build_nested_line(),
+    };
+    let mut padded_attrs = RecordAttributes::authored(&padded_game).unwrap();
+    padded_attrs.annotator = Some("  GM Analyst  ".into());
+    padded_attrs.source = Some("  Mega 2027  ".into());
+    padded_attrs.kind = RecordKind::Analysis;
+
+    let r2 = db
+        .commit_batch(
+            db.snapshot(),
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: padded_attrs.clone(),
+            })],
+            &cancel,
+        )
+        .unwrap();
+    let new_id = r2.inserted[0];
+
+    let read_full = |handle: &PgnDatabase, gid: GameId| -> PlayableRecord {
+        handle
+            .read(&cancel, |s| {
+                let mut scratch = ();
+                Ok(s.read_record(gid, &mut scratch)?.record)
+            })
+            .unwrap()
+    };
+
+    let live_rec = read_full(&db, new_id);
+    let reopened_db = fixture.open(DriverIngestConfig::compact());
+    let reopened_rec = read_full(&reopened_db, new_id);
+    let pass_db = PgnDatabase::from_bytes_with_config(
+        db.export_passthrough_for_snapshot(r2.snapshot).unwrap(),
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+    let canon_db = PgnDatabase::from_bytes_with_config(
+        db.export_canonical_for_snapshot(r2.snapshot, CanonicalWriterConfig::default())
+            .unwrap(),
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+
+    // Full PlayableRecord equality between live snapshot, reopened snapshot, passthrough, and canonical!
+    assert_eq!(live_rec, reopened_rec);
+    assert_eq!(live_rec, read_full(&pass_db, new_id));
+    assert_eq!(live_rec, read_full(&canon_db, new_id));
+    assert_eq!(
+        live_rec.game.header.event.name.as_deref(),
+        Some("  Spring Open  ")
+    );
+    assert_eq!(live_rec.game.header.site.name.as_deref(), Some(" ? "));
+    assert_eq!(live_rec.game.header.round.as_deref(), Some(" 3.1 "));
+    assert_eq!(
+        live_rec.game.header.white.name.as_deref(),
+        Some("  Carlsen, Magnus  ")
+    );
+    assert_eq!(
+        live_rec.game.header.black.name.as_deref(),
+        Some("  Nepomniachtchi, Ian  ")
+    );
+    assert_eq!(live_rec.game.header.eco.as_deref(), Some(" B90 "));
+    assert_eq!(
+        live_rec.attributes.annotator.as_deref(),
+        Some("  GM Analyst  ")
+    );
+    assert_eq!(live_rec.attributes.source.as_deref(), Some("  Mega 2027  "));
+    assert_eq!(
+        live_rec
+            .game
+            .header
+            .tags
+            .get("CustomNote")
+            .map(String::as_str),
+        Some("  padded extra  ")
+    );
+
+    // Replace game 0 with padded fields too and verify live == reopened
+    padded_game.header.id = GameId(0);
+    let r3 = db
+        .commit_batch(
+            r2.snapshot,
+            vec![Mutation::ReplaceRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: padded_attrs.clone(),
+            })],
+            &cancel,
+        )
+        .unwrap();
+    let live_repl = read_full(&db, GameId(0));
+    let reopened_repl = read_full(&fixture.open(DriverIngestConfig::compact()), GameId(0));
+    assert_eq!(live_repl, reopened_repl);
+
+    // Non-round-trippable values MUST be rejected BEFORE writing anything (snapshot unchanged!)
+    let snap_before = r3.snapshot;
+
+    // Empty STR value
+    let mut bad = padded_game.clone();
+    bad.header.white.name = Some(String::new());
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    // Exact "?" STR sentinel
+    let mut bad = padded_game.clone();
+    bad.header.round = Some("?".into());
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    // Empty adjacent optional fields (ECO, Annotator, Source)
+    let mut bad = padded_game.clone();
+    bad.header.eco = Some(String::new());
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_a = padded_attrs.clone();
+    bad_a.annotator = Some(String::new());
+    assert!(matches!(
+        db.commit_batch(
+            snap_before,
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: bad_a,
+            })],
+            &cancel
+        ),
+        Err(Error::Invalid(_))
+    ));
+
+    let mut bad_a = padded_attrs.clone();
+    bad_a.source = Some(String::new());
+    assert!(matches!(
+        db.commit_batch(
+            snap_before,
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: bad_a,
+            })],
+            &cancel
+        ),
+        Err(Error::Invalid(_))
+    ));
+
+    // Rating 0 collides with PGN absent rating sentinel
+    let mut bad = padded_game.clone();
+    bad.header.white_elo = Fact::Value(0);
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    // Entity numeric ID cannot round-trip through PGN
+    let mut bad = padded_game.clone();
+    bad.header.white.id = Some(chessdb::record::EntityId(7));
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Unsupported(_))
+    ));
+
+    // Structured attributes.round / attributes.eco cannot round-trip distinctly from header
+    let mut bad_a = padded_attrs.clone();
+    bad_a.round = Some(3);
+    assert!(matches!(
+        db.commit_batch(
+            snap_before,
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: bad_a,
+            })],
+            &cancel
+        ),
+        Err(Error::Unsupported(_))
+    ));
+
+    let mut bad_a = padded_attrs.clone();
+    bad_a.eco = Fact::Value("B90".parse().unwrap());
+    assert!(matches!(
+        db.commit_batch(
+            snap_before,
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: padded_game.clone(),
+                attributes: bad_a,
+            })],
+            &cancel
+        ),
+        Err(Error::Unsupported(_))
+    ));
+
+    // CRLF comment would silently normalize to LF on reopen -> rejected
+    let mut bad = padded_game.clone();
+    bad.line.initial_comments = vec!["line1\r\nline2".into()];
+    assert!(matches!(
+        db.commit_batch(snap_before, vec![Mutation::Insert(bad)], &cancel),
+        Err(Error::Invalid(_))
+    ));
+
+    // Verify NOTHING was written by any rejected batch
+    assert_eq!(db.snapshot(), snap_before);
+    assert_eq!(
+        fixture.open(DriverIngestConfig::compact()).snapshot(),
+        snap_before
+    );
+}
+
+#[test]
+fn final_patch_passthrough_delete_all_then_insert_independent_of_reopen() {
+    let leading = b"\xEF\xBB\xBF% header line 1\r\n% header line 2\r\n";
+    let mut orig = leading.to_vec();
+    orig.extend_from_slice(
+        b"[Event \"G0\"]\r\n[White \"W0\"]\r\n[Black \"B0\"]\r\n[Result \"1-0\"]\r\n\r\n1. e4 e5 1-0\r\n\r\n[Event \"G1\"]\r\n[White \"W1\"]\r\n[Black \"B1\"]\r\n[Result \"0-1\"]\r\n\r\n1. d4 d5 0-1\r\n",
+    );
+    let cancel = Cancel::default();
+    let reinserted = make_rich_game(
+        GameId(99),
+        "FreshW",
+        "FreshB",
+        "AfterDeleteAll",
+        Score::Draw,
+        Start::Standard,
+        Line::default(),
+    );
+
+    // Path A: delete-all -> insert WITHOUT reopening between operations
+    let fix_a = TempDirFixture::new("del-all-no-reopen", &orig);
+    let db_a = fix_a.open(DriverIngestConfig::compact());
+    let a2 = db_a
+        .commit_batch(
+            db_a.snapshot(),
+            vec![Mutation::Delete(GameId(0)), Mutation::Delete(GameId(1))],
+            &cancel,
+        )
+        .unwrap();
+    assert_eq!(db_a.len(), 0);
+    assert!(
+        db_a.export_passthrough_for_snapshot(a2.snapshot)
+            .unwrap()
+            .is_empty()
+    );
+
+    let a3 = db_a
+        .commit_batch(
+            a2.snapshot,
+            vec![Mutation::Insert(reinserted.clone())],
+            &cancel,
+        )
+        .unwrap();
+    let pass_a = db_a.export_passthrough_for_snapshot(a3.snapshot).unwrap();
+    assert!(
+        pass_a.starts_with(leading),
+        "BOM and % prefix must survive delete-all -> insert without reopen"
+    );
+
+    // Path B: delete-all -> REOPEN -> insert -> REOPEN
+    let fix_b = TempDirFixture::new("del-all-with-reopen", &orig);
+    let db_b1 = fix_b.open(DriverIngestConfig::compact());
+    let b2 = db_b1
+        .commit_batch(
+            db_b1.snapshot(),
+            vec![Mutation::Delete(GameId(0)), Mutation::Delete(GameId(1))],
+            &cancel,
+        )
+        .unwrap();
+    let db_b2 = fix_b.open(DriverIngestConfig::compact());
+    assert_eq!(db_b2.snapshot(), b2.snapshot);
+    assert_eq!(db_b2.len(), 0);
+    assert!(
+        db_b2
+            .export_passthrough_for_snapshot(b2.snapshot)
+            .unwrap()
+            .is_empty()
+    );
+
+    let b3 = db_b2
+        .commit_batch(
+            b2.snapshot,
+            vec![Mutation::Insert(reinserted.clone())],
+            &cancel,
+        )
+        .unwrap();
+    let pass_b_live = db_b2.export_passthrough_for_snapshot(b3.snapshot).unwrap();
+    let db_b3 = fix_b.open(DriverIngestConfig::compact());
+    let pass_b_reopen = db_b3.export_passthrough_for_snapshot(b3.snapshot).unwrap();
+
+    assert_eq!(
+        pass_b_live, pass_a,
+        "passthrough after delete-all -> reopen -> insert must match without-reopen byte-for-byte"
+    );
+    assert_eq!(
+        pass_b_reopen, pass_a,
+        "passthrough after second reopen must remain byte-for-byte identical"
+    );
+
+    // Also verify a 0-record initial file with BOM + % prefix preserves prefix on first insert
+    let fix_c = TempDirFixture::new("zero-rec-prefix", leading);
+    let db_c = fix_c.open(DriverIngestConfig::compact());
+    let c2 = db_c
+        .commit_batch(db_c.snapshot(), vec![Mutation::Insert(reinserted)], &cancel)
+        .unwrap();
+    let pass_c = db_c.export_passthrough_for_snapshot(c2.snapshot).unwrap();
+    assert!(pass_c.starts_with(leading));
+    assert_eq!(
+        fix_c
+            .open(DriverIngestConfig::compact())
+            .export_passthrough_for_snapshot(c2.snapshot)
+            .unwrap(),
+        pass_c
+    );
+}
+
+#[test]
+fn final_patch_preindexed_diagnostics_malformed_strict_tolerant_stats_replay_and_fallback_assert() {
+    let valid_game = |i: usize| -> String {
+        format!(
+            "[Event \"Clean {i}\"]\n[Site \"Lab\"]\n[Date \"2026.12.21\"]\n[Round \"{i}\"]\n[White \"W{i}\"]\n[Black \"B{i}\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0\n\n"
+        )
+    };
+
+    // 1. Assert clean >128 KiB corpus uses SpeculativeOneShot & Preindexed paths
+    let mut clean_big = Vec::with_capacity(180_000);
+    for i in 0..900 {
+        clean_big.extend_from_slice(valid_game(i).as_bytes());
+    }
+    assert!(clean_big.len() > 128 * 1024);
+    let clean_opts = ParseOptions::default();
+    let clean_rcfg = ReplayConfig::default();
+    let (clean_part, clean_scan_rep) = scan_partition(&clean_big, &clean_opts);
+    assert_eq!(clean_part.scan_report, clean_scan_rep);
+
+    let (st_spec, rep_spec, path_st_spec) = parallel_stats_with_trace(
+        &clean_big,
+        ParallelConfig {
+            mode: ParallelMode::OneShot,
+            workers: 4,
+        },
+        &clean_opts,
+        None,
+    );
+    assert_eq!(path_st_spec, ParallelExecutionPath::SpeculativeOneShot);
+    let (seq_st_clean, seq_rep_clean) = compute_stats(&clean_big, &clean_opts);
+    assert_eq!(st_spec, seq_st_clean);
+    assert_eq!(rep_spec, seq_rep_clean);
+
+    let (rp_spec, rrep_spec, path_rp_spec) = parallel_replay_with_trace(
+        &clean_big,
+        ParallelConfig {
+            mode: ParallelMode::OneShot,
+            workers: 4,
+        },
+        &clean_rcfg,
+        None,
+    );
+    assert_eq!(path_rp_spec, ParallelExecutionPath::SpeculativeOneShot);
+    let (seq_rp_clean, seq_rrep_clean) = replay_pgn(&clean_big, &clean_rcfg);
+    assert_eq!(rp_spec, seq_rp_clean);
+    assert_eq!(rrep_spec, seq_rrep_clean);
+
+    // 2. Assert fallback test ACTUALLY takes FallbackAfterSpeculative on a valid >128 KiB
+    //    split-trap corpus (huge comment spanning midpoint containing `\n\n[Event "Trap"]`)
+    let mut trap = Vec::with_capacity(200_000);
+    for i in 0..450 {
+        trap.extend_from_slice(valid_game(i).as_bytes());
+    }
+    trap.extend_from_slice(
+        b"[Event \"GiantComment\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 {",
+    );
+    for j in 0..600 {
+        trap.extend_from_slice(
+            format!("\n\n[Event \"TrapInsideComment {j}\"]\n[White \"T\"]\n\n1. d4 d5 1-0\n")
+                .as_bytes(),
+        );
+    }
+    trap.extend_from_slice(b"} e5 1-0\n\n");
+    for i in 450..900 {
+        trap.extend_from_slice(valid_game(i).as_bytes());
+    }
+    assert!(find_speculative_game_splits(&trap, 4).is_some());
+
+    let (trap_part, _) = scan_partition(&trap, &clean_opts);
+    let (seq_trap_st, seq_trap_srep) = compute_stats(&trap, &clean_opts);
+    let (seq_trap_rp, seq_trap_rrep) = replay_pgn(&trap, &clean_rcfg);
+
+    let (par_trap_st, par_trap_srep, trap_st_path) = parallel_stats_with_trace(
+        &trap,
+        ParallelConfig {
+            mode: ParallelMode::OneShot,
+            workers: 4,
+        },
+        &clean_opts,
+        None,
+    );
+    assert_eq!(
+        trap_st_path,
+        ParallelExecutionPath::FallbackAfterSpeculative,
+        "split-trap stats must actually execute the fallback path"
+    );
+    assert_eq!(par_trap_st, seq_trap_st);
+    assert_eq!(par_trap_srep, seq_trap_srep);
+
+    let (par_trap_rp, par_trap_rrep, trap_rp_path) = parallel_replay_with_trace(
+        &trap,
+        ParallelConfig {
+            mode: ParallelMode::OneShot,
+            workers: 4,
+        },
+        &clean_rcfg,
+        None,
+    );
+    assert_eq!(
+        trap_rp_path,
+        ParallelExecutionPath::FallbackAfterSpeculative,
+        "split-trap replay must actually execute the fallback path"
+    );
+    assert_eq!(par_trap_rp, seq_trap_rp);
+    assert_eq!(par_trap_rrep, seq_trap_rrep);
+
+    let (pre_trap_st, pre_trap_srep, pre_st_path) = parallel_stats_with_trace(
+        &trap,
+        ParallelConfig {
+            mode: ParallelMode::Preindexed,
+            workers: 4,
+        },
+        &clean_opts,
+        Some(&trap_part),
+    );
+    assert_eq!(pre_st_path, ParallelExecutionPath::Preindexed);
+    assert_eq!(pre_trap_st, seq_trap_st);
+    assert_eq!(pre_trap_srep, seq_trap_srep);
+
+    // 3. Full CoverageReport equality on malformed mid-file AND EOF records in Strict & Tolerant
+    //    modes across sequential, OneShot, and Preindexed for BOTH stats AND replay!
+    let mut prefix = Vec::with_capacity(80_000);
+    for i in 0..350 {
+        prefix.extend_from_slice(valid_game(i).as_bytes());
+    }
+    let mut suffix = Vec::with_capacity(80_000);
+    for i in 350..700 {
+        suffix.extend_from_slice(valid_game(i).as_bytes());
+    }
+
+    let build_mid_eof = |mid: &[u8], eof: &[u8]| -> Vec<u8> {
+        let mut out = Vec::with_capacity(prefix.len() + mid.len() + suffix.len() + eof.len());
+        out.extend_from_slice(&prefix);
+        out.extend_from_slice(mid);
+        out.extend_from_slice(&suffix);
+        out.extend_from_slice(eof);
+        out
+    };
+
+    let malformed_cases: Vec<(&str, Vec<u8>, bool)> = vec![
+        (
+            "mid-and-eof-incomplete",
+            build_mid_eof(
+                b"[Event \"MidIncomplete\"]\n[White \"A\"]\n[Black \"B\"]\n\n1. e4 e5\n\n",
+                b"[Event \"EofIncomplete\"]\n[White \"C\"]\n[Black \"D\"]\n\n1. d4 d5\n\n",
+            ),
+            true,
+        ),
+        (
+            "eof-unclosed-variation",
+            build_mid_eof(
+                b"",
+                b"[Event \"EofRav\"]\n[White \"A\"]\n[Black \"B\"]\n\n1. e4 (1. d4 d5\n\n",
+            ),
+            true,
+        ),
+        (
+            "mid-unclosed-tag",
+            build_mid_eof(
+                b"[Event \"UnclosedTag\n[Site \"S\"]\n\n1. e4 e5 1-0\n\n",
+                b"",
+            ),
+            true,
+        ),
+        (
+            "mid-unexpected-rparen",
+            build_mid_eof(
+                b"[Event \"BadRparen\"]\n[Result \"1-0\"]\n\n1. e4 ) e5 1-0\n\n",
+                b"",
+            ),
+            true,
+        ),
+        (
+            "eof-unclosed-comment",
+            build_mid_eof(b"", b"[Event \"UnclosedComment\"]\n\n1. e4 { never closes"),
+            true,
+        ),
+        (
+            "mid-illegal-san",
+            build_mid_eof(
+                b"[Event \"IllegalSan\"]\n[Result \"1-0\"]\n\n1. Qxe8 1-0\n\n",
+                b"",
+            ),
+            false,
+        ),
+        (
+            "mid-invalid-utf8",
+            build_mid_eof(
+                b"[Event \"BadUtf8\"]\n[Result \"1-0\"]\n\n1. e4 {\xFF\xFE} e5 1-0\n\n",
+                b"",
+            ),
+            false,
+        ),
+    ];
+
+    let max_w = thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+
+    for (name, corpus, expect_scan_diag) in &malformed_cases {
+        assert!(
+            corpus.len() > 64 * 1024,
+            "case {name} must exceed split threshold"
+        );
+        for parse_mode in [ParseMode::Strict, ParseMode::Tolerant] {
+            let opts = ParseOptions {
+                parse_mode,
+                ..ParseOptions::default()
+            };
+            let rcfg = ReplayConfig {
+                parse_options: opts.clone(),
+                ..ReplayConfig::default()
+            };
+
+            let (part, scan_rep) = scan_partition(corpus, &opts);
+            assert_eq!(
+                part.scan_report, scan_rep,
+                "case={name} mode={parse_mode:?}"
+            );
+            if *expect_scan_diag {
+                assert!(
+                    !part.scan_report.diagnostics.is_empty(),
+                    "case={name} mode={parse_mode:?} must produce scan-stage diagnostics"
+                );
+            }
+
+            let (seq_st, seq_srep) = compute_stats(corpus, &opts);
+            let (seq_rp, seq_rrep) = replay_pgn(corpus, &rcfg);
+
+            for workers in [1usize, 4, max_w] {
+                for (mode, pre) in [
+                    (ParallelMode::OneShot, None),
+                    (ParallelMode::Preindexed, Some(&part)),
+                ] {
+                    let pcfg = ParallelConfig { mode, workers };
+                    let (st, srep, st_path) = parallel_stats_with_trace(corpus, pcfg, &opts, pre);
+                    assert_eq!(
+                        st, seq_st,
+                        "stats counter mismatch case={name} parse={parse_mode:?} mode={mode:?} w={workers}"
+                    );
+                    assert_eq!(
+                        srep, seq_srep,
+                        "stats CoverageReport mismatch case={name} parse={parse_mode:?} mode={mode:?} w={workers}"
+                    );
+                    if *expect_scan_diag && mode == ParallelMode::OneShot && workers > 1 {
+                        assert_eq!(
+                            st_path,
+                            ParallelExecutionPath::FallbackAfterSpeculative,
+                            "case={name} parse={parse_mode:?} stats OneShot w={workers} must take fallback"
+                        );
+                    }
+
+                    let (rp, rrep, rp_path) = parallel_replay_with_trace(corpus, pcfg, &rcfg, pre);
+                    assert_eq!(
+                        rp, seq_rp,
+                        "replay records mismatch case={name} parse={parse_mode:?} mode={mode:?} w={workers}"
+                    );
+                    assert_eq!(
+                        rrep, seq_rrep,
+                        "replay CoverageReport mismatch case={name} parse={parse_mode:?} mode={mode:?} w={workers}"
+                    );
+                    if *expect_scan_diag && mode == ParallelMode::OneShot && workers > 1 {
+                        assert_eq!(
+                            rp_path,
+                            ParallelExecutionPath::FallbackAfterSpeculative,
+                            "case={name} parse={parse_mode:?} replay OneShot w={workers} must take fallback"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

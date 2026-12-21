@@ -291,17 +291,17 @@ fn parse_pgn_result(raw: Option<&str>) -> Fact<Score> {
     }
 }
 
+/// Preserve accepted non-empty optional text tag values verbatim (without trimming)
+/// so committed records match reopened snapshots identically.
 fn non_empty_opt(raw: Option<&str>) -> Option<String> {
-    raw.map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
+    raw.filter(|s| !s.is_empty()).map(ToOwned::to_owned)
 }
 
-/// Edwards 1994 §9 treats `"?"` as the unknown/absent sentinel for Seven Tag Roster
-/// text fields (`Event`, `Site`, `Round`, `White`, `Black`), matching `Date`/`Elo`/`Result`.
+/// Edwards 1994 §9 treats exact `"?"` as the unknown/absent sentinel for Seven Tag Roster
+/// text fields (`Event`, `Site`, `Round`, `White`, `Black`). All other non-empty values
+/// (including leading/trailing spaces) are preserved verbatim without trimming.
 fn str_text_opt(raw: Option<&str>) -> Option<String> {
-    raw.map(str::trim)
-        .filter(|s| !s.is_empty() && *s != "?")
+    raw.filter(|s| !s.is_empty() && *s != "?")
         .map(ToOwned::to_owned)
 }
 
