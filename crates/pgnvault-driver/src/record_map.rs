@@ -297,6 +297,14 @@ fn non_empty_opt(raw: Option<&str>) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+/// Edwards 1994 §9 treats `"?"` as the unknown/absent sentinel for Seven Tag Roster
+/// text fields (`Event`, `Site`, `Round`, `White`, `Black`), matching `Date`/`Elo`/`Result`.
+fn str_text_opt(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "?")
+        .map(ToOwned::to_owned)
+}
+
 fn detect_variant(tags: &[OwnedTag], mode: VariantMode, policy: DuplicateTagPolicy) -> Variant {
     match mode {
         VariantMode::Standard => Variant::Standard,
@@ -633,26 +641,26 @@ pub fn build_indexed_record(
         id,
         white: Entity {
             id: None,
-            name: non_empty_opt(get_tag("White")?),
+            name: str_text_opt(get_tag("White")?),
         },
         black: Entity {
             id: None,
-            name: non_empty_opt(get_tag("Black")?),
+            name: str_text_opt(get_tag("Black")?),
         },
         event: Entity {
             id: None,
-            name: non_empty_opt(get_tag("Event")?),
+            name: str_text_opt(get_tag("Event")?),
         },
         site: Entity {
             id: None,
-            name: non_empty_opt(get_tag("Site")?),
+            name: str_text_opt(get_tag("Site")?),
         },
         date: get_tag("Date")?.map(parse_pgn_date).unwrap_or_default(),
         white_elo: parse_pgn_elo(get_tag("WhiteElo")?),
         black_elo: parse_pgn_elo(get_tag("BlackElo")?),
         result: parse_pgn_result(get_tag("Result")?),
         eco: non_empty_opt(get_tag("ECO")?),
-        round: non_empty_opt(get_tag("Round")?),
+        round: str_text_opt(get_tag("Round")?),
         tags: extra_tags,
         mainline_plies: mainline_words.len() as u32,
     };
@@ -665,10 +673,18 @@ pub fn build_indexed_record(
     let mut attributes = RecordAttributes::authored(&game)?;
     attributes.annotator = non_empty_opt(get_tag("Annotator")?);
     attributes.source = non_empty_opt(get_tag("Source")?);
-    if let Some(kind_tag) = get_tag(crate::serializer::RECORD_KIND_TAG)?
-        && kind_tag.eq_ignore_ascii_case("analysis")
-    {
-        attributes.kind = chessdb::record::records::RecordKind::Analysis;
+    if let Some(kind_tag) = get_tag(crate::serializer::RECORD_KIND_TAG)? {
+        let trimmed = kind_tag.trim();
+        if trimmed.eq_ignore_ascii_case("analysis") {
+            attributes.kind = chessdb::record::records::RecordKind::Analysis;
+        } else if trimmed.eq_ignore_ascii_case("game") {
+            attributes.kind = chessdb::record::records::RecordKind::Game;
+        } else {
+            return Err(Error::Invalid(format!(
+                "invalid reserved `{}` value `{kind_tag}`; expected `Game` or `Analysis`",
+                crate::serializer::RECORD_KIND_TAG
+            )));
+        }
     }
 
     let playable = PlayableRecord { game, attributes };
