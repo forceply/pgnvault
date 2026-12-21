@@ -39,3 +39,16 @@ Durability can degrade commit latency or disk use; do not trade away source immu
 ## Rollout and rollback
 
 Keep work on an isolated branch; qualify exact candidate and artifact checksums, record independent ACCEPT/HOLD for correctness, provenance, performance and packaging. Owner approves the version, artifact digests and claim wording before any publishing. On failed verification hold all publication; for a post-release data-integrity defect, document affected functions and recovery, halt rollout, use prior supported consumer versions, and request owner authorization for corrective release or yank if needed.
+
+## Export Profiles and Evidence
+
+- **Original PGN:** genuine byte passthrough requires retained source PGN. CBH/2CBH is not original PGN text. Edited snapshots may preserve unchanged spans but must not be labeled original bytes.
+- **ChessBase-style:** retain CBVault’s existing default and generate from decoded records. Verify byte parity only against an identified ChessBase version, export settings, locale/encoding and fixture matrix. Distinguish formatting from content discrepancies; do not duplicate a confirmed error simply to match bytes.
+- **Canonical:** expose an opt-in CBVault profile over the same decoded ForcePly games and annotations, with no intermediate PGN rendering/reparse in the export path. Freeze or version tag order/escaping, SAN, NAGs, line wrapping, newline and encoding, and extension policy. Equal input, record order and profile must yield deterministic bytes across workers and supported platforms. No change to existing consumer defaults.
+- **Three-way semantic parity:** verify both generated outputs against each other and independently authored evidence for the decoded source. Compare starting position, moves, nested variations, tags, results and annotation content/attachment; shared omissions must fail. For unknown symbols, use same-position ChessBase and actual PGN export references when authorized, record evidence, and avoid guesswork. Explicitly diagnose unsupported content or reject it in strict mode; exclude it from lossless coverage claims. Keep restricted artifacts private.
+
+## Linked CBVault Dependency & 1M Scale Gate
+
+- **Dependency release order:** `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0`, followed by `cbvault 0.7.0` (updating its `pgnvault-driver` pin from the immutable qualification git revision to the published crates.io `=0.1.0` release once authorized). Neither branch auto-publishes.
+- **Reopen budget enforcement:** File-backed commits MUST validate all active `ResourceBudget` dimensions and verify reopening the serialized record under the handle's `ReplayConfig` before publishing `manifest.v1` or issuing any `CommitReceipt`.
+- **Mandatory 1M semantic gate:** All 1M-game timed and functional qualification runs compare complete move-by-move semantic digests and diagnostic reports across comparators and streaming/export/driver paths, not count-only checks.

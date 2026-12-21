@@ -17,12 +17,17 @@ use chessdb::metadata::{Fact, Score};
 use chessdb::record::records::{PlayableRecord, RecordAttributes, RecordKind};
 use chessdb::record::{Error, Game, Line, Start};
 use gigachess::{Board, Move};
-use pgnvault_core::policy::{ByteSpan, CoverageLevel, GameTermination, RecordId, RecordStatus};
-use pgnvault_core::scan::RecordSpan;
+use pgnvault_core::policy::{
+    ByteSpan, CoverageLevel, DiagnosticKind, GameTermination, RecordId, RecordStatus,
+    ResourceBudget,
+};
+use pgnvault_core::replay::ReplayConfig;
+use pgnvault_core::scan::{RecordSpan, scan_partition};
 use pgnvault_core::writer::{CanonicalWriterConfig, STR_TAG_ORDER};
 
 use crate::record_map::{
-    FlatAnnotationKind, IndexedPgnRecord, PgnCoverage, flatten_line_variations,
+    FlatAnnotationKind, IndexedPgnRecord, PgnCoverage, build_indexed_record,
+    flatten_line_variations,
 };
 
 /// Internal tag used ONLY when persisting `RecordKind::Analysis` records in PGN so
@@ -158,9 +163,21 @@ fn validate_attributes_representable(game: &Game, attrs: &RecordAttributes) -> R
     Ok(())
 }
 
-fn validate_line_recursive(line: &Line, mut board: Board) -> Result<(), Error> {
+fn validate_line_recursive(
+    line: &Line,
+    mut board: Board,
+    rav_depth: usize,
+    total_moves: &mut usize,
+    budget: &ResourceBudget,
+) -> Result<(), Error> {
+    if rav_depth > budget.max_rav_depth {
+        return Err(Error::ResourceLimit);
+    }
     for c in &line.initial_comments {
         let _ = validate_comment_text(c)?;
+        if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
+            return Err(Error::ResourceLimit);
+        }
     }
     for (idx, node) in line.moves.iter().enumerate() {
         if !node.annotation.before.is_empty() {
@@ -168,8 +185,15 @@ fn validate_line_recursive(line: &Line, mut board: Board) -> Result<(), Error> {
                 "before-move comment placement is not unambiguously representable in standard PGN",
             ));
         }
+        *total_moves = total_moves.saturating_add(1);
+        if *total_moves > budget.max_moves_per_record {
+            return Err(Error::ResourceLimit);
+        }
         for c in &node.annotation.after {
             let _ = validate_comment_text(c)?;
+            if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
+                return Err(Error::ResourceLimit);
+            }
         }
         for &nag in &node.annotation.nags {
             if nag > u16::from(u8::MAX) {
@@ -195,7 +219,7 @@ fn validate_line_recursive(line: &Line, mut board: Board) -> Result<(), Error> {
             ))
         })?;
         for alt in &node.alternatives {
-            validate_line_recursive(alt, pre_board)?;
+            validate_line_recursive(alt, pre_board, rav_depth + 1, total_moves, budget)?;
         }
     }
     Ok(())
@@ -323,11 +347,14 @@ fn result_strings(
 pub(crate) fn validate_and_index_record(
     id: GameId,
     record: &PlayableRecord,
+    replay_config: &ReplayConfig,
 ) -> Result<IndexedPgnRecord, Error> {
+    let budget = &replay_config.parse_options.budget;
     validate_attributes_representable(&record.game, &record.attributes)?;
 
     let start_board = record.game.start.board()?;
-    validate_line_recursive(&record.game.line, start_board)?;
+    let mut total_moves = 0usize;
+    validate_line_recursive(&record.game.line, start_board, 0, &mut total_moves, budget)?;
 
     // Validate tags and scalar facts before mutating any state.
     let (_res_tag, _res_term, term_enum) = result_strings(record.game.header.result)?;
@@ -493,6 +520,39 @@ pub(crate) fn validate_and_index_record(
         attributes: record.attributes.clone(),
     };
 
+    // Enforce the active reopen budget (including escaped tag values, tag names, tag count,
+    // comment bytes, RAV depth, moves per record, and serialized record size) AND verify the
+    // exact serialized PGN reopens under `replay_config` BEFORE publishing any manifest or
+    // issuing any receipt.
+    let serialized = format_playable_record_pgn(&playable, CanonicalWriterConfig::default())?;
+    if serialized.len() > budget.max_working_memory_bytes {
+        return Err(Error::ResourceLimit);
+    }
+    let (reopen_part, reopen_scan_rep) = scan_partition(&serialized, &replay_config.parse_options);
+    if reopen_scan_rep
+        .diagnostics
+        .iter()
+        .any(|d| matches!(d.kind, DiagnosticKind::BudgetExceeded(_)))
+    {
+        return Err(Error::ResourceLimit);
+    }
+    if !reopen_scan_rep.decoder_verified || reopen_part.records.len() != 1 {
+        return Err(Error::Invalid(format!(
+            "committed record fails reopen scan under active ParseOptions: {:?}",
+            reopen_scan_rep.diagnostics
+        )));
+    }
+    let reopen_span = reopen_part.records[0];
+    let reopen_slice = &serialized
+        [reopen_span.trimmed_range.start as usize..reopen_span.trimmed_range.end as usize];
+    let mut reopened = build_indexed_record(reopen_slice, reopen_span, replay_config)?;
+    reopened.playable.game.header.id = id;
+    if reopened.playable != playable {
+        return Err(Error::Invalid(
+            "committed record does not round-trip identically under active ReplayConfig".into(),
+        ));
+    }
+
     Ok(IndexedPgnRecord {
         id,
         span: RecordSpan {
@@ -644,4 +704,37 @@ pub(crate) fn format_playable_record_pgn(
     }
     out.extend_from_slice(nl.as_bytes());
     Ok(out)
+}
+
+/// Format a [`PlayableRecord`] directly into canonical Edwards 1994 PGN bytes using
+/// `pgnvault-core`'s [`CanonicalWriterConfig`] without any intermediate PGN rendering or reparse.
+///
+/// Rejects unrepresentable content explicitly with a typed [`Error`] (`Error::Unsupported` or
+/// `Error::Invalid`), never silently dropping moves, variations, comments, NAGs, or metadata.
+pub fn format_playable_record_canonical(
+    record: &PlayableRecord,
+    config: CanonicalWriterConfig,
+) -> Result<Vec<u8>, Error> {
+    format_playable_record_pgn(record, config)
+}
+
+/// Format a decoded ForcePly [`Game`] with PGN-representable attributes (`annotator`, `source`,
+/// `kind`) directly into canonical Edwards 1994 PGN bytes, without any intermediate PGN rendering
+/// or reparse.
+pub fn format_game_canonical(
+    game: &Game,
+    annotator: Option<String>,
+    source: Option<String>,
+    kind: RecordKind,
+    config: CanonicalWriterConfig,
+) -> Result<Vec<u8>, Error> {
+    let mut attributes = RecordAttributes::authored(game)?;
+    attributes.kind = kind;
+    attributes.annotator = annotator;
+    attributes.source = source;
+    let record = PlayableRecord {
+        game: game.clone(),
+        attributes,
+    };
+    format_playable_record_pgn(&record, config)
 }

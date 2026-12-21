@@ -1,4 +1,4 @@
-name: Paired Release Qualification Benchmark (x86-64 + ARM64)
+name: Paired Release Qualification Benchmark (1M Mandatory + 100k Regression, x86-64 + ARM64)
 
 on:
   push:
@@ -10,13 +10,14 @@ permissions:
 
 jobs:
   paired-bench:
-    name: Paired Matrix (${{ matrix.runner }})
+    name: Paired Matrix ${{ matrix.tier }} (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
+        tier: [100k, 1m]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -26,22 +27,23 @@ jobs:
         run: |
           rustup toolchain install 1.97.1 --profile minimal
           sudo apt-get update -qq
-          sudo apt-get install -y -qq time zstd g++ cmake
+          sudo apt-get install -y -qq time zstd gzip g++ cmake
 
-      - name: Prepare immutable lichess-100k corpus (SHA-256 verified)
+      - name: Prepare immutable lichess-${{ matrix.tier }} corpus (SHA-256 verified)
         run: |
           set -euo pipefail
           CORPUS_DIR="$RUNNER_TEMP/corpus"
           mkdir -p "$CORPUS_DIR"
-          ARC="$CORPUS_DIR/lichess_2013-01.pgn.zst"
-          PGN="$CORPUS_DIR/lichess-100k.pgn"
-          PGN10K="$CORPUS_DIR/lichess-10k.pgn"
+          TIER="${{ matrix.tier }}"
 
-          curl -fsSL --retry 3 -o "$ARC" \
-            "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst"
-          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $ARC" | sha256sum -c -
-
-          python3 - "$ARC" "$PGN" "$PGN10K" << 'PY'
+          if [ "$TIER" = "100k" ]; then
+            ARC="$CORPUS_DIR/lichess_2013-01.pgn.zst"
+            PGN="$CORPUS_DIR/lichess-100k.pgn"
+            PGN10K="$CORPUS_DIR/lichess-10k.pgn"
+            curl -fsSL --retry 3 -o "$ARC" \
+              "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst"
+            echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $ARC" | sha256sum -c -
+            python3 - "$ARC" "$PGN" "$PGN10K" << 'PY'
           import hashlib, subprocess, sys
           arc, out_100k, out_10k = sys.argv[1:4]
           proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
@@ -68,28 +70,78 @@ jobs:
                       chunk = b"".join(buf)
                       f100.write(chunk)
                       h.update(chunk)
-          rc = proc.wait()
-          assert rc == 0, f"zstd failed: {rc}"
-          assert count == 121332, f"unexpected total games: {count}"
-          digest = h.hexdigest()
+          assert proc.wait() == 0 and count == 121332
           expected = "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a"
-          assert digest == expected, f"corpus sha256 mismatch: {digest} != {expected}"
-          print(f"Verified lichess-100k: 100000 games, sha256={digest}")
+          assert h.hexdigest() == expected, f"sha mismatch: {h.hexdigest()}"
+          print(f"Verified lichess-100k: 100000 games, sha256={expected}")
           PY
-          rm -f "$ARC"
+            rm -f "$ARC"
+            echo "BENCH_CORPUS=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_10K=$PGN10K" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_SHA256=ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a" >> "$GITHUB_ENV"
+          else
+            ARC="$CORPUS_DIR/lichess_2014-09.pgn.zst"
+            PGN="$CORPUS_DIR/lichess-1m.pgn"
+            PGNGZ="$CORPUS_DIR/lichess-1m.pgn.gz"
+            PGNZST="$CORPUS_DIR/lichess-1m.pgn.zst"
+            curl -fsSL --retry 3 -o "$ARC" \
+              "https://database.lichess.org/standard/lichess_db_standard_rated_2014-09.pgn.zst"
+            echo "238085acf009cff4d3c31a2e3bfd4f5a544edd8b1b5dd247a974943c0168176b  $ARC" | sha256sum -c -
+            python3 - "$ARC" "$PGN" << 'PY'
+          import hashlib, subprocess, sys
+          arc, out_1m = sys.argv[1:3]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count = 0
+          buf = []
+          h = hashlib.sha256()
+          with open(out_1m, "wb") as f1m:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and buf:
+                      count += 1
+                      if count <= 1000000:
+                          chunk = b"".join(buf)
+                          f1m.write(chunk)
+                          h.update(chunk)
+                      buf = []
+                  if not buf and not line.strip():
+                      continue
+                  buf.append(line)
+              if buf:
+                  count += 1
+                  if count <= 1000000:
+                      chunk = b"".join(buf)
+                      f1m.write(chunk)
+                      h.update(chunk)
+          assert proc.wait() == 0 and count == 1000056, f"unexpected count: {count}"
+          expected = "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f"
+          assert h.hexdigest() == expected, f"sha mismatch: {h.hexdigest()}"
+          print(f"Verified lichess-1m: 1000000 games, sha256={expected}")
+          PY
+            rm -f "$ARC"
+            gzip -1 -c "$PGN" > "$PGNGZ"
+            zstd -1 -q -f "$PGN" -o "$PGNZST"
+            echo "BENCH_CORPUS=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_10K=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_GZ=$PGNGZ" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_ZST=$PGNZST" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_SHA256=b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f" >> "$GITHUB_ENV"
+          fi
 
       - name: Build candidate PgnVault benchmark binary
         run: cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
 
-      - name: Build ephemeral comparators & execute 6-round paired interleaved matrix
+      - name: Build ephemeral comparators & execute 6-round paired semantic-digest matrix
         env:
           RUNNER_NAME: ${{ matrix.runner }}
           GIT_SHA: ${{ github.sha }}
+          BENCH_TIER: ${{ matrix.tier }}
+          BENCH_OUT_JSON: bench-out/results-${{ matrix.tier }}.json
+          BENCH_ROUNDS: "6"
         run: bash scripts/qualify_paired_bench.sh
 
       - name: Upload qualification benchmark artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: qualify-bench-${{ matrix.runner }}
-          path: bench-out/results.json
+          name: qualify-bench-${{ matrix.tier }}-${{ matrix.runner }}
+          path: bench-out/results-${{ matrix.tier }}.json
           if-no-files-found: error

@@ -66,22 +66,18 @@ pub struct LexedRecord {
 /// Split trailing Edwards 1994 symbolic NAG (`!`, `?`, `!!`, `??`, `!?`, `?!`) from a SAN token.
 pub fn split_symbolic_nag(token: &str) -> (&str, Option<(&str, u8)>) {
     let bytes = token.as_bytes();
-    if bytes.len() >= 2 {
-        let tail2 = &token[token.len() - 2..];
+    let len = bytes.len();
+    // Only slice at ASCII '!' / '?' boundaries so multi-byte UTF-8 tokens can never panic.
+    if len >= 3 && matches!(bytes[len - 2], b'!' | b'?') && matches!(bytes[len - 1], b'!' | b'?') {
+        let tail2 = &token[len - 2..];
         if let Some(code) = symbolic_to_nag(tail2) {
-            let head = &token[..token.len() - 2];
-            if !head.is_empty() {
-                return (head, Some((tail2, code)));
-            }
+            return (&token[..len - 2], Some((tail2, code)));
         }
     }
-    if !bytes.is_empty() {
-        let tail1 = &token[token.len() - 1..];
+    if len >= 2 && matches!(bytes[len - 1], b'!' | b'?') {
+        let tail1 = &token[len - 1..];
         if let Some(code) = symbolic_to_nag(tail1) {
-            let head = &token[..token.len() - 1];
-            if !head.is_empty() {
-                return (head, Some((tail1, code)));
-            }
+            return (&token[..len - 1], Some((tail1, code)));
         }
     }
     (token, None)

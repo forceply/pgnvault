@@ -16,7 +16,7 @@ use chessdb_exec::annotation::{BorrowedAnnotations, Compiled as CompiledAnnotati
 use chessdb_exec::query::EvaluationView;
 use gigachess::{Board, Variant};
 use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized};
-use pgnvault_core::policy::{DuplicateTagPolicy, ParseMode, RecordId, VariantMode};
+use pgnvault_core::policy::{DiagnosticKind, DuplicateTagPolicy, ParseMode, RecordId, VariantMode};
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
 use pgnvault_core::scan::{OwnedTag, RecordSpan, select_tag_value};
@@ -457,6 +457,9 @@ pub fn build_indexed_record(
     span: RecordSpan,
     config: &ReplayConfig,
 ) -> Result<IndexedPgnRecord, Error> {
+    if record_bytes.len() > config.parse_options.budget.max_working_memory_bytes {
+        return Err(Error::ResourceLimit);
+    }
     let mut tags = Vec::new();
     let mut diagnostics = Vec::new();
     let mut start_state: Option<(Board, Start)> = None;
@@ -568,6 +571,18 @@ pub fn build_indexed_record(
         Ok(_) => {}
         Err(Ok(err)) => return Err(err),
         Err(Err(())) => {
+            if diagnostics
+                .iter()
+                .any(|d| matches!(d.kind, DiagnosticKind::BudgetExceeded(_)))
+            {
+                return Err(Error::ResourceLimit);
+            }
+            if diagnostics
+                .iter()
+                .any(|d| matches!(d.kind, DiagnosticKind::Cancelled))
+            {
+                return Err(Error::Cancelled);
+            }
             return Err(Error::Corrupt(format!(
                 "lex error on record {}: {diagnostics:?}",
                 span.id.0
