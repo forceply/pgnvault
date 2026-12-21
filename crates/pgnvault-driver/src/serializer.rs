@@ -568,6 +568,7 @@ pub(crate) fn validate_and_index_record(
         variations,
         annotations,
         coverage,
+        line_materialized: true,
     })
 }
 

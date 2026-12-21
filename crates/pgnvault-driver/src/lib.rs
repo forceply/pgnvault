@@ -263,8 +263,8 @@ impl InMemoryMetadataIndex {
         Self::build_iter(records.iter())
     }
 
-    pub(crate) fn build_active(records: &[Option<IndexedPgnRecord>]) -> Self {
-        Self::build_iter(records.iter().flatten())
+    pub(crate) fn build_active(records: &[Option<Arc<IndexedPgnRecord>>]) -> Self {
+        Self::build_iter(records.iter().flatten().map(Arc::as_ref))
     }
 
     fn build_iter<'a>(iter: impl Iterator<Item = &'a IndexedPgnRecord>) -> Self {
@@ -363,7 +363,7 @@ impl InMemoryMetadataIndex {
 struct DatabaseState {
     snapshot: Snapshot,
     /// Active records indexed by `GameId.0`; `None` represents a tombstoned (deleted) slot.
-    records: Arc<Vec<Option<IndexedPgnRecord>>>,
+    records: Arc<Vec<Option<Arc<IndexedPgnRecord>>>>,
     /// Backing PGN bytes corresponding to non-mutated spans in `records`.
     /// Initially equals `self.source`; on recovery from `gen-<G>.pgn`, holds `gen-<G>.pgn`.
     active_backing: Arc<[u8]>,
@@ -402,7 +402,7 @@ pub struct PgnDatabase {
 }
 
 fn build_anchors_for_records(
-    records: &[Option<IndexedPgnRecord>],
+    records: &[Option<Arc<IndexedPgnRecord>>],
     policy: SnapshotPolicy,
 ) -> Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>> {
     let stride: u16 = match policy {
@@ -477,7 +477,9 @@ fn parse_bytes_to_records(
                             start_off as u64 + span.trimmed_range.start,
                             start_off as u64 + span.trimmed_range.end,
                         );
-                        local.push(record_map::build_indexed_record(rslice, span, config)?);
+                        local.push(record_map::build_indexed_record_compact(
+                            rslice, span, config,
+                        )?);
                     }
                     let trailing = ByteSpan::new(
                         start_off as u64 + part.trailing_gap.start,
@@ -557,7 +559,9 @@ fn parse_bytes_to_records(
                     for &span in chunk {
                         let slice = &vec
                             [span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-                        local.push(record_map::build_indexed_record(slice, span, config)?);
+                        local.push(record_map::build_indexed_record_compact(
+                            slice, span, config,
+                        )?);
                     }
                     Ok::<_, Error>(local)
                 }));
@@ -575,7 +579,9 @@ fn parse_bytes_to_records(
         let mut out = Vec::with_capacity(partition.records.len());
         for span in partition.records {
             let slice = &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-            out.push(record_map::build_indexed_record(slice, span, config)?);
+            out.push(record_map::build_indexed_record_compact(
+                slice, span, config,
+            )?);
         }
         out
     };
@@ -612,8 +618,9 @@ fn state_from_manifest(
             parsed.len()
         )));
     }
+    let mutated_ids = FileStorage::mutated_set(&manifest.mutated_ids);
     let slots_len = manifest.next_game_id as usize;
-    let mut slots: Vec<Option<IndexedPgnRecord>> = vec![None; slots_len];
+    let mut slots: Vec<Option<Arc<IndexedPgnRecord>>> = vec![None; slots_len];
     for (mut rec, &gid) in parsed.into_iter().zip(manifest.active_ids.iter()) {
         let idx = gid as usize;
         if idx >= slots.len() {
@@ -622,10 +629,19 @@ fn state_from_manifest(
                 manifest.next_game_id
             )));
         }
+        if mutated_ids.contains(&gid) && !rec.line_materialized {
+            let start = rec.span.trimmed_range.start as usize;
+            let end = rec.span.trimmed_range.end as usize;
+            rec = record_map::build_indexed_record(
+                &active_bytes[start..end],
+                rec.span,
+                replay_config,
+            )?;
+        }
         rec.id = GameId(gid);
         rec.span.id = RecordId(gid);
         rec.playable.game.header.id = GameId(gid);
-        slots[idx] = Some(rec);
+        slots[idx] = Some(Arc::new(rec));
     }
 
     // Anchor the file-owned leading prefix (offset-0 BOM + pre-record `%` lines + trivia)
@@ -636,7 +652,6 @@ fn state_from_manifest(
     let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
     let board96_anchors = build_anchors_for_records(&slots, policy);
     let receipt_index = FileStorage::build_receipt_map(&manifest.receipts);
-    let mutated_ids = FileStorage::mutated_set(&manifest.mutated_ids);
 
     Ok(DatabaseState {
         snapshot: Snapshot {
@@ -868,7 +883,8 @@ impl PgnDatabase {
             .map_or(trailing_gap, |r| r.span.preceding_gap);
         let orig_record_count = parsed.len();
         let active_count = parsed.len();
-        let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
+        let slots: Vec<Option<Arc<IndexedPgnRecord>>> =
+            parsed.into_iter().map(|r| Some(Arc::new(r))).collect();
         let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
         let board96_anchors = build_anchors_for_records(&slots, policy);
         let source_arc: Arc<[u8]> = Arc::from(vec.into_boxed_slice());
@@ -967,7 +983,8 @@ impl PgnDatabase {
                 .map_or(trailing_gap, |r| r.span.preceding_gap);
             let orig_record_count = parsed.len();
             let active_count = parsed.len();
-            let slots: Vec<Option<IndexedPgnRecord>> = parsed.into_iter().map(Some).collect();
+            let slots: Vec<Option<Arc<IndexedPgnRecord>>> =
+                parsed.into_iter().map(|r| Some(Arc::new(r))).collect();
             let metadata_index = Arc::new(InMemoryMetadataIndex::build_active(&slots));
             let board96_anchors = build_anchors_for_records(&slots, policy);
             DatabaseState {
@@ -1254,7 +1271,7 @@ impl PgnDatabase {
                     let rec =
                         serializer::validate_and_index_record(gid, &playable, &self.replay_config)?;
                     next_id += 1;
-                    next_records.push(Some(rec));
+                    next_records.push(Some(Arc::new(rec)));
                     mutated_ids.insert(gid.0);
                     inserted.push(gid);
                 }
@@ -1262,7 +1279,7 @@ impl PgnDatabase {
                     let gid = GameId(next_id);
                     let rec = serializer::validate_and_index_record(gid, r, &self.replay_config)?;
                     next_id += 1;
-                    next_records.push(Some(rec));
+                    next_records.push(Some(Arc::new(rec)));
                     mutated_ids.insert(gid.0);
                     inserted.push(gid);
                 }
@@ -1290,7 +1307,7 @@ impl PgnDatabase {
                     };
                     let rec =
                         serializer::validate_and_index_record(gid, &playable, &self.replay_config)?;
-                    next_records[idx] = Some(rec);
+                    next_records[idx] = Some(Arc::new(rec));
                     mutated_ids.insert(gid.0);
                 }
                 Mutation::ReplaceRecord(r) => {
@@ -1303,7 +1320,7 @@ impl PgnDatabase {
                         )));
                     }
                     let rec = serializer::validate_and_index_record(gid, r, &self.replay_config)?;
-                    next_records[idx] = Some(rec);
+                    next_records[idx] = Some(Arc::new(rec));
                     mutated_ids.insert(gid.0);
                 }
                 Mutation::Delete(gid) => {
@@ -1385,9 +1402,12 @@ impl PgnDatabase {
 
         // Durable two-phase commit to disk (atomic manifest publish)
         storage.persist_generation(&lock, &pgn_bytes, &manifest)?;
+        drop(pgn_bytes);
 
         // Commit succeeded durably! Rebuild in-memory state from committed records and NEVER return Cancelled.
         let committed_records = next_state_preview.records;
+        drop(next_state_preview.metadata_index);
+        state_guard.metadata_index = Arc::new(InMemoryMetadataIndex::default());
         let new_index = Arc::new(InMemoryMetadataIndex::build_active(&committed_records));
         let new_anchors = build_anchors_for_records(&committed_records, self.snapshot_policy);
         let new_receipt_index = FileStorage::build_receipt_map(&next_receipts);
@@ -1413,7 +1433,9 @@ impl PgnDatabase {
 pub struct PgnSession<'a> {
     snapshot: Snapshot,
     is_durable: bool,
-    records: Arc<Vec<Option<IndexedPgnRecord>>>,
+    records: Arc<Vec<Option<Arc<IndexedPgnRecord>>>>,
+    active_backing: Arc<[u8]>,
+    replay_config: ReplayConfig,
     metadata_index: Arc<InMemoryMetadataIndex>,
     board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
     cancel: &'a Cancel,
@@ -1430,9 +1452,30 @@ impl<'a> PgnSession<'a> {
         let idx = usize::try_from(id.0).map_err(|_| Error::NotFound)?;
         self.records
             .get(idx)
-            .and_then(|o| o.as_ref())
+            .and_then(|o| o.as_deref())
             .filter(|r| r.id == id)
             .ok_or(Error::NotFound)
+    }
+
+    fn materialize_playable(&self, rec: &IndexedPgnRecord) -> Result<PlayableRecord, Error> {
+        if rec.line_materialized {
+            return Ok(rec.playable.clone());
+        }
+        let start = rec.span.trimmed_range.start as usize;
+        let end = rec.span.trimmed_range.end as usize;
+        if end > self.active_backing.len() || start > end {
+            return Err(Error::Corrupt(format!(
+                "record {} span [{start}..{end}) out of backing bounds",
+                rec.id.0
+            )));
+        }
+        let mut full = record_map::build_indexed_record(
+            &self.active_backing[start..end],
+            rec.span,
+            &self.replay_config,
+        )?;
+        full.playable.game.header.id = rec.id;
+        Ok(full.playable)
     }
 
     fn candidate_ids_for_query(&self, query: &Query) -> Option<Vec<u64>> {
@@ -1576,18 +1619,44 @@ impl<'a> PgnSession<'a> {
 
         state.reset();
         let labels = MoveLabels::new(&rec.start_board);
-        let mut path = Vec::new();
-        walk_line_for_replay(
-            rec.id,
-            &rec.playable.game.line,
-            rec.start_board,
-            0,
-            labels,
-            &mut path,
-            state,
-            self.cancel,
-            cancel,
-        )?;
+        if rec.line_materialized {
+            let mut path = Vec::new();
+            walk_line_for_replay(
+                rec.id,
+                &rec.playable.game.line,
+                rec.start_board,
+                0,
+                labels,
+                &mut path,
+                state,
+                self.cancel,
+                cancel,
+            )?;
+        } else if !state.needs_variations() || rec.variations.is_empty() {
+            walk_mainline_words_for_replay(
+                rec.id,
+                &rec.mainline_words,
+                rec.start_board,
+                labels,
+                state,
+                self.cancel,
+                cancel,
+            )?;
+        } else {
+            let playable = self.materialize_playable(rec)?;
+            let mut path = Vec::new();
+            walk_line_for_replay(
+                rec.id,
+                &playable.game.line,
+                rec.start_board,
+                0,
+                labels,
+                &mut path,
+                state,
+                self.cancel,
+                cancel,
+            )?;
+        }
         let (truth, witnesses) = state.finish(rec, scratch).map_err(Error::from)?;
         Ok((truth, witnesses.to_vec()))
     }
@@ -1655,6 +1724,44 @@ impl<'a> PgnSession<'a> {
             ExactProbeResult::Impossible | ExactProbeResult::Continue => Ok(None),
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_mainline_words_for_replay(
+    game_id: GameId,
+    words: &[u16],
+    mut board: Board,
+    labels: MoveLabels,
+    state: &mut ReplayState<'_>,
+    session_cancel: &Cancel,
+    call_cancel: Cancellation<'_>,
+) -> Result<(), Error> {
+    for (idx, &word) in words.iter().enumerate() {
+        if idx & 63 == 0 {
+            session_cancel.check()?;
+            call_cancel.check().map_err(Error::from)?;
+        }
+        let endpoint = OccurrenceRef {
+            game: game_id,
+            variation: &[],
+            ply: idx as u32,
+            next: Some(word),
+        };
+        state
+            .observe_native(&board, labels, endpoint)
+            .map_err(Error::from)?;
+        board.make_move_unchecked(Move::from_word(word));
+    }
+    let terminal = OccurrenceRef {
+        game: game_id,
+        variation: &[],
+        ply: words.len() as u32,
+        next: None,
+    };
+    state
+        .observe_native(&board, labels, terminal)
+        .map_err(Error::from)?;
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1747,11 +1854,12 @@ impl Database for PgnDatabase {
         operation: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        let (snapshot, records, metadata_index, board96_anchors) = {
+        let (snapshot, records, active_backing, metadata_index, board96_anchors) = {
             let guard = self.state.read().expect("state lock poisoned");
             (
                 guard.snapshot,
                 Arc::clone(&guard.records),
+                Arc::clone(&guard.active_backing),
                 Arc::clone(&guard.metadata_index),
                 Arc::clone(&guard.board96_anchors),
             )
@@ -1760,6 +1868,8 @@ impl Database for PgnDatabase {
             snapshot,
             is_durable: self.storage.is_some(),
             records,
+            active_backing,
+            replay_config: self.replay_config.clone(),
             metadata_index,
             board96_anchors,
             cancel,
@@ -1851,7 +1961,7 @@ impl RecordBrowse for PgnSession<'_> {
                 continue;
             }
             if scope.accepts(rec.playable.attributes.kind) {
-                collector.push(rec.id, rec).map_err(Error::from)?;
+                collector.push(rec.id, rec.as_ref()).map_err(Error::from)?;
                 if collector.ordered_id_complete() {
                     break;
                 }
@@ -1872,8 +1982,9 @@ impl RecordRead for PgnSession<'_> {
     ) -> Result<ReadRecord<Self::Coverage>, Self::Error> {
         self.cancel.check()?;
         let rec = self.record_by_id(id)?;
+        let record = self.materialize_playable(rec)?;
         Ok(ReadRecord {
-            record: rec.playable.clone(),
+            record,
             coverage: rec.coverage,
             state: RecordState::Active,
         })
@@ -1987,13 +2098,13 @@ impl QueryPages for PgnSession<'_> {
                 else {
                     continue;
                 };
-                if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
+                if eval_rec(rec.as_ref(), &mut state, &mut scratch, &mut collector)? {
                     break;
                 }
             }
         } else {
             for rec in self.records.iter().flatten() {
-                if eval_rec(rec, &mut state, &mut scratch, &mut collector)? {
+                if eval_rec(rec.as_ref(), &mut state, &mut scratch, &mut collector)? {
                     break;
                 }
             }
@@ -2116,14 +2227,14 @@ impl OpeningStatisticsTrait for PgnSession<'_> {
                 continue;
             }
             if !collector
-                .matches_header(rec, &mut scratch)
+                .matches_header(rec.as_ref(), &mut scratch)
                 .map_err(Error::from)?
             {
                 continue;
             }
-            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec.as_ref(), &probe)? {
                 collector
-                    .push(rec.id, ply, next, rec)
+                    .push(rec.id, ply, next, rec.as_ref())
                     .map_err(Error::from)?;
             }
         }
@@ -2166,14 +2277,14 @@ impl OpeningRowsTrait for PgnSession<'_> {
                 continue;
             }
             if !collector
-                .matches_header(rec, &mut scratch)
+                .matches_header(rec.as_ref(), &mut scratch)
                 .map_err(Error::from)?
             {
                 continue;
             }
-            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec.as_ref(), &probe)? {
                 collector
-                    .push(rec.id, ply, next, rec)
+                    .push(rec.id, ply, next, rec.as_ref())
                     .map_err(Error::from)?;
                 if collector.ordered_id_complete() {
                     break;
@@ -2218,10 +2329,14 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
             if !query.eligibility().accepts(rec.playable.attributes.kind) {
                 continue;
             }
-            if metadata.evaluate(rec, &mut scratch).map_err(Error::from)? != Truth::Yes {
+            if metadata
+                .evaluate(rec.as_ref(), &mut scratch)
+                .map_err(Error::from)?
+                != Truth::Yes
+            {
                 continue;
             }
-            if let Some((ply, next)) = self.first_mainline_occurrence(rec, &probe)? {
+            if let Some((ply, next)) = self.first_mainline_occurrence(rec.as_ref(), &probe)? {
                 builder
                     .push(ExplorerRow {
                         id: rec.id,

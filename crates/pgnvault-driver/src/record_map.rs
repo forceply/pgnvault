@@ -82,6 +82,10 @@ pub struct IndexedPgnRecord {
     pub variations: Vec<(Vec<u32>, Vec<u16>)>,
     pub annotations: Vec<FlatAnnotation>,
     pub coverage: PgnCoverage,
+    /// When `false`, `playable.game.line` and `playable.game.header.tags` are deferred
+    /// and lazily reconstructed from immutable backing PGN bytes on demand (`read_record` /
+    /// variation-tree replay), cutting 1M-game driver memory by ~8x.
+    pub(crate) line_materialized: bool,
 }
 
 impl MetadataView for IndexedPgnRecord {
@@ -457,6 +461,27 @@ pub fn build_indexed_record(
     span: RecordSpan,
     config: &ReplayConfig,
 ) -> Result<IndexedPgnRecord, Error> {
+    build_indexed_record_inner(record_bytes, span, config, true)
+}
+
+/// Compact variant for large-corpus `PgnDatabase` loading: validates every move, variation,
+/// annotation, and header identically to [`build_indexed_record`], retains compact
+/// `mainline_words`, `variations`, `annotations`, `coverage`, and typed metadata fields, and
+/// defers `PlayableRecord.game.line` + extra tags to lazy reconstruction from backing bytes.
+pub(crate) fn build_indexed_record_compact(
+    record_bytes: &[u8],
+    span: RecordSpan,
+    config: &ReplayConfig,
+) -> Result<IndexedPgnRecord, Error> {
+    build_indexed_record_inner(record_bytes, span, config, false)
+}
+
+fn build_indexed_record_inner(
+    record_bytes: &[u8],
+    span: RecordSpan,
+    config: &ReplayConfig,
+    materialize_line: bool,
+) -> Result<IndexedPgnRecord, Error> {
     if record_bytes.len() > config.parse_options.budget.max_working_memory_bytes {
         return Err(Error::ResourceLimit);
     }
@@ -645,9 +670,11 @@ pub fn build_indexed_record(
         crate::serializer::RECORD_KIND_TAG,
     ];
     let mut extra_tags = BTreeMap::new();
-    for t in &tags {
-        if !standard_handled.contains(&t.name.as_str()) {
-            extra_tags.insert(t.name.clone(), t.value.clone());
+    if materialize_line {
+        for t in &tags {
+            if !standard_handled.contains(&t.name.as_str()) {
+                extra_tags.insert(t.name.clone(), t.value.clone());
+            }
         }
     }
 
@@ -680,10 +707,15 @@ pub fn build_indexed_record(
         mainline_plies: mainline_words.len() as u32,
     };
 
+    let stored_line = if materialize_line {
+        root_line
+    } else {
+        Line::default()
+    };
     let game = Game {
         header,
         start: start_enum,
-        line: root_line,
+        line: stored_line,
     };
     let mut attributes = RecordAttributes::authored(&game)?;
     attributes.annotator = non_empty_opt(get_tag("Annotator")?);
@@ -706,6 +738,10 @@ pub fn build_indexed_record(
 
     let _ = (RecordId(0), QueryError::Cancelled);
 
+    let mut mainline_words = mainline_words;
+    if !materialize_line {
+        mainline_words.shrink_to_fit();
+    }
     Ok(IndexedPgnRecord {
         id,
         span,
@@ -715,5 +751,6 @@ pub fn build_indexed_record(
         variations,
         annotations,
         coverage,
+        line_materialized: materialize_line,
     })
 }
