@@ -92,8 +92,12 @@ fn validate_comment_text(text: &str) -> Result<String, Error> {
             "PGN brace comment contains unrepresentable `}` delimiter".into(),
         ));
     }
-    // Normalize CRLF to LF inside brace comments per Erratum C4(c).
-    Ok(text.replace("\r\n", "\n"))
+    if text.contains("\r\n") {
+        return Err(Error::Invalid(
+            "PGN brace comment contains CRLF which normalizes to LF on reopen; normalize to LF before committing".into(),
+        ));
+    }
+    Ok(text.to_owned())
 }
 
 fn validate_attributes_representable(game: &Game, attrs: &RecordAttributes) -> Result<(), Error> {
@@ -118,32 +122,17 @@ fn validate_attributes_representable(game: &Game, attrs: &RecordAttributes) -> R
             "numeric subround attribute cannot be losslessly represented in PGN",
         ));
     }
-    if let Some(r) = attrs.round {
-        let header_matches = game
-            .header
-            .round
-            .as_deref()
-            .and_then(|s| s.parse::<u32>().ok())
-            == Some(r);
-        if !header_matches {
-            return Err(Error::Unsupported(
-                "numeric round attribute without matching header.round cannot be represented in PGN",
-            ));
-        }
+    if attrs.round.is_some() {
+        return Err(Error::Unsupported(
+            "structured numeric round attribute cannot be losslessly round-tripped in PGN; store round in header.round",
+        ));
     }
     match attrs.eco {
         Fact::Missing => {}
-        Fact::Value(ec) => {
-            let header_eco = game
-                .header
-                .eco
-                .as_deref()
-                .and_then(|s| s.parse::<chessdb::metadata::EcoCode>().ok());
-            if header_eco != Some(ec) {
-                return Err(Error::Unsupported(
-                    "structured ECO attribute differing from header.eco cannot be represented in PGN",
-                ));
-            }
+        Fact::Value(_) => {
+            return Err(Error::Unsupported(
+                "structured ECO attribute cannot be losslessly round-tripped in PGN; store ECO in header.eco",
+            ));
         }
         Fact::Undecodable | Fact::Unsupported => {
             return Err(Error::Invalid(
@@ -343,6 +332,22 @@ pub(crate) fn validate_and_index_record(
     // Validate tags and scalar facts before mutating any state.
     let (_res_tag, _res_term, term_enum) = result_strings(record.game.header.result)?;
     let _ = format_partial_date(record.game.header.date)?;
+    for (field, ent_id) in [
+        ("White", record.game.header.white.id),
+        ("Black", record.game.header.black.id),
+        ("Event", record.game.header.event.id),
+        ("Site", record.game.header.site.id),
+    ] {
+        if ent_id.is_some() {
+            return Err(Error::Unsupported(match field {
+                "White" => "White entity id cannot be losslessly represented in PGN",
+                "Black" => "Black entity id cannot be losslessly represented in PGN",
+                "Event" => "Event entity id cannot be losslessly represented in PGN",
+                _ => "Site entity id cannot be losslessly represented in PGN",
+            }));
+        }
+    }
+
     for (field, opt) in [
         ("Event", record.game.header.event.name.as_deref()),
         ("Site", record.game.header.site.name.as_deref()),
@@ -351,8 +356,7 @@ pub(crate) fn validate_and_index_record(
         ("Black", record.game.header.black.name.as_deref()),
     ] {
         if let Some(val) = opt {
-            let trimmed = val.trim();
-            if trimmed.is_empty() || trimmed == "?" {
+            if val.is_empty() || val == "?" {
                 return Err(Error::Invalid(format!(
                     "STR tag `{field}` value `{val}` collides with PGN unknown/absent sentinel; use None instead"
                 )));
@@ -360,32 +364,48 @@ pub(crate) fn validate_and_index_record(
             let _ = escape_pgn_tag_value(val)?;
         }
     }
-    for opt in [
-        record.game.header.eco.as_deref(),
-        record.attributes.annotator.as_deref(),
-        record.attributes.source.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let _ = escape_pgn_tag_value(opt)?;
+    for (field, opt) in [
+        ("ECO", record.game.header.eco.as_deref()),
+        ("Annotator", record.attributes.annotator.as_deref()),
+        ("Source", record.attributes.source.as_deref()),
+    ] {
+        if let Some(val) = opt {
+            if val.is_empty() {
+                return Err(Error::Invalid(format!(
+                    "optional tag `{field}` value cannot be empty (maps to None on reopen); use None instead"
+                )));
+            }
+            let _ = escape_pgn_tag_value(val)?;
+        }
     }
 
-    if matches!(
-        record.game.header.white_elo,
-        Fact::Undecodable | Fact::Unsupported
-    ) {
-        return Err(Error::Invalid(
-            "undecodable or unsupported WhiteElo fact cannot be serialized to PGN".into(),
-        ));
+    match record.game.header.white_elo {
+        Fact::Value(0) => {
+            return Err(Error::Invalid(
+                "WhiteElo 0 collides with PGN absent rating sentinel; use Fact::Missing instead"
+                    .into(),
+            ));
+        }
+        Fact::Undecodable | Fact::Unsupported => {
+            return Err(Error::Invalid(
+                "undecodable or unsupported WhiteElo fact cannot be serialized to PGN".into(),
+            ));
+        }
+        Fact::Value(_) | Fact::Missing => {}
     }
-    if matches!(
-        record.game.header.black_elo,
-        Fact::Undecodable | Fact::Unsupported
-    ) {
-        return Err(Error::Invalid(
-            "undecodable or unsupported BlackElo fact cannot be serialized to PGN".into(),
-        ));
+    match record.game.header.black_elo {
+        Fact::Value(0) => {
+            return Err(Error::Invalid(
+                "BlackElo 0 collides with PGN absent rating sentinel; use Fact::Missing instead"
+                    .into(),
+            ));
+        }
+        Fact::Undecodable | Fact::Unsupported => {
+            return Err(Error::Invalid(
+                "undecodable or unsupported BlackElo fact cannot be serialized to PGN".into(),
+            ));
+        }
+        Fact::Value(_) | Fact::Missing => {}
     }
 
     for (k, v) in &record.game.header.tags {
@@ -409,13 +429,39 @@ pub(crate) fn validate_and_index_record(
         start: record.game.start.clone(),
         line: record.game.line.clone(),
     };
-    // Canonicalize Start::Board96 to Start::Fen for PGN parity if needed, while preserving
-    // Start::Standard and Start::Fen verbatim.
+    // Canonicalize Start::Board96 to Start::Fen for PGN parity, validate FEN/Variant tag
+    // consistency, and materialize implicit Chess960 Variant tag on the live record so the
+    // committed snapshot matches reopened PGN verbatim.
     if let Start::Board96(_) = &game_copy.start {
         game_copy.start = Start::Fen {
             fen: start_board.to_fen(),
             chess960: start_board.is_chess960(),
         };
+    }
+    if let Start::Fen { fen, chess960 } = &game_copy.start {
+        let _ = escape_pgn_tag_value(fen)?;
+        let is_960 = *chess960 || start_board.is_chess960();
+        let variant_tag_is_960 = game_copy.header.tags.get("Variant").map(|v| {
+            let lower = v.to_ascii_lowercase();
+            lower.contains("960") || lower.contains("fischer")
+        });
+        if is_960 {
+            if let Some(false) = variant_tag_is_960 {
+                return Err(Error::Invalid(
+                    "Variant tag conflicts with Chess960 start position".into(),
+                ));
+            }
+            if !fen_implies_chess960(fen) && !game_copy.header.tags.contains_key("Variant") {
+                game_copy
+                    .header
+                    .tags
+                    .insert("Variant".into(), "Chess960".into());
+            }
+        } else if fen_implies_chess960(fen) || variant_tag_is_960 == Some(true) {
+            return Err(Error::Invalid(
+                "Chess960 FEN/Variant tag conflicts with Standard start position".into(),
+            ));
+        }
     }
 
     let mut variations = Vec::new();

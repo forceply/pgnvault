@@ -1855,20 +1855,20 @@ pub(crate) fn compute_stats_checked(
 
     if in_record && !fatal_stop {
         let id = RecordId(next_record_id);
+        let mut rec_end = pos;
+        while rec_end > 0 && WS_LUT[input[rec_end - 1] as usize] {
+            rec_end -= 1;
+        }
         if rav_depth > 0 {
             report.diagnostics.push(Diagnostic {
                 record_id: Some(id),
-                span: ByteSpan::new(pos as u64, pos as u64),
+                span: ByteSpan::new(rec_end as u64, rec_end as u64),
                 kind: DiagnosticKind::UnclosedVariation,
                 detail: format!("{rav_depth} unclosed variation(s) at EOF"),
             });
             rec_had_unclosed = true;
         }
         if !rec_had_unclosed {
-            let mut rec_end = pos;
-            while rec_end > 0 && WS_LUT[input[rec_end - 1] as usize] {
-                rec_end -= 1;
-            }
             report.diagnostics.push(Diagnostic {
                 record_id: Some(id),
                 span: ByteSpan::new(rec_end as u64, rec_end as u64),
