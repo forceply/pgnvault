@@ -21,3 +21,12 @@ PgnVault's native parser and ChessDB driver are merged, but green CI is not a re
 ## Impact
 
 Affects `pgnvault-core`, `pgnvault-driver`, `pgnvault`, testkit, release CI and the permanent benchmark lab. No package publication, tag, merge to a consumer, or transfer of restricted sources is authorized by this proposal. Release requires a signed-off, immutable candidate and explicit owner approval.
+
+## Export Compatibility
+
+Keep CBVault’s existing default. Distinguish original-byte passthrough, generated ChessBase-style output, and explicitly selectable canonical PGN.
+
+## 0.1.0 Release Gate Decisions (Owner Update — 2026-12-21)
+
+- **Mandatory 1,000,000-game release gate:** Qualifying `0.1.0` requires passing the 1M-game public corpus (`lichess-1m`) on Linux x86-64 and ARM64 with complete semantic digests and diagnostic reports alongside the 100k regression tier and dense-annotation, messy-input, and nonstandard-start fixtures. The 10M scale/resource tier remains an explicit open gate for owner disposition unless executed.
+- **Linked CBVault integration (required for 0.1.0):** Working CBVault integration (`itshak/cbvault` branch `feat/pgnvault-export-profiles-and-ingest`, linked OpenSpec change `pgnvault-export-profiles-and-ingest`) is a coordinated release dependency, not a post-release follow-up. CBVault preserves its ChessBase-style PGN default, adds opt-in canonical PGN via PgnVault (no intermediate text conversion), qualifies three-way export parity and persisted PGN ingest parity, and stays a read-only ChessBase reader.

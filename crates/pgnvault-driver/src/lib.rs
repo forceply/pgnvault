@@ -58,6 +58,7 @@ pub use chessdb_exec;
 pub use gigachess;
 pub use pgnvault_core;
 pub use record_map::{IndexedPgnRecord, PgnCoverage, PgnMainlineView};
+pub use serializer::{format_game_canonical, format_playable_record_canonical};
 pub use storage::{
     CommitFaultCallback, CommitFaultPoint, DEFAULT_MAX_READER_BYTES, DEFAULT_RECEIPT_RETENTION,
     WorkspaceConfig, default_workspace_dir,
@@ -525,6 +526,17 @@ fn parse_bytes_to_records(
     }
 
     let (partition, report) = scan_partition(vec, &config.parse_options);
+    if report.diagnostics.iter().any(|d| {
+        matches!(
+            d.kind,
+            pgnvault_core::policy::DiagnosticKind::BudgetExceeded(_)
+        )
+    }) {
+        return Err(Error::ResourceLimit);
+    }
+    if report.cancelled {
+        return Err(Error::Cancelled);
+    }
     if !report.decoder_verified
         && config.parse_options.parse_mode == pgnvault_core::ParseMode::Strict
     {
@@ -1239,7 +1251,8 @@ impl PgnDatabase {
                         game: g.clone(),
                         attributes: attrs,
                     };
-                    let rec = serializer::validate_and_index_record(gid, &playable)?;
+                    let rec =
+                        serializer::validate_and_index_record(gid, &playable, &self.replay_config)?;
                     next_id += 1;
                     next_records.push(Some(rec));
                     mutated_ids.insert(gid.0);
@@ -1247,7 +1260,7 @@ impl PgnDatabase {
                 }
                 Mutation::InsertRecord(r) => {
                     let gid = GameId(next_id);
-                    let rec = serializer::validate_and_index_record(gid, r)?;
+                    let rec = serializer::validate_and_index_record(gid, r, &self.replay_config)?;
                     next_id += 1;
                     next_records.push(Some(rec));
                     mutated_ids.insert(gid.0);
@@ -1275,7 +1288,8 @@ impl PgnDatabase {
                         game: g.clone(),
                         attributes: attrs,
                     };
-                    let rec = serializer::validate_and_index_record(gid, &playable)?;
+                    let rec =
+                        serializer::validate_and_index_record(gid, &playable, &self.replay_config)?;
                     next_records[idx] = Some(rec);
                     mutated_ids.insert(gid.0);
                 }
@@ -1288,7 +1302,7 @@ impl PgnDatabase {
                             gid.0
                         )));
                     }
-                    let rec = serializer::validate_and_index_record(gid, r)?;
+                    let rec = serializer::validate_and_index_record(gid, r, &self.replay_config)?;
                     next_records[idx] = Some(rec);
                     mutated_ids.insert(gid.0);
                 }

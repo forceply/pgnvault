@@ -60,3 +60,24 @@ The full first release SHALL be reproducibly packaged, provenance-cleared, verif
 #### Scenario: Candidate reaches release review
 - **WHEN** packaging and the CBVault, BlindBase and PlyBridge smoke/round-trip paths are exercised for the same immutable candidate
 - **THEN** checksums, shipped license/notice inventory, dependency resolutions, feature and platform tests, documented API scope, corrective path and independent release receipt SHALL agree; no tag or registry publish SHALL occur without owner approval.
+
+### Requirement: Explicit PGN export profiles
+The CBVault integration SHALL preserve the existing export default and expose canonical export as an explicit choice. Both generated profiles SHALL use the same decoded game data, without intermediate text conversion. Original-byte passthrough SHALL require retained original PGN.
+
+#### Scenario: Binary source export
+- **WHEN** CBVault exports CBH/2CBH without original PGN text
+- **THEN** it SHALL generate the chosen profile, not claim passthrough; byte equivalence with ChessBase SHALL be claimed only for documented, verified version/options/fixture combinations.
+
+#### Scenario: Both writers omit the same content
+- **WHEN** generated exports are compared against each other and independent source evidence
+- **THEN** missing representable content or incorrect annotation attachment SHALL fail even if both writers agree; unrepresentable or unknown content SHALL be diagnosed, or rejected in strict mode. The frozen canonical profile SHALL emit identical bytes for the same ordered records and options across workers and supported platforms.
+
+### Requirement: Commit-time reopen budget enforcement
+File-backed batch commits SHALL enforce the handle's active `ResourceBudget` and verify that every newly serialized record reopens identically under the handle's `ReplayConfig` before publishing `manifest.v1` or issuing a `CommitReceipt`.
+
+#### Scenario: Over-budget write is rejected without receipt
+- **WHEN** a caller submits an edit exceeding any active budget dimension (including a 65,537-byte `Event` tag under default 64 KiB limits, escaped tag expansion, comments, RAV depth, moves per record, or serialized record size)
+- **THEN** the commit SHALL fail with `Error::ResourceLimit`, leave the previously acknowledged generation readable, and issue no success receipt (including on an idempotent retry).
+
+### Requirement: Mandatory 1M-game semantic qualification gate
+The `0.1.0` release candidate SHALL pass 1,000,000-game qualification on Linux x86-64 and ARM64 with complete semantic digests and diagnostic verification across parsing, replay, streaming plain/gzip/zstd, passthrough/canonical export, cold/warm driver queries, edit-export-reopen, and dense/messy/nonstandard-start fixtures, alongside the 100k regression tier and linked CBVault scale export and persisted-ingest parity.

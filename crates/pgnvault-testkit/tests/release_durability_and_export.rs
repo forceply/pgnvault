@@ -2359,3 +2359,352 @@ fn final_patch_preindexed_diagnostics_malformed_strict_tolerant_stats_replay_and
         }
     }
 }
+
+#[test]
+fn release_gate_reopen_budget_enforcement_default_and_custom_limits() {
+    let orig = b"[Event \"BudgetBase\"]\n[Site \"Lab\"]\n[Date \"2026.12.21\"]\n[Round \"1\"]\n[White \"W0\"]\n[Black \"B0\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    let cancel = Cancel::default();
+    let empty_ann = || Annotation {
+        before: vec![],
+        after: vec![],
+        nags: vec![],
+    };
+    let make_min_game = |line: Line| -> Game {
+        let mainline_plies = line.moves.len() as u32;
+        Game {
+            header: Header {
+                id: GameId(0),
+                white: Entity {
+                    id: None,
+                    name: Some("W".into()),
+                },
+                black: Entity {
+                    id: None,
+                    name: Some("B".into()),
+                },
+                event: Entity {
+                    id: None,
+                    name: Some("E".into()),
+                },
+                site: Entity {
+                    id: None,
+                    name: Some("S".into()),
+                },
+                date: PartialDate {
+                    year: 2026,
+                    month: Some(12),
+                    day: Some(21),
+                },
+                white_elo: Fact::Missing,
+                black_elo: Fact::Missing,
+                result: Fact::Value(Score::Unfinished),
+                eco: None,
+                round: Some("1".into()),
+                tags: BTreeMap::new(),
+                mainline_plies,
+            },
+            start: Start::Standard,
+            line,
+        }
+    };
+
+    // A. Default 64 KiB tag-value limit: 65,537-byte Event tag MUST fail BEFORE
+    //    manifest publish and issue NO receipt (including on idempotent retry);
+    //    exact 65,536-byte Event tag (plain & escaped) MUST succeed and reopen.
+    let fix_def = TempDirFixture::new("budget-default-64k", orig);
+    let db = fix_def.open(DriverIngestConfig::compact());
+    let snap1 = db.snapshot();
+    assert_eq!(snap1.generation, 1);
+
+    let mut over_event = make_min_game(Line::default());
+    over_event.header.event.name = Some("E".repeat(65_537));
+    let bad_key = MutationKey([0x77; 16]);
+    assert_eq!(
+        db.commit_idempotent(
+            snap1,
+            bad_key,
+            vec![Mutation::Insert(over_event.clone())],
+            &cancel
+        ),
+        Err(Error::ResourceLimit),
+        "65,537-byte Event tag must be rejected with Error::ResourceLimit"
+    );
+    // Idempotent retry with same key MUST still fail (no receipt was persisted!)
+    assert_eq!(
+        db.commit_idempotent(snap1, bad_key, vec![Mutation::Insert(over_event)], &cancel),
+        Err(Error::ResourceLimit),
+        "idempotent retry of rejected over-budget batch must not return a success receipt"
+    );
+    // Previous generation remains completely readable
+    assert_eq!(db.snapshot(), snap1);
+    let reopened1 = fix_def.open(DriverIngestConfig::compact());
+    assert_eq!(reopened1.snapshot(), snap1);
+    assert_eq!(reopened1.len(), 1);
+
+    // Exact 65,536-byte Event tag at default limit succeeds AND reopens cleanly
+    let mut exact_event = make_min_game(Line::default());
+    exact_event.header.event.name = Some("E".repeat(65_536));
+    let r2 = db
+        .commit_idempotent(
+            snap1,
+            bad_key,
+            vec![Mutation::Insert(exact_event.clone())],
+            &cancel,
+        )
+        .expect("exact 65,536-byte Event tag must commit");
+    assert_eq!(r2.snapshot.generation, 2);
+    let reopened2 = fix_def.open(DriverIngestConfig::compact());
+    assert_eq!(reopened2.snapshot(), r2.snapshot);
+    let got_ev = reopened2
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            Ok(s.read_record(r2.inserted[0], &mut scratch)?
+                .record
+                .game
+                .header
+                .event
+                .name)
+        })
+        .unwrap();
+    assert_eq!(got_ev.as_deref(), exact_event.header.event.name.as_deref());
+
+    // Escaped tag at exact 65,536 unescaped bytes (`"` x 65,536 -> 131,072 escaped bytes) succeeds and reopens;
+    // 65,537 escaped backslashes fails with Error::ResourceLimit and leaves gen 2 readable.
+    let mut exact_escaped = make_min_game(Line::default());
+    exact_escaped.header.event.name = Some("\"".repeat(65_536));
+    let r3 = reopened2
+        .commit_batch(r2.snapshot, vec![Mutation::Insert(exact_escaped)], &cancel)
+        .expect("65,536 escaped quotes must commit and reopen under default budget");
+    assert_eq!(r3.snapshot.generation, 3);
+    assert_eq!(fix_def.open(DriverIngestConfig::compact()).len(), 3);
+
+    let mut over_escaped = make_min_game(Line::default());
+    over_escaped.header.event.name = Some("\\".repeat(65_537));
+    assert_eq!(
+        reopened2.commit_batch(r3.snapshot, vec![Mutation::Insert(over_escaped)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+    assert_eq!(
+        fix_def.open(DriverIngestConfig::compact()).snapshot(),
+        r3.snapshot
+    );
+
+    // B. Custom limits: test at-limit (D) and over-limit (D+1) for tag value,
+    //    escaped tag pushing record size past max_working_memory_bytes,
+    //    tag name bytes, tag count, comment bytes, RAV depth, and moves/record.
+    let mut custom_cfg = DriverIngestConfig::compact();
+    custom_cfg.replay.parse_options.budget = ResourceBudget {
+        max_tags_per_record: 10,
+        max_tag_name_bytes: 16,
+        max_tag_value_bytes: 64,
+        max_comment_bytes: 48,
+        max_rav_depth: 2,
+        max_moves_per_record: 4,
+        max_working_memory_bytes: 320,
+        stream_buffer_capacity: 64 * 1024,
+    };
+    let fix_c = TempDirFixture::new("budget-custom", orig);
+    let dbc = fix_c.open(custom_cfg.clone());
+    let mut cur = dbc.snapshot();
+
+    let e4 = legal_move(&Board::startpos(), "e2", "e4", None);
+    let mut b1 = Board::startpos();
+    b1.play(e4).unwrap();
+    let e5 = legal_move(&b1, "e7", "e5", None);
+    let d4 = legal_move(&Board::startpos(), "d2", "d4", None);
+    let c4 = legal_move(&Board::startpos(), "c2", "c4", None);
+    let nf3 = legal_move(&Board::startpos(), "g1", "f3", None);
+
+    // B1. Tag value at D=64 passes; D+1=65 fails
+    let mut g = make_min_game(Line::default());
+    g.header.event.name = Some("V".repeat(64));
+    cur = dbc
+        .commit_batch(cur, vec![Mutation::Insert(g.clone())], &cancel)
+        .unwrap()
+        .snapshot;
+    g.header.event.name = Some("V".repeat(65));
+    assert_eq!(
+        dbc.commit_batch(cur, vec![Mutation::Insert(g)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // B2. Tag name at D=16 passes; D+1=17 fails
+    let mut g = make_min_game(Line::default());
+    g.header.tags.insert("A".repeat(16), "ok".into());
+    cur = dbc
+        .commit_batch(cur, vec![Mutation::Insert(g)], &cancel)
+        .unwrap()
+        .snapshot;
+    let mut g = make_min_game(Line::default());
+    g.header.tags.insert("A".repeat(17), "no".into());
+    assert_eq!(
+        dbc.commit_batch(cur, vec![Mutation::Insert(g)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // B3. Tag count at D=10 (7 STR + 3 extra) passes; D+1=11 fails
+    let mut g = make_min_game(Line::default());
+    for i in 0..3 {
+        g.header.tags.insert(format!("X{i}"), "1".into());
+    }
+    cur = dbc
+        .commit_batch(cur, vec![Mutation::Insert(g.clone())], &cancel)
+        .unwrap()
+        .snapshot;
+    g.header.tags.insert("X3".into(), "1".into());
+    assert_eq!(
+        dbc.commit_batch(cur, vec![Mutation::Insert(g)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // B4. Comment bytes at D=48 passes; D+1=49 fails
+    let mut g = make_min_game(Line {
+        initial_comments: vec!["C".repeat(48)],
+        moves: vec![],
+    });
+    cur = dbc
+        .commit_batch(cur, vec![Mutation::Insert(g.clone())], &cancel)
+        .unwrap()
+        .snapshot;
+    g.line.initial_comments = vec!["C".repeat(49)];
+    assert_eq!(
+        dbc.commit_batch(cur, vec![Mutation::Insert(g)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // B5. RAV depth at D=2 passes; D+1=3 fails
+    let depth2_line = Line {
+        initial_comments: vec![],
+        moves: vec![Node {
+            word: e4.word(),
+            annotation: empty_ann(),
+            alternatives: vec![Line {
+                initial_comments: vec![],
+                moves: vec![Node {
+                    word: d4.word(),
+                    annotation: empty_ann(),
+                    alternatives: vec![Line {
+                        initial_comments: vec![],
+                        moves: vec![Node {
+                            word: c4.word(),
+                            annotation: empty_ann(),
+                            alternatives: vec![],
+                        }],
+                    }],
+                }],
+            }],
+        }],
+    };
+    cur = dbc
+        .commit_batch(
+            cur,
+            vec![Mutation::Insert(make_min_game(depth2_line))],
+            &cancel,
+        )
+        .unwrap()
+        .snapshot;
+
+    let depth3_line = Line {
+        initial_comments: vec![],
+        moves: vec![Node {
+            word: e4.word(),
+            annotation: empty_ann(),
+            alternatives: vec![Line {
+                initial_comments: vec![],
+                moves: vec![Node {
+                    word: d4.word(),
+                    annotation: empty_ann(),
+                    alternatives: vec![Line {
+                        initial_comments: vec![],
+                        moves: vec![Node {
+                            word: c4.word(),
+                            annotation: empty_ann(),
+                            alternatives: vec![Line {
+                                initial_comments: vec![],
+                                moves: vec![Node {
+                                    word: nf3.word(),
+                                    annotation: empty_ann(),
+                                    alternatives: vec![],
+                                }],
+                            }],
+                        }],
+                    }],
+                }],
+            }],
+        }],
+    };
+    assert_eq!(
+        dbc.commit_batch(
+            cur,
+            vec![Mutation::Insert(make_min_game(depth3_line))],
+            &cancel
+        ),
+        Err(Error::ResourceLimit)
+    );
+
+    // B6. Moves per record at D=4 passes; D+1=5 fails
+    let mut b2 = b1;
+    b2.play(e5).unwrap();
+    let nf3_w = legal_move(&b2, "g1", "f3", None);
+    let mut b3 = b2;
+    b3.play(nf3_w).unwrap();
+    let nc6_b = legal_move(&b3, "b8", "c6", None);
+    let mut b4 = b3;
+    b4.play(nc6_b).unwrap();
+    let bb5_w = legal_move(&b4, "f1", "b5", None);
+    let mk_node = |mv: gigachess::Move| Node {
+        word: mv.word(),
+        annotation: empty_ann(),
+        alternatives: vec![],
+    };
+    let g_m4 = make_min_game(Line {
+        initial_comments: vec![],
+        moves: vec![mk_node(e4), mk_node(e5), mk_node(nf3_w), mk_node(nc6_b)],
+    });
+    cur = dbc
+        .commit_batch(cur, vec![Mutation::Insert(g_m4)], &cancel)
+        .unwrap()
+        .snapshot;
+    let g_m5 = make_min_game(Line {
+        initial_comments: vec![],
+        moves: vec![
+            mk_node(e4),
+            mk_node(e5),
+            mk_node(nf3_w),
+            mk_node(nc6_b),
+            mk_node(bb5_w),
+        ],
+    });
+    assert_eq!(
+        dbc.commit_batch(cur, vec![Mutation::Insert(g_m5)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // B7. Record-size limit (max_working_memory_bytes = 320): escaped tags + comments
+    //     that individually fit (<=64 / <=48) but whose serialized record exceeds 320 B fail!
+    let mut g_big_rec = make_min_game(Line {
+        initial_comments: vec!["C".repeat(48)],
+        moves: vec![],
+    });
+    g_big_rec.header.event.name = Some("\"".repeat(64));
+    g_big_rec.header.site.name = Some("\\".repeat(64));
+    let key_big = MutationKey([0x88; 16]);
+    assert_eq!(
+        dbc.commit_idempotent(
+            cur,
+            key_big,
+            vec![Mutation::Insert(g_big_rec.clone())],
+            &cancel
+        ),
+        Err(Error::ResourceLimit)
+    );
+    assert_eq!(
+        dbc.commit_idempotent(cur, key_big, vec![Mutation::Insert(g_big_rec)], &cancel),
+        Err(Error::ResourceLimit)
+    );
+
+    // Final reopen under custom_cfg MUST succeed with every acknowledged record intact
+    let reopened_custom = fix_c.open(custom_cfg);
+    assert_eq!(reopened_custom.snapshot(), cur);
+    assert_eq!(reopened_custom.len(), 7);
+}
