@@ -501,6 +501,7 @@ records = { (grp, name): [] for grp, name, _ in cases }
 with tempfile.TemporaryDirectory() as tmp:
     mf = os.path.join(tmp, "metrics.txt")
     for r in range(rounds):
+        print(f"[{tier}] starting interleaved round {r + 1}/{rounds}...", flush=True)
         order = cases[r % len(cases):] + cases[:r % len(cases)]
         if r % 2 == 1:
             order = list(reversed(order))
@@ -593,6 +594,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     budget_results = []
     for bname, argv, reps in budget_cases:
+        print(f"[{tier}] running budget cell {bname} (reps={reps})...", flush=True)
         brows = []
         for _ in range(reps):
             t0 = time.perf_counter_ns()

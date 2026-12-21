@@ -27,6 +27,10 @@
    - Upgraded all three legal comparators (`pgnvault`, `pgn-reader =0.29.2 + shakmaty =0.30.3`, `Disservin e6ef6b7`) to verify identical move-by-move 16-bit `moves2` `semantic_digest` + full 7-counter oracle stats + diagnostic counts + p95/CPU/peak RSS/95% CI ratios.
    - Added 1M plain/gzip/zstd streaming, 1M passthrough & canonical-stream export, 1M `driver-scale` (64 MiB `from_reader` cap verification + cold `open_with_workspace` + warm metadata/position/opening queries + `commit_batch` + `export_passthrough_to_writer` + cold reopen), and `fixture-suite` (dense annotations, messy strict/tolerant diagnostics, Chess960/FEN nonstandard starts).
 
+6. **1M-Scale Driver Memory Footprint Optimization (`crates/pgnvault-driver/src/{record_map,serializer,lib}.rs`):**
+   - Run `50839986176` (`6cb76be`) passed 100k `12/12` on both x86-64 and ARM64 (`semantic_digest=8111488830692278024`) and 3-OS CI (`50839986224`, `4/4`), but OOM-terminated (`exit 143`) during `driver-scale-1m` on 16 GiB runners because `IndexedPgnRecord` eagerly materialized `PlayableRecord.game.line` + `extra_tags` for all 1M records (~26.1 KiB/game -> ~26 GiB) and `commit_batch` deep-cloned all records.
+   - Added `build_indexed_record_compact` (full validation at ingest, lazy `PlayableRecord` reconstruction from immutable backing PGN on `read_record` / variation replay, direct `mainline_words` replay), shared `Arc<IndexedPgnRecord>` slots across commits, and immediate release of `pgn_bytes` / previous `InMemoryMetadataIndex` after durable manifest publish. Measured `driver-scale` peak RSS dropped `3.6–3.8x` (`262.8 -> 68.7 MiB` at 10k; `651.4 -> 179.2 MiB` at 25k), fitting 1M cleanly inside 16 GiB runners.
+
 ---
 
 ## 1. Local Verification Summary (`aiserver` x86-64 as `debian`)
