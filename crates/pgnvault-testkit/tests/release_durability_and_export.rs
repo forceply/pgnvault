@@ -2708,3 +2708,247 @@ fn release_gate_reopen_budget_enforcement_default_and_custom_limits() {
     assert_eq!(reopened_custom.snapshot(), cur);
     assert_eq!(reopened_custom.len(), 7);
 }
+
+#[test]
+fn remediation_replace_preserves_analysis_kind_and_attributes_without_tag_leakage() {
+    use chessdb::metadata::TextField;
+    use chessdb::query::Cancellation;
+    use chessdb::query::{
+        Eligibility, Expr, MetadataAtom, PageRequest, Query, QueryPages, RecordAtom,
+    };
+    use chessdb::text::TextMatch;
+
+    // Exact reviewer reproduction fixture + normal Game record
+    let orig = concat!(
+        "[Event \"A\"]\n",
+        "[PgnVaultRecordKind \"Analysis\"]\n",
+        "[Annotator \"A1\"]\n",
+        "[Source \"Src1\"]\n\n",
+        "1. e4 *\n\n",
+        "[Event \"NormalGame\"]\n",
+        "[Site \"Lab\"]\n",
+        "[Date \"2026.12.21\"]\n",
+        "[Round \"1\"]\n",
+        "[White \"W1\"]\n",
+        "[Black \"B1\"]\n",
+        "[Result \"1-0\"]\n\n",
+        "1. d4 d5 1-0\n"
+    )
+    .as_bytes();
+
+    let fix = TempDirFixture::new("replace-preserves-analysis-kind", orig);
+    let db = fix.open(DriverIngestConfig::compact());
+    let cancel = Cancel::default();
+
+    // 1. Original Analysis record (GameId(0)): ordinary Mutation::Replace changes only Event name
+    let rec0 = db
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(rec0.attributes.kind, RecordKind::Analysis);
+    assert_eq!(rec0.attributes.annotator.as_deref(), Some("A1"));
+    assert_eq!(rec0.attributes.source.as_deref(), Some("Src1"));
+    assert!(
+        !rec0.game.header.tags.contains_key("PgnVaultRecordKind"),
+        "reserved tag must never leak into game.header.tags"
+    );
+
+    let mut edited0 = rec0.game.clone();
+    edited0.header.event.name = Some("A-Edited".into());
+    let r2 = db
+        .commit_batch(db.snapshot(), vec![Mutation::Replace(edited0)], &cancel)
+        .expect("ordinary Replace on original Analysis record must succeed");
+    assert_eq!(r2.snapshot.generation, 2);
+
+    let live0 = db
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(live0.attributes.kind, RecordKind::Analysis);
+    assert_eq!(live0.attributes.annotator.as_deref(), Some("A1"));
+    assert_eq!(live0.attributes.source.as_deref(), Some("Src1"));
+    assert_eq!(live0.game.header.event.name.as_deref(), Some("A-Edited"));
+    assert!(!live0.game.header.tags.contains_key("PgnVaultRecordKind"));
+
+    // 2. Ordinary Game record (GameId(1)): ordinary Replace must remain RecordKind::Game with zero reserved tag leakage
+    let rec1 = db
+        .read(&cancel, |s| Ok(s.read_record(GameId(1), &mut ())?.record))
+        .unwrap();
+    assert_eq!(rec1.attributes.kind, RecordKind::Game);
+    let mut edited1 = rec1.game.clone();
+    edited1.header.event.name = Some("NormalGame-Edited".into());
+    let r3 = db
+        .commit_batch(r2.snapshot, vec![Mutation::Replace(edited1)], &cancel)
+        .expect("ordinary Replace on Game record must succeed");
+
+    // 3. Inserted Analysis record via InsertRecord -> then ordinary Replace preserves Analysis kind & attributes
+    let e4 = legal_move(&Board::startpos(), "e2", "e4", None);
+    let ins_game = make_rich_game(
+        GameId(0),
+        "AnalystW",
+        "AnalystB",
+        "InsertedAnalysis",
+        Score::Unfinished,
+        Start::Standard,
+        Line {
+            initial_comments: vec!["study".into()],
+            moves: vec![Node {
+                word: e4.word(),
+                annotation: Annotation {
+                    before: vec![],
+                    after: vec![],
+                    nags: vec![1],
+                },
+                alternatives: vec![],
+            }],
+        },
+    );
+    let mut ins_attrs = RecordAttributes::authored(&ins_game).unwrap();
+    ins_attrs.kind = RecordKind::Analysis;
+    ins_attrs.annotator = Some("Coach2".into());
+    ins_attrs.source = Some("Book2".into());
+    let r4 = db
+        .commit_batch(
+            r3.snapshot,
+            vec![Mutation::InsertRecord(PlayableRecord {
+                game: ins_game,
+                attributes: ins_attrs,
+            })],
+            &cancel,
+        )
+        .unwrap();
+    let ins_id = r4.inserted[0];
+    assert_eq!(ins_id, GameId(2));
+
+    let mut ins_edited = db
+        .read(&cancel, |s| Ok(s.read_record(ins_id, &mut ())?.record.game))
+        .unwrap();
+    ins_edited.header.event.name = Some("InsertedAnalysis-Edited".into());
+    let r5 = db
+        .commit_batch(r4.snapshot, vec![Mutation::Replace(ins_edited)], &cancel)
+        .expect("ordinary Replace on inserted Analysis record must succeed");
+
+    // Verify canonical and passthrough exports: Analysis records emit [PgnVaultRecordKind "Analysis"],
+    // normal Game emits ZERO PgnVaultRecordKind tags
+    let canon = String::from_utf8(
+        db.export_canonical_for_snapshot(r5.snapshot, CanonicalWriterConfig::default())
+            .unwrap(),
+    )
+    .unwrap();
+    let pass = String::from_utf8(db.export_passthrough_for_snapshot(r5.snapshot).unwrap()).unwrap();
+    assert_eq!(
+        canon.matches("[PgnVaultRecordKind \"Analysis\"]").count(),
+        2,
+        "exactly the two Analysis records must emit PgnVaultRecordKind in canonical export:\n{canon}"
+    );
+    assert_eq!(
+        pass.matches("[PgnVaultRecordKind \"Analysis\"]").count(),
+        2,
+        "exactly the two Analysis records must emit PgnVaultRecordKind in passthrough export:\n{pass}"
+    );
+    assert!(!canon.contains("[PgnVaultRecordKind \"Game\"]"));
+    assert!(!pass.contains("[PgnVaultRecordKind \"Game\"]"));
+
+    // Verify cold reopen matches live state verbatim and preserves query eligibility
+    let reopened = fix.open(DriverIngestConfig::compact());
+    assert_eq!(reopened.snapshot(), r5.snapshot);
+    for id in [GameId(0), GameId(1), GameId(2)] {
+        let a = db
+            .read(&cancel, |s| Ok(s.read_record(id, &mut ())?.record))
+            .unwrap();
+        let b = reopened
+            .read(&cancel, |s| Ok(s.read_record(id, &mut ())?.record))
+            .unwrap();
+        assert_eq!(a, b, "live vs reopened mismatch at {id:?}");
+    }
+
+    let req = PageRequest::new(10).unwrap();
+    let all_ids = reopened
+        .read(&cancel, |s| {
+            let q = Query::new(Expr::True).with_eligibility(Eligibility::GamesAndAnalysis);
+            Ok(s.page(&q, &req, Cancellation::default())?.ids)
+        })
+        .unwrap();
+    assert_eq!(all_ids, vec![GameId(0), GameId(1), GameId(2)]);
+
+    let game_ids = reopened
+        .read(&cancel, |s| {
+            let q = Query::new(Expr::True).with_eligibility(Eligibility::Games);
+            Ok(s.page(&q, &req, Cancellation::default())?.ids)
+        })
+        .unwrap();
+    assert_eq!(game_ids, vec![GameId(1)]);
+
+    // Verify metadata query on the replaced Event name respects Games vs GamesAndAnalysis eligibility
+    let edited_analysis_hit = reopened
+        .read(&cancel, |s| {
+            let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+                field: TextField::Event,
+                value: "A-Edited".into(),
+                mode: TextMatch::Exact,
+            })))
+            .with_eligibility(Eligibility::GamesAndAnalysis);
+            Ok(s.page(&q, &req, Cancellation::default())?.ids)
+        })
+        .unwrap();
+    assert_eq!(edited_analysis_hit, vec![GameId(0)]);
+
+    let edited_games_miss = reopened
+        .read(&cancel, |s| {
+            let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+                field: TextField::Event,
+                value: "A-Edited".into(),
+                mode: TextMatch::Exact,
+            })))
+            .with_eligibility(Eligibility::Games);
+            Ok(s.page(&q, &req, Cancellation::default())?.ids)
+        })
+        .unwrap();
+    assert!(edited_games_miss.is_empty());
+
+    // 4. Reserved-tag collision on Replace must fail explicitly without advancing snapshot
+    let mut colliding = reopened
+        .read(&cancel, |s| {
+            Ok(s.read_record(GameId(0), &mut ())?.record.game)
+        })
+        .unwrap();
+    colliding
+        .header
+        .tags
+        .insert("PgnVaultRecordKind".into(), "Game".into());
+    assert!(
+        matches!(
+            reopened.commit_batch(r5.snapshot, vec![Mutation::Replace(colliding)], &cancel),
+            Err(Error::Invalid(_))
+        ),
+        "reserved PgnVaultRecordKind in header.tags must be rejected"
+    );
+    assert_eq!(reopened.snapshot(), r5.snapshot);
+
+    // 5. Intentional difference: ReplaceRecord CAN explicitly change Analysis -> Game and clear attributes
+    let mut rec0_to_game = reopened
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    rec0_to_game.attributes.kind = RecordKind::Game;
+    rec0_to_game.attributes.annotator = None;
+    let r6 = reopened
+        .commit_batch(
+            r5.snapshot,
+            vec![Mutation::ReplaceRecord(rec0_to_game)],
+            &cancel,
+        )
+        .expect("ReplaceRecord must be able to intentionally convert Analysis -> Game");
+    let reopened2 = fix.open(DriverIngestConfig::compact());
+    assert_eq!(reopened2.snapshot(), r6.snapshot);
+    let after_convert = reopened2
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(after_convert.attributes.kind, RecordKind::Game);
+    assert_eq!(after_convert.attributes.annotator, None);
+    assert_eq!(after_convert.attributes.source.as_deref(), Some("Src1"));
+    let games_after = reopened2
+        .read(&cancel, |s| {
+            let q = Query::new(Expr::True).with_eligibility(Eligibility::Games);
+            Ok(s.page(&q, &req, Cancellation::default())?.ids)
+        })
+        .unwrap();
+    assert_eq!(games_after, vec![GameId(0), GameId(1)]);
+}

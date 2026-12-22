@@ -419,13 +419,14 @@ PR_BIN="$BIN_DIR/cmp-pgn-reader"
 DS_BIN="$BIN_DIR/cmp-disservin"
 WA_BIN="$BIN_DIR/cmp-winapi"
 
-python3 - "$TIER" "$CORPUS" "$CORPUS10K" "$CORPUS_GZ" "$CORPUS_ZST" "$CORPUS_SHA" "$PV_BIN" "$PR_BIN" "$DS_BIN" "$WA_BIN" "${RUNNER_NAME:-local}" "${GIT_SHA:-unknown}" "$OUT_JSON" "$ROUNDS" << 'PY'
+BASE_PV_BIN="${BASE_PV_BIN:-}"
+python3 - "$TIER" "$CORPUS" "$CORPUS10K" "$CORPUS_GZ" "$CORPUS_ZST" "$CORPUS_SHA" "$PV_BIN" "$PR_BIN" "$DS_BIN" "$WA_BIN" "${RUNNER_NAME:-local}" "${GIT_SHA:-unknown}" "$OUT_JSON" "$ROUNDS" "$BASE_PV_BIN" << 'PY'
 import json, math, os, platform, re, statistics, subprocess, sys, tempfile, time
 
 (
     tier, corpus, corpus10k, corpus_gz, corpus_zst, corpus_sha,
-    pv_bin, pr_bin, ds_bin, wa_bin, runner, sha, out_json, rounds_str
-) = sys.argv[1:15]
+    pv_bin, pr_bin, ds_bin, wa_bin, runner, sha, out_json, rounds_str, base_pv_bin
+) = sys.argv[1:16]
 rounds = int(rounds_str)
 corpus_bytes = os.path.getsize(corpus)
 
@@ -553,10 +554,10 @@ with tempfile.TemporaryDirectory() as tmp:
             if grp == "legal":
                 assert payload["plies"] == expected_plies, f"{name}: legal plies mismatch"
                 assert payload["fingerprint"] == expected_fp, f"{name}: legal fp mismatch"
-                if "semantic_digest" in payload:
-                    assert payload["semantic_digest"] == expected_sem, (
-                        f"{name}: semantic_digest mismatch {payload['semantic_digest']} != oracle {expected_sem}"
-                    )
+                assert "semantic_digest" in payload, f"{name}: missing mandatory semantic_digest"
+                assert payload["semantic_digest"] == expected_sem, (
+                    f"{name}: semantic_digest mismatch {payload['semantic_digest']} != oracle {expected_sem}"
+                )
 
             records[(grp, name)].append({
                 "round": r,
@@ -567,20 +568,24 @@ with tempfile.TemporaryDirectory() as tmp:
             })
 
     # Budget, streaming, export, driver-scale, and dense/messy/nonstandard fixture cells
+    canon_1m_out = os.path.join(tmp, "canonical-1m.pgn")
+    driver_pass_1m_out = os.path.join(tmp, "driver-pass-1m.pgn")
     budget_cases = []
     if tier == "1m":
         budget_cases.extend([
-            ("scan-reader-1m",   [pv_bin, corpus, "scan-reader", "file"], 1),
-            ("passthrough-1m",   [pv_bin, corpus, "passthrough"], 1),
-            ("canonical-1m",     [pv_bin, corpus, "canonical-stream"], 1),
+            ("scan-reader-1m",       [pv_bin, corpus, "scan-reader", "file"], 1),
+            ("passthrough-1m",       [pv_bin, corpus, "passthrough"], 1),
+            ("canonical-1m",         [pv_bin, corpus, "canonical-stream", "out", canon_1m_out], 1),
         ])
         if corpus_gz and os.path.isfile(corpus_gz):
-            budget_cases.append(("stream-gzip-1m", [pv_bin, corpus_gz, "stream-gzip"], 1))
+            budget_cases.append(("stream-gzip-1m",       [pv_bin, corpus_gz, "stream-gzip"], 1))
+            budget_cases.append(("stream-gzip-legal-1m", [pv_bin, corpus_gz, "stream-gzip-legal"], 1))
         if corpus_zst and os.path.isfile(corpus_zst):
-            budget_cases.append(("stream-zstd-1m", [pv_bin, corpus_zst, "stream-zstd"], 1))
+            budget_cases.append(("stream-zstd-1m",       [pv_bin, corpus_zst, "stream-zstd"], 1))
+            budget_cases.append(("stream-zstd-legal-1m", [pv_bin, corpus_zst, "stream-zstd-legal"], 1))
         budget_cases.extend([
-            ("driver-scale-1m",  [pv_bin, corpus, "driver-scale"], 1),
-            ("fixture-suite",    [pv_bin, corpus, "fixture-suite"], 1),
+            ("driver-scale-1m",      [pv_bin, corpus, "driver-scale", "export-out", driver_pass_1m_out], 1),
+            ("fixture-suite",        [pv_bin, corpus, "fixture-suite"], 1),
         ])
     else:
         budget_cases.extend([
@@ -592,6 +597,7 @@ with tempfile.TemporaryDirectory() as tmp:
             ("fixture-suite",    [pv_bin, corpus, "fixture-suite"], 1),
         ])
 
+    independent_verifications = {}
     budget_results = []
     for bname, argv, reps in budget_cases:
         print(f"[{tier}] running budget cell {bname} (reps={reps})...", flush=True)
@@ -606,11 +612,48 @@ with tempfile.TemporaryDirectory() as tmp:
             u_s, s_s, rss_kib = open(mf).read().split()
             p = json.loads(proc.stdout.strip().splitlines()[-1])
             assert p.get("errors", 0) == 0, f"{bname} errors: {p}"
-            if bname in ("scan-reader-1m", "passthrough-1m", "canonical-1m", "stream-gzip-1m", "stream-zstd-1m", "driver-scale-1m"):
+            if bname in (
+                "scan-reader-1m", "passthrough-1m", "canonical-1m",
+                "stream-gzip-1m", "stream-gzip-legal-1m",
+                "stream-zstd-1m", "stream-zstd-legal-1m",
+                "driver-scale-1m",
+            ):
                 assert p["games"] == expected_games, f"{bname} games mismatch: {p}"
+            if bname in ("stream-gzip-legal-1m", "stream-zstd-legal-1m"):
+                assert p["plies"] == expected_plies, f"{bname} plies mismatch: {p}"
+                assert p["fingerprint"] == expected_fp, f"{bname} fp mismatch: {p}"
+                assert p["semantic_digest"] == expected_sem, f"{bname} semantic_digest mismatch: {p}"
+                assert p.get("decoder_verified") is True
+            if bname == "canonical-1m":
+                print("[1m] independently reparsing canonical-1m.pgn with pgn-reader+shakmaty...", flush=True)
+                oracle_can = json.loads(
+                    subprocess.check_output([pr_bin, canon_1m_out, "legal", "file"], text=True).strip().splitlines()[-1]
+                )
+                assert oracle_can["errors"] == 0, f"canonical-1m oracle errors: {oracle_can}"
+                assert oracle_can["games"] == expected_games, f"canonical-1m games mismatch: {oracle_can}"
+                assert oracle_can["plies"] == expected_plies, f"canonical-1m plies mismatch: {oracle_can}"
+                assert oracle_can["fingerprint"] == expected_fp, f"canonical-1m fp mismatch: {oracle_can}"
+                assert oracle_can["semantic_digest"] == expected_sem, f"canonical-1m sem mismatch: {oracle_can}"
+                independent_verifications["canonical_1m_oracle_reparse"] = oracle_can
+                os.remove(canon_1m_out)
             if bname == "driver-scale-1m":
                 assert p["from_reader_64m_cap_rejected"] is True, "1M must exercise 64 MiB from_reader cap"
                 assert p["after_edit_games"] == expected_games + 1
+                assert p["pre_plies"] == expected_plies, f"driver pre_plies mismatch: {p}"
+                assert p["post_plies"] == expected_plies + 1, f"driver post_plies mismatch: {p}"
+                assert p["pre_semantic_digest"] == expected_sem, f"driver pre_sem mismatch: {p}"
+                print("[1m] independently reparsing driver-scale-1m exported passthrough PGN with pgn-reader+shakmaty...", flush=True)
+                oracle_drv = json.loads(
+                    subprocess.check_output([pr_bin, driver_pass_1m_out, "legal", "file"], text=True).strip().splitlines()[-1]
+                )
+                assert oracle_drv["errors"] == 0, f"driver-scale-1m oracle errors: {oracle_drv}"
+                assert oracle_drv["games"] == expected_games + 1, f"driver-scale-1m games mismatch: {oracle_drv}"
+                assert oracle_drv["plies"] == expected_plies + 1, f"driver-scale-1m plies mismatch: {oracle_drv}"
+                assert oracle_drv["semantic_digest"] == p["post_semantic_digest"], (
+                    f"driver-scale-1m oracle sem {oracle_drv['semantic_digest']} != reopened logical sem {p['post_semantic_digest']}"
+                )
+                independent_verifications["driver_scale_1m_oracle_export_reparse"] = oracle_drv
+                os.remove(driver_pass_1m_out)
             brows.append((w_ns / 1e6, p["ns"] / 1e6, float(u_s) + float(s_s), int(rss_kib) / 1024.0, p))
         budget_results.append({
             "name": bname,
@@ -622,6 +665,76 @@ with tempfile.TemporaryDirectory() as tmp:
             "peak_rss_mib": round(max(x[3] for x in brows), 1),
             "sample_payload": brows[0][4],
         })
+
+    # Optional same-host, same-toolchain paired interleaved baseline guardrail vs 3fe5b85d
+    baseline_guardrail = []
+    if base_pv_bin and os.path.isfile(base_pv_bin):
+        print(f"[{tier}] running 6-round paired interleaved guardrail: current vs 3fe5b85d...", flush=True)
+        g_cases = [
+            ("skip",    "pgnvault-core (P0 file)",         ["skip", "file"]),
+            ("skip",    "pgnvault-core (P0 resident)",     ["skip", "resident"]),
+            ("stats",   "pgnvault-core (P2 file)",         ["stats", "file"]),
+            ("stats",   "pgnvault-core (P2 resident)",     ["stats", "resident"]),
+            ("stats",   "pgnvault-core (P8 par)",          ["stats-par"]),
+            ("lexical", "pgnvault-core (P3 file)",         ["lexical", "file"]),
+            ("lexical", "pgnvault-core (P3 res)",          ["lexical", "resident"]),
+            ("legal",   "pgnvault-core (P4 file 1w)",      ["legal", "file"]),
+            ("legal",   "pgnvault-core (P4 res 1w)",       ["legal", "resident"]),
+            ("legal",   "pgnvault-core (P8 stream par)",   ["legal-par"]),
+            ("legal",   "pgnvault-core (compact B96 1w)",  ["replay-compact"]),
+            ("legal",   "pgnvault-core (compact B96 par)", ["replay-compact-par"]),
+        ]
+        g_base = {name: [] for _, name, _ in g_cases}
+        g_cand = {name: [] for _, name, _ in g_cases}
+        for r in range(rounds):
+            for grp, name, args_tail in g_cases:
+                pair = [("base", base_pv_bin), ("cand", pv_bin)] if (r % 2 == 0) else [("cand", pv_bin), ("base", base_pv_bin)]
+                for tag, bin_p in pair:
+                    if os.path.exists(mf):
+                        os.remove(mf)
+                    t0 = time.perf_counter_ns()
+                    proc = subprocess.run(
+                        ["/usr/bin/time", "-f", "%U %S %M", "-o", mf, bin_p, corpus, *args_tail],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+                    )
+                    w_ns = time.perf_counter_ns() - t0
+                    u_s, s_s, rss_kib = open(mf).read().split()
+                    pl = json.loads(proc.stdout.strip().splitlines()[-1])
+                    assert pl["games"] == expected_games
+                    assert pl.get("errors", 0) == 0
+                    if grp == "legal" and tag == "cand":
+                        assert pl["semantic_digest"] == expected_sem
+                    row = {"wall_ns": w_ns, "internal_ns": int(pl["ns"]), "rss_kib": int(rss_kib)}
+                    (g_base if tag == "base" else g_cand)[name].append(row)
+        for grp, name, _ in g_cases:
+            b_w_p95 = p95([x["wall_ns"] / 1e6 for x in g_base[name]])
+            c_w_p95 = p95([x["wall_ns"] / 1e6 for x in g_cand[name]])
+            b_i_p95 = p95([x["internal_ns"] / 1e6 for x in g_base[name]])
+            c_i_p95 = p95([x["internal_ns"] / 1e6 for x in g_cand[name]])
+            b_rss = max(x["rss_kib"] for x in g_base[name]) / 1024.0
+            c_rss = max(x["rss_kib"] for x in g_cand[name]) / 1024.0
+            w_ratio = c_w_p95 / b_w_p95
+            i_ratio = c_i_p95 / b_i_p95
+            r_ratio = c_rss / b_rss
+            # Primary metric matches the paired comparison table: wall_ns for file/par, internal_ns for single-worker resident
+            primary_metric = "wall_ns" if ("file" in name or "par" in name) else "internal_ns"
+            primary_p95_ratio = w_ratio if primary_metric == "wall_ns" else i_ratio
+            baseline_guardrail.append({
+                "group": grp,
+                "candidate": name,
+                "primary_metric": primary_metric,
+                "base_3fe5b85_p95_wall_ms": round(b_w_p95, 3),
+                "cand_p95_wall_ms": round(c_w_p95, 3),
+                "p95_wall_ratio": round(w_ratio, 4),
+                "base_3fe5b85_p95_internal_ms": round(b_i_p95, 3),
+                "cand_p95_internal_ms": round(c_i_p95, 3),
+                "p95_internal_ratio": round(i_ratio, 4),
+                "base_3fe5b85_peak_rss_mib": round(b_rss, 1),
+                "cand_peak_rss_mib": round(c_rss, 1),
+                "rss_ratio": round(r_ratio, 4),
+                "passes_p95_5pct_guardrail": primary_p95_ratio <= 1.05,
+                "passes_rss_10pct_guardrail": r_ratio <= 1.10,
+            })
 
 def paired_speedup(pv_key, cmp_key, metric="internal_ns"):
     pv_vals = [x[metric] for x in records[pv_key]]
@@ -679,6 +792,8 @@ summary = {
     "results": [],
     "paired_comparisons": comparisons,
     "budget_cells": budget_results,
+    "independent_verifications": independent_verifications,
+    "baseline_guardrail_vs_3fe5b85": baseline_guardrail,
 }
 
 print(f"\nPAIRED QUALIFICATION MATRIX ({tier}): {runner} ({platform.machine()}, {os.cpu_count()} CPUs) | sha={sha[:12]} | sem_digest={expected_sem}")
@@ -718,6 +833,13 @@ for c in comparisons:
 print("\nEXPORT / CODEC / DRIVER / FIXTURE BUDGET CELLS:")
 for b in budget_results:
     print(f"  {b['name']:<18} | wall={b['median_wall_ms']:8.2f}ms | p95={b['p95_wall_ms']:8.2f}ms | int={b['median_internal_ms']:8.2f}ms | cpu={b['median_cpu_s']:.3f}s | rss={b['peak_rss_mib']:6.1f}MiB")
+
+if baseline_guardrail:
+    print("\nPAIRED INTERLEAVED GUARDRAIL VS 3fe5b85d (<=1.05 p95, <=1.10 RSS):")
+    for g in baseline_guardrail:
+        p95_r = g["p95_wall_ratio"] if g["primary_metric"] == "wall_ns" else g["p95_internal_ratio"]
+        st = "PASS" if (g["passes_p95_5pct_guardrail"] and g["passes_rss_10pct_guardrail"]) else "FAIL"
+        print(f"  [{st:<4}] {g['candidate']:<32} ({g['primary_metric']:<11}) | p95_ratio={p95_r:.4f} | rss_ratio={g['rss_ratio']:.4f} ({g['base_3fe5b85_peak_rss_mib']}->{g['cand_peak_rss_mib']} MiB)")
 
 with open(out_json, "w") as f:
     json.dump(summary, f, indent=2)

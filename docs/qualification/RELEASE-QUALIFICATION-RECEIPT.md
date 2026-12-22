@@ -57,3 +57,23 @@
 1. Independent reviewer sign-off on `docs/cleanroom/ROOM2-PROVENANCE-AND-ORACLE-RECEIPT-20261221.md` (synthesis, operational external oracle, production provenance) and on the final immutable pair of PgnVault + CBVault SHAs.
 2. Inspection and sign-off of the hosted 1M + 100k x86-64/ARM64 qualification artifacts and explicit owner disposition on the `>=10M` scale/resource tier (no universal "fastest" wording without the broader evidence).
 3. `crates.io` registry ownership & publisher token preflight (`cargo publish --dry-run`) and explicit owner release approval for dependency order: `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0` -> `cbvault 0.7.0`.
+
+---
+
+## 4. Final Release Remediation Ledger (On Top of `ddcb9a3597d656b920ba8bae92ea0f112b0f6358`)
+
+1. **`Mutation::Replace` Record-Kind & Attribute Preservation (`crates/pgnvault-driver/src/lib.rs`):**
+   - Fixed ordinary `Mutation::Replace(Game)` to preserve existing compatible PGN-representable attributes (`kind`, `annotator`, `source`) instead of silently resetting `RecordKind::Analysis` to `RecordKind::Game`, and to explicitly reject (`Error::Unsupported`) if non-PGN-representable attributes would be lost. `Mutation::ReplaceRecord` preserves intentional explicit attribute/kind editing.
+   - Added `PgnDatabase::{commit_bulk_batch, commit_bulk_idempotent}` sharing the exact single durable two-phase commit and manifest protocol for atomic bulk persisted ingestion (used by CBVault's transactional persisted PGN ingest path).
+   - **Regression test:** `remediation_replace_preserves_analysis_kind_and_attributes_without_tag_leakage` (`78/78` workspace tests).
+2. **Exact Codec Pins (`AMEND-DEPS-002`):**
+   - Tightened `Cargo.toml` workspace pins from caret ranges to exact `flate2 = "=1.1.11"` and `ruzstd = "=0.9.1"`.
+3. **Unconditional 1M Semantic Verification & Paired `3fe5b85d` Guardrail (`pgnvault_bench_cli.rs`, `scripts/qualify_paired_bench.sh`, `.github/workflows/qualify-paired-bench.yml`):**
+   - Removed conditional `if "semantic_digest" in payload` bypass in `qualify_paired_bench.sh`.
+   - Explicitly labeled `scan-reader-1m`, `stream-gzip-1m`, and `stream-zstd-1m` as `structural_partition` and added `stream-gzip-legal-1m` and `stream-zstd-legal-1m` asserting full 1M `moves2` semantic digests (`13812482564126984394`).
+   - Added independent `pgn-reader+shakmaty` reparse verification of `canonical-1m` and `driver-scale-1m` exported passthrough output, plus whole-dataset logical `borrowed_mainline` semantic digest verification before edit (`1,000,000` games) and after cold reopen (`1,000,001` games including the intentional `1. e4` mutation).
+   - Added same-host, same-toolchain 6-round interleaved `3fe5b85d` vs current candidate guardrail (`<=5%` p95 latency, `<=10%` RSS) on both x86-64 and ARM64 in the `100k` matrix.
+4. **Historical Verified `ddcb9a35` Artifacts (Superseded by Current Candidate):**
+   - CI Run `50872100685` (4/4 PASS), Paired 1M + 100k Run `50872100706` (4/4 PASS; 12/12 at 100k, 10/12 at 1M with disclosed `P0` skip loss `0.63x-0.93x` vs `pgn-reader` and `P2 resident` whole-process wall `0.99x` x64 / `0.88x` ARM64 vs `winapi` mmap).
+   - Superseded tarballs: `pgnvault-core` `3da0a2d73ef558675a4b1553f908525db48d5d26dbace99c95e7995bdac3e30e`, `pgnvault-driver` `d6b36142d6bb9dc73d100be7cb20555f35dfbdeadaeae665feaaaa9aa7b60627`, `pgnvault` `aea32644928150421d1e5214b76fe990ed1a4a0c7a91fc6d847f4e28f8442531`.
+   - `>=10M` scale/resource gate remains explicitly open for owner disposition (uncompressed ~10 GiB PGN / >40 GiB resident driver exceeds 16 GiB hosted runner bounds).

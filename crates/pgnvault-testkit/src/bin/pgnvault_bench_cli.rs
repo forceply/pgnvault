@@ -27,8 +27,10 @@ use chessdb::read::{
 use chessdb::record::{Annotation, Cancel, Entity, Error, Game, Header, Line, Node, Start};
 use chessdb::text::TextMatch;
 use chessdb::write::{DurableBatchWriter, Mutation};
+use chessdb::{BorrowedMainline, MainlineView};
 use chessdb::{GameId, MoveNumbering};
 use flate2::Compression;
+use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use gigachess::{Board, Variant};
 use pgnvault_core::lex::CommentStyle;
@@ -49,6 +51,7 @@ use pgnvault_core::stream_visit::{
 };
 use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig, PassthroughWriter};
 use pgnvault_driver::{DEFAULT_MAX_READER_BYTES, DriverIngestConfig, PgnDatabase};
+use ruzstd::decoding::StreamingDecoder;
 
 const FNV_OFFSET: u64 = 14_695_981_039_346_656_037;
 const FNV_PRIME: u64 = 1_099_511_628_211;
@@ -267,6 +270,30 @@ impl PgnVisitor for LegalVisitor {
     }
 }
 
+fn compute_db_logical_semantic_digest(db: &PgnDatabase, cancel: &Cancel) -> (usize, u64, u64, u64) {
+    let n = db.len();
+    db.read(cancel, |s| {
+        let mut scratch = ();
+        let mut total_plies = 0u64;
+        let mut fp = FNV_OFFSET;
+        let mut sem = FNV_OFFSET;
+        for i in 0..n {
+            let ml = s.borrowed_mainline(GameId(i as u64), &mut scratch)?;
+            let mut ghash = FNV_OFFSET;
+            let mut gplies = 0u64;
+            for w in ml.moves().moves() {
+                ghash = fnv_mix(ghash, u64::from(w));
+                gplies += 1;
+            }
+            total_plies += gplies;
+            fp = fnv_mix(fp, gplies);
+            sem = fnv_mix(sem, ghash ^ gplies.wrapping_shl(1));
+        }
+        Ok((n, total_plies, fp, sem))
+    })
+    .expect("logical semantic digest scan")
+}
+
 fn dir_size_bytes(path: &std::path::Path) -> u64 {
     fs::read_dir(path)
         .map(|rd| {
@@ -436,6 +463,7 @@ fn main() {
         .next()
         .expect("usage: pgnvault_bench_cli <corpus.pgn> <mode> [resident|file]");
     let io_mode = args.next().unwrap_or_else(|| "resident".to_string());
+    let extra_arg = args.next();
 
     if mode == "fixture-suite" {
         run_fixture_suite();
@@ -469,7 +497,7 @@ fn main() {
         );
         let gz_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         println!(
-            "{{\"mode\":\"stream-gzip\",\"games\":{},\"compressed_bytes\":{gz_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
+            "{{\"mode\":\"stream-gzip\",\"verification_scope\":\"structural_partition\",\"games\":{},\"compressed_bytes\":{gz_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
             part.records.len(),
             part.total_bytes,
             rep.error_records,
@@ -495,12 +523,55 @@ fn main() {
         );
         let zst_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         println!(
-            "{{\"mode\":\"stream-zstd\",\"games\":{},\"compressed_bytes\":{zst_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
+            "{{\"mode\":\"stream-zstd\",\"verification_scope\":\"structural_partition\",\"games\":{},\"compressed_bytes\":{zst_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
             part.records.len(),
             part.total_bytes,
             rep.error_records,
             rep.diagnostics.len(),
             rep.decoder_verified
+        );
+        return;
+    }
+
+    if mode == "stream-gzip-legal" {
+        let f = File::open(&path).expect("open gz");
+        let t0 = Instant::now();
+        let gz = GzDecoder::new(BufReader::with_capacity(64 * 1024, f));
+        let mut v = LegalVisitor::new();
+        let rep = visit_pgn_reader(gz, &opts, &mut v).expect("gzip legal stream");
+        let ns = t0.elapsed().as_nanos();
+        let gz_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        println!(
+            "{{\"mode\":\"stream-gzip-legal\",\"verification_scope\":\"full_legal_semantic\",\"games\":{},\"plies\":{},\"compressed_bytes\":{gz_bytes},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
+            v.games,
+            v.plies,
+            v.errors + rep.error_records,
+            rep.diagnostics.len(),
+            rep.decoder_verified,
+            v.fp,
+            v.semantic_digest
+        );
+        return;
+    }
+
+    if mode == "stream-zstd-legal" {
+        let f = File::open(&path).expect("open zst");
+        let t0 = Instant::now();
+        let dec =
+            StreamingDecoder::new(BufReader::with_capacity(64 * 1024, f)).expect("zstd decoder");
+        let mut v = LegalVisitor::new();
+        let rep = visit_pgn_reader(dec, &opts, &mut v).expect("zstd legal stream");
+        let ns = t0.elapsed().as_nanos();
+        let zst_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        println!(
+            "{{\"mode\":\"stream-zstd-legal\",\"verification_scope\":\"full_legal_semantic\",\"games\":{},\"plies\":{},\"compressed_bytes\":{zst_bytes},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
+            v.games,
+            v.plies,
+            v.errors + rep.error_records,
+            rep.diagnostics.len(),
+            rep.decoder_verified,
+            v.fp,
+            v.semantic_digest
         );
         return;
     }
@@ -531,6 +602,7 @@ fn main() {
         let games = db.len();
         let snap0 = db.snapshot();
         let cancel = Cancel::default();
+        let (_, pre_plies, pre_fp, pre_sem) = compute_db_logical_semantic_digest(&db, &cancel);
 
         // Warm queries (representative metadata, exact position, and opening explorer)
         let first_white = db
@@ -652,7 +724,14 @@ fn main() {
             .expect("1M commit_batch");
         let commit_ns = t_edit.elapsed().as_nanos();
 
-        let export_path = tmp_dir.join("export_pass.pgn");
+        let keep_export_path = if io_mode == "export-out" {
+            extra_arg.as_ref().map(PathBuf::from)
+        } else {
+            None
+        };
+        let export_path = keep_export_path
+            .clone()
+            .unwrap_or_else(|| tmp_dir.join("export_pass.pgn"));
         let t_pass = Instant::now();
         {
             let ef = File::create(&export_path).expect("create export");
@@ -684,12 +763,32 @@ fn main() {
             Some("ScaleQual1M")
         );
         assert_eq!(got_inserted.line.moves.len(), 1);
+        assert_eq!(
+            got_inserted.line.initial_comments,
+            vec!["1M edit check".to_string()]
+        );
+        assert_eq!(got_inserted.line.moves[0].annotation.nags, vec![1]);
+
+        let (_, post_plies, post_fp, post_sem) =
+            compute_db_logical_semantic_digest(&reopened, &cancel);
+        let expected_mut_game_hash = fnv_mix(FNV_OFFSET, u64::from(e4_mv.word()));
+        let expected_post_fp = fnv_mix(pre_fp, 1);
+        let expected_post_sem = fnv_mix(pre_sem, expected_mut_game_hash ^ (1u64 << 1));
+        assert_eq!(post_plies, pre_plies + 1, "reopened ply total mismatch");
+        assert_eq!(
+            post_fp, expected_post_fp,
+            "reopened ply fingerprint mismatch"
+        );
+        assert_eq!(
+            post_sem, expected_post_sem,
+            "reopened whole-dataset semantic digest mismatch"
+        );
 
         let ws_bytes = dir_size_bytes(&ws_dir);
         let _ = fs::remove_dir_all(&tmp_dir);
 
         println!(
-            "{{\"mode\":\"driver-scale\",\"games\":{games},\"after_edit_games\":{},\"source_bytes\":{src_bytes},\"workspace_bytes\":{ws_bytes},\"pass_export_bytes\":{pass_export_bytes},\"from_reader_64m_cap_rejected\":{reader_cap_rejected},\"white_matches\":{white_matches},\"pos_page_len\":{pos_page_len},\"opening_e4_games\":{opening_total},\"cold_open_ns\":{cold_open_ns},\"q_meta_ns\":{q_meta_ns},\"q_pos_ns\":{q_pos_ns},\"q_open_ns\":{q_open_ns},\"commit_ns\":{commit_ns},\"pass_export_ns\":{pass_export_ns},\"reopen_ns\":{reopen_ns},\"errors\":0,\"ns\":{cold_open_ns}}}",
+            "{{\"mode\":\"driver-scale\",\"verification_scope\":\"full_logical_reopen_semantic\",\"games\":{games},\"after_edit_games\":{},\"pre_plies\":{pre_plies},\"post_plies\":{post_plies},\"pre_semantic_digest\":{pre_sem},\"post_semantic_digest\":{post_sem},\"source_bytes\":{src_bytes},\"workspace_bytes\":{ws_bytes},\"pass_export_bytes\":{pass_export_bytes},\"from_reader_64m_cap_rejected\":{reader_cap_rejected},\"white_matches\":{white_matches},\"pos_page_len\":{pos_page_len},\"opening_e4_games\":{opening_total},\"cold_open_ns\":{cold_open_ns},\"q_meta_ns\":{q_meta_ns},\"q_pos_ns\":{q_pos_ns},\"q_open_ns\":{q_open_ns},\"commit_ns\":{commit_ns},\"pass_export_ns\":{pass_export_ns},\"reopen_ns\":{reopen_ns},\"errors\":0,\"ns\":{cold_open_ns}}}",
             games + 1
         );
         return;
@@ -704,6 +803,13 @@ fn main() {
             ..ReplayConfig::default()
         };
         let writer = CanonicalWriter::new(CanonicalWriterConfig::default());
+        let mut out_writer = if io_mode == "out" {
+            extra_arg.as_ref().map(|p| {
+                BufWriter::with_capacity(1 << 20, File::create(p).expect("create canonical out"))
+            })
+        } else {
+            None
+        };
         let t_w = Instant::now();
         let mut total_bytes = 0u64;
         let mut digest = FNV_OFFSET;
@@ -715,9 +821,18 @@ fn main() {
             if idx > 0 {
                 total_bytes += 1;
                 digest = fnv_bytes(digest, b"\n");
+                if let Some(w) = out_writer.as_mut() {
+                    w.write_all(b"\n").expect("write sep");
+                }
             }
             total_bytes += rec.len() as u64;
             digest = fnv_bytes(digest, &rec);
+            if let Some(w) = out_writer.as_mut() {
+                w.write_all(&rec).expect("write rec");
+            }
+        }
+        if let Some(w) = out_writer.as_mut() {
+            w.flush().expect("flush canonical out");
         }
         let ns = t_w.elapsed().as_nanos();
         println!(
@@ -802,7 +917,7 @@ fn main() {
                 let (part, rep) = scan_partition_reader(f, &opts);
                 let ns = t0.elapsed().as_nanos();
                 println!(
-                    "{{\"mode\":\"scan-reader\",\"io\":\"file\",\"games\":{},\"bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
+                    "{{\"mode\":\"scan-reader\",\"verification_scope\":\"structural_partition\",\"io\":\"file\",\"games\":{},\"bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"ns\":{ns}}}",
                     part.records.len(),
                     part.total_bytes,
                     rep.error_records,

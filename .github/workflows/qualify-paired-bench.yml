@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install Rust 1.97.1 & tools
@@ -127,8 +128,16 @@ jobs:
             echo "BENCH_CORPUS_SHA256=b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f" >> "$GITHUB_ENV"
           fi
 
-      - name: Build candidate PgnVault benchmark binary
-        run: cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
+      - name: Build candidate PgnVault benchmark binary (and baseline 3fe5b85d for 100k guardrail)
+        run: |
+          set -euo pipefail
+          cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
+          if [ "${{ matrix.tier }}" = "100k" ]; then
+            BASE_WT="$RUNNER_TEMP/base-3fe5b85"
+            git worktree add --detach "$BASE_WT" 3fe5b85d707cc87b50b64d227f269e12eb69bbee
+            (cd "$BASE_WT" && cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli)
+            echo "BASE_PV_BIN=$BASE_WT/target/release/pgnvault_bench_cli" >> "$GITHUB_ENV"
+          fi
 
       - name: Build ephemeral comparators & execute 6-round paired semantic-digest matrix
         env:
