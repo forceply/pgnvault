@@ -41,9 +41,11 @@ In compliance with clean-room governance, the following lineage and process gaps
    - `implement-native-pgn-core` (PR #3) was subsequently implemented and merged to `main` prior to recording those formal sign-offs. This receipt does **not** retroactively certify that transition; the independent reviewer and owner must explicitly evaluate the merged production code against the neutral specification and decide whether to grant production provenance acceptance or require additional remediation.
 2. **Host Isolation Boundary (Option A Procedural Isolation Only):**
    - As recorded in `SECOND-REVIEWER-CERTIFICATION-20261217.md` (`c412fb9`) and `ADMISSION-RECEIPT.md`, development occurred on shared host `aiserver` under **Option A (procedural isolation)** — not technical isolation.
-3. **Post-Synthesis Permissive Codec Additions (`flate2` + `ruzstd`):**
-   - `AMEND-DEPS-001` in `SYNTHESIS-DOSSIER.md` pinned the five first-party MIT crates (`gigachess 0.6.0`, `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `chessdb-conformance 0.5.0`, `cbvault 0.7.0`).
-   - During `qualify-pgn-acceleration-and-release`, pure-Rust permissive codecs `flate2 =1.1.11` (`rust_backend` / `miniz_oxide`, MIT/Apache-2.0) and `ruzstd =0.9.1` (`std`, `hash`, MIT) were added to replace stored/raw-only decompression stubs per `design.md §3`. Their licenses, transitive closure (`crc32fast`, `adler2`, `simd-adler32`, `miniz_oxide`, `arrayvec`, `cfg-if`, `twox-hash` — all MIT/Apache-2.0/Zlib), and `THIRD_PARTY_NOTICES.md` entries are audited and guarded, and require reviewer confirmation under `AMEND-DEPS-002`.
+3. **Post-Synthesis Permissive Codec Additions (`AMEND-DEPS-002`, Now Exact-Pinned):**
+   - `AMEND-DEPS-001` in `SYNTHESIS-DOSSIER.md` pinned the five first-party MIT crates (`gigachess =0.6.0`, `chessdb =0.5.0`, `chessdb-exec =0.5.0`, `chessdb-conformance =0.5.0`, `cbvault`).
+   - During `qualify-pgn-acceleration-and-release`, pure-Rust permissive codecs `flate2 = "=1.1.11"` (`rust_backend` / `miniz_oxide`, MIT/Apache-2.0) and `ruzstd = "=0.9.1"` (`std`, `hash`, MIT) were added to replace stored/raw-only decompression stubs per `design.md §3`. Following independent review (which flagged caret ranges as `CONDITIONAL`), workspace `Cargo.toml` now uses exact `=1.1.11` and `=0.9.1` pins matching the 15 independently verified `Cargo.lock` archive checksums (`crc32fast`, `adler2`, `simd-adler32`, `miniz_oxide`, `arrayvec`, `cfg-if`, `twox-hash` — all MIT/Apache-2.0/Zlib) and bundled `THIRD_PARTY_NOTICES.md`.
+4. **Bounded Local Smoke Corpus Amendment (`AMEND-SMOKE-001`):**
+   - `ORACLE-REQUEST-SPEC.json` (`7e39f82505dc69622cf9e3001b64da5cd06d4793f89a9cd97c1af4ed02a47663`) enumerates public `lichess-25k`/`100k`/`1m` and CC0 `cbvault-*` tiers. The local black-box smoke receipt below additionally exercised two CC0-derived local PGN extracts (`rust-realistic-10000.pgn`, SHA-256 `0ceee624...`, and `realistic-25000.pgn`, SHA-256 `2871aedd...`), while hosted GitHub Actions runs (`qualify-paired-bench.yml`) execute directly on the exact immutable `lichess-100k` (`ff6a03c8...`) and `lichess-1m` (`b863999f...`) corpora from `ORACLE-REQUEST-SPEC.json`.
 
 ---
 
@@ -71,9 +73,11 @@ Executed from the approved neutral specification (`ORACLE-REQUEST-SPEC.json`, SH
 
 *(To be completed by the independent reviewer and owner — NOT pre-filled by the implementation agent.)*
 
-| Gate | Disposition (`ACCEPT` / `HOLD`) | Attributable Reviewer / Owner & Date (UTC) | Notes / Required Remedy |
+| Gate | Current Independent Reviewer Disposition | Attributable Reviewer / Owner & Date (UTC) | Notes / Remaining Required Action |
 |---|---|---|---|
-| **1. Synthesis Acceptance (`synthesize-native-pgn-foundation` + `AMEND-DEPS-001`/`002`)** | `[ ] ACCEPT` / `[ ] HOLD` | `________________________` | |
-| **2. External Oracle Operational Smoke (`pgnvault-oracle-smoke-receipt-v1` + hosted `100k`/`1m` runs)** | `[ ] ACCEPT` / `[ ] HOLD` | `________________________` | |
-| **3. Production Provenance Admission (incl. explicit disposition of §2.2 lineage gaps)** | `[ ] ACCEPT` / `[ ] HOLD` | `________________________` | |
-| **4. Owner Production Admission & Release Authorization** | `[ ] ACCEPT` / `[ ] HOLD` | `________________________` | |
+| **1a. Neutral Synthesis + `AMEND-DEPS-001`** | **ACCEPT** (verified 7/7 packet, 12/12 candidate, 7/7 synthesis, 15/15 locked archives) | Independent Reviewer (2026-12-21) | Closed |
+| **1b. `AMEND-DEPS-002` (`flate2 =1.1.11`, `ruzstd =0.9.1`)** | `[ ] ACCEPT` *(was CONDITIONAL on caret ranges; exact `=` pins now applied)* | `________________________` | Confirm exact `=1.1.11` / `=0.9.1` pins in `Cargo.toml` |
+| **2a. Hosted External-Oracle Functional Smoke (`100k`/`1m` + `pgnvault-oracle-smoke-receipt-v1`)** | **ACCEPT** *(for demonstrated scope)* | Independent Reviewer (2026-12-21) | Closed for demonstrated scope |
+| **2b. Formal Operational Oracle Isolation (`ADMISSION.md §4` role-scoped access & denial proof)** | `[ ] ACCEPT` / **`[x] HOLD`** | `________________________` | Requires separate role-scoped credentials & access-denial proof, or explicit owner procedural disposition |
+| **3. Production Provenance Admission (pre-closure PR #3 merge & Option A procedural isolation)** | `[ ] ACCEPT` / **`[x] HOLD`** | `________________________` | Zero contamination found; requires explicit owner/reviewer disposition without retroactive fabrication |
+| **4. Owner Release Authorization (incl. `>=10M` scale gate disposition)** | `[ ] ACCEPT` / **`[x] HOLD`** | `________________________` | Owner-only prior to merge, tag, or `crates.io` publish |

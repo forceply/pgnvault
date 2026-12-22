@@ -1195,6 +1195,34 @@ impl PgnDatabase {
         anchors.get(idx).copied()
     }
 
+    /// Commit an arbitrarily large validated batch of mutations atomically in a single
+    /// durable two-phase generation (`gen-<G+1>.pgn` + atomic `manifest.v1` publish).
+    ///
+    /// Uses the exact same exclusive lock, budget/reopen validation, cancellation checks,
+    /// and recovery protocol as [`DurableBatchWriter::commit_batch`], without splitting
+    /// bulk imports across multiple `10,000`-record rewrites.
+    pub fn commit_bulk_batch(
+        &self,
+        expected: Snapshot,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt, Error> {
+        self.execute_durable_commit_inner(expected, None, mutations, cancel, false)
+    }
+
+    /// Idempotent bulk counterpart of [`Self::commit_bulk_batch`], using the same persisted
+    /// receipt index and conflict detection as [`IdempotentBatchWriter::commit_idempotent`].
+    pub fn commit_bulk_idempotent(
+        &self,
+        expected: Snapshot,
+        key: MutationKey,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt, Error> {
+        let req_sha = mutations_fingerprint_sha256(expected, &mutations);
+        self.execute_durable_commit_inner(expected, Some((key, req_sha)), mutations, cancel, false)
+    }
+
     fn execute_durable_commit(
         &self,
         expected: Snapshot,
@@ -1202,12 +1230,24 @@ impl PgnDatabase {
         mutations: Vec<Mutation>,
         cancel: &Cancel,
     ) -> Result<CommitReceipt, Error> {
+        self.execute_durable_commit_inner(expected, idempotency, mutations, cancel, true)
+    }
+
+    fn execute_durable_commit_inner(
+        &self,
+        expected: Snapshot,
+        idempotency: Option<(MutationKey, [u8; 32])>,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+        enforce_batch_limit: bool,
+    ) -> Result<CommitReceipt, Error> {
         let Some(ref storage) = self.storage else {
             return Err(Error::ReadOnly);
         };
 
         cancel.check()?;
-        if let Some(limit) = self.max_batch_size()
+        if enforce_batch_limit
+            && let Some(limit) = self.max_batch_size()
             && mutations.len() > limit.get()
         {
             return Err(Error::Invalid(format!(
@@ -1292,9 +1332,30 @@ impl PgnDatabase {
                             gid.0
                         )));
                     }
-                    // Preserve explicit existing attributes if compatible, otherwise authored
+                    // Preserve all existing compatible PGN-representable attributes (`kind`,
+                    // `annotator`, `source`) while deriving `chess960` from the replacement
+                    // game's start position. Explicitly reject if any non-PGN-representable
+                    // attribute would be silently lost; callers wishing to change `RecordKind`
+                    // or overwrite attributes must use `Mutation::ReplaceRecord`.
                     let existing_attrs = &next_records[idx].as_ref().unwrap().playable.attributes;
+                    if existing_attrs
+                        .names
+                        .iter()
+                        .any(|np| np.first.is_some() || np.last.is_some())
+                        || existing_attrs.author.is_some()
+                        || existing_attrs.subround.is_some()
+                        || existing_attrs.round.is_some()
+                        || existing_attrs.eco != chessdb::metadata::Fact::Missing
+                        || existing_attrs.time_controls != chessdb::metadata::Fact::Missing
+                        || existing_attrs.provenance.is_some()
+                        || existing_attrs.additional.is_some()
+                    {
+                        return Err(Error::Unsupported(
+                            "ordinary Replace cannot preserve non-PGN-representable attributes; use ReplaceRecord",
+                        ));
+                    }
                     let mut attrs = RecordAttributes::authored(g)?;
+                    attrs.kind = existing_attrs.kind;
                     if attrs.annotator.is_none() {
                         attrs.annotator = existing_attrs.annotator.clone();
                     }
