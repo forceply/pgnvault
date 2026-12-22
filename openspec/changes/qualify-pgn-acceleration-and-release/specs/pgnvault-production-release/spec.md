@@ -81,3 +81,7 @@ File-backed batch commits SHALL enforce the handle's active `ResourceBudget` and
 
 ### Requirement: Mandatory 1M-game semantic qualification gate
 The `0.1.0` release candidate SHALL pass 1,000,000-game qualification on Linux x86-64 and ARM64 with complete semantic digests and diagnostic verification across parsing, replay, streaming plain/gzip/zstd, passthrough/canonical export, cold/warm driver queries, edit-export-reopen, and dense/messy/nonstandard-start fixtures, alongside the 100k regression tier and linked CBVault scale export and persisted-ingest parity.
+
+#### Scenario: 1M-game semantic qualification passes across architectures
+- **WHEN** the 1,000,000-game (`lichess-1m`) and 100,000-game (`lichess-100k`) paired qualification matrices run on Linux x86-64 and ARM64 with dense, messy, and Chess960/nonstandard-start fixtures
+- **THEN** every semantic replay, compressed legal stream, independent canonical reparse, and cold-reopened driver export SHALL match the exact authoritative `moves2` semantic digests with zero oracle errors, paired regressions against the prior baseline SHALL be measured and disclosed, and any unmet `>=10M` scale gate SHALL remain explicitly open for owner disposition.
