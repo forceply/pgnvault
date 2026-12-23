@@ -79,3 +79,152 @@ fn d_minus_1_d_and_d_plus_1_triplets_cover_all_eight_dimensions() {
         }
     }
 }
+
+#[test]
+fn comment_working_memory_and_comment_byte_budgets_consistent_for_brace_and_semicolon() {
+    use pgnvault_core::lex::lex_record;
+    use pgnvault_core::policy::{BudgetDimension, DiagnosticKind, LexMode, RecordId, RecordStatus};
+    use pgnvault_core::scan::{ParseOptions, scan_partition};
+    use pgnvault_core::stats::compute_stats;
+    use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_reader};
+    use std::ops::ControlFlow;
+
+    #[derive(Default)]
+    struct DummyVisitor {
+        games: usize,
+    }
+    impl PgnVisitor for DummyVisitor {
+        fn begin_game(&mut self, _: RecordId) -> ControlFlow<()> {
+            self.games += 1;
+            ControlFlow::Continue(())
+        }
+        fn end_game(&mut self, _: RecordId, _: RecordStatus) -> ControlFlow<()> {
+            ControlFlow::Continue(())
+        }
+    }
+
+    let limit = 32usize;
+    for semi in [false, true] {
+        for inter_tag in [false, true] {
+            for limit_working_mem in [false, true] {
+                for (len, expect_ok) in [(limit - 1, true), (limit, true), (limit + 1, false)] {
+                    let body = "a".repeat(len);
+                    let comment = if semi {
+                        format!(";{body}\n")
+                    } else {
+                        format!("{{{body}}}")
+                    };
+                    let pgn = if inter_tag {
+                        format!("[Event \"A\"]\n{comment}\n[Result \"*\"]\n\n1. e4 *\n")
+                    } else {
+                        format!("[Event \"A\"]\n[Result \"*\"]\n\n1. e4 {comment} *\n")
+                    };
+                    let mut opts = ParseOptions::default();
+                    if limit_working_mem {
+                        opts.budget.max_working_memory_bytes = limit;
+                        opts.budget.max_comment_bytes = 1024;
+                    } else {
+                        opts.budget.max_comment_bytes = limit;
+                        opts.budget.max_working_memory_bytes = 4096;
+                    }
+                    let expected_dim = if limit_working_mem {
+                        BudgetDimension::WorkingMemoryBytes
+                    } else {
+                        BudgetDimension::CommentBytes
+                    };
+
+                    // 1. scan_partition
+                    let (part, srep) = scan_partition(pgn.as_bytes(), &opts);
+                    if expect_ok {
+                        assert_eq!(
+                            part.records.len(),
+                            1,
+                            "scan ok semi={semi} inter_tag={inter_tag} wm={limit_working_mem} len={len}"
+                        );
+                        assert!(srep.decoder_verified);
+                        assert_eq!(srep.error_records, 0);
+                    } else {
+                        assert!(
+                            !srep.decoder_verified,
+                            "scan must fail semi={semi} inter_tag={inter_tag} wm={limit_working_mem} len={len}"
+                        );
+                        assert!(srep.error_records >= 1);
+                        assert!(
+                            srep.diagnostics
+                                .iter()
+                                .any(|d| d.kind == DiagnosticKind::BudgetExceeded(expected_dim)),
+                            "scan missing {expected_dim:?}: {:?}",
+                            srep.diagnostics
+                        );
+                    }
+
+                    // 2. compute_stats
+                    let (_st, strep) = compute_stats(pgn.as_bytes(), &opts);
+                    if expect_ok {
+                        assert!(strep.decoder_verified);
+                        assert_eq!(strep.error_records, 0);
+                    } else {
+                        assert!(
+                            !strep.decoder_verified,
+                            "stats must fail semi={semi} inter_tag={inter_tag} wm={limit_working_mem} len={len}"
+                        );
+                        assert!(strep.error_records >= 1);
+                        assert!(
+                            strep
+                                .diagnostics
+                                .iter()
+                                .any(|d| d.kind == DiagnosticKind::BudgetExceeded(expected_dim)),
+                            "stats missing {expected_dim:?}: {:?}",
+                            strep.diagnostics
+                        );
+                    }
+
+                    // 3. lex_record
+                    let lex_res = lex_record(
+                        pgn.as_bytes(),
+                        0,
+                        Some(RecordId(0)),
+                        LexMode::Normalized,
+                        &opts,
+                    );
+                    if expect_ok {
+                        assert!(
+                            lex_res.is_ok(),
+                            "lex ok semi={semi} inter_tag={inter_tag} wm={limit_working_mem} len={len}"
+                        );
+                    } else {
+                        let diags = lex_res.expect_err("lex must fail");
+                        assert!(
+                            diags
+                                .iter()
+                                .any(|d| d.kind == DiagnosticKind::BudgetExceeded(expected_dim)),
+                            "lex missing {expected_dim:?}: {diags:?}"
+                        );
+                    }
+
+                    // 4. visit_pgn_reader
+                    let mut v = DummyVisitor::default();
+                    let vrep = visit_pgn_reader(pgn.as_bytes(), &opts, &mut v).unwrap();
+                    if expect_ok {
+                        assert_eq!(v.games, 1);
+                        assert!(vrep.decoder_verified);
+                        assert_eq!(vrep.error_records, 0);
+                    } else {
+                        assert!(
+                            !vrep.decoder_verified,
+                            "stream must fail semi={semi} inter_tag={inter_tag} wm={limit_working_mem} len={len}"
+                        );
+                        assert!(vrep.error_records >= 1);
+                        assert!(
+                            vrep.diagnostics
+                                .iter()
+                                .any(|d| d.kind == DiagnosticKind::BudgetExceeded(expected_dim)),
+                            "stream missing {expected_dim:?}: {:?}",
+                            vrep.diagnostics
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

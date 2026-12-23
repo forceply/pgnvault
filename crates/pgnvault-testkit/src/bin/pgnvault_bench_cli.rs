@@ -30,7 +30,6 @@ use chessdb::write::{DurableBatchWriter, Mutation};
 use chessdb::{BorrowedMainline, MainlineView};
 use chessdb::{GameId, MoveNumbering};
 use flate2::Compression;
-use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use gigachess::{Board, Variant};
 use pgnvault_core::lex::CommentStyle;
@@ -42,8 +41,8 @@ use pgnvault_core::replay::{ReplayConfig, replay_pgn};
 use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
 use pgnvault_core::scan::{ParseOptions, scan_partition, scan_partition_with_observer};
 use pgnvault_core::source::{
-    CompressionLimits, scan_gzip_stream_with_limits, scan_partition_reader,
-    scan_zstd_stream_with_limits,
+    CertifiedGzipReader, CertifiedZstdReader, CompressionLimits, scan_gzip_stream_with_limits,
+    scan_partition_reader, scan_zstd_stream_with_limits,
 };
 use pgnvault_core::stats::{StatsCounters, compute_stats};
 use pgnvault_core::stream_visit::{
@@ -51,7 +50,6 @@ use pgnvault_core::stream_visit::{
 };
 use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig, PassthroughWriter};
 use pgnvault_driver::{DEFAULT_MAX_READER_BYTES, DriverIngestConfig, PgnDatabase};
-use ruzstd::decoding::StreamingDecoder;
 
 const FNV_OFFSET: u64 = 14_695_981_039_346_656_037;
 const FNV_PRIME: u64 = 1_099_511_628_211;
@@ -536,18 +534,23 @@ fn main() {
     if mode == "stream-gzip-legal" {
         let f = File::open(&path).expect("open gz");
         let t0 = Instant::now();
-        let gz = GzDecoder::new(BufReader::with_capacity(64 * 1024, f));
+        let limits = CompressionLimits {
+            max_decompressed_bytes: 2 * 1024 * 1024 * 1024,
+            ..CompressionLimits::default()
+        };
+        let mut gz = CertifiedGzipReader::with_limits(f, limits);
         let mut v = LegalVisitor::new();
-        let rep = visit_pgn_reader(gz, &opts, &mut v).expect("gzip legal stream");
+        let rep = visit_pgn_reader(&mut gz, &opts, &mut v).expect("certified gzip legal stream");
         let ns = t0.elapsed().as_nanos();
         let gz_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let verified = rep.decoder_verified && gz.is_verified() && !gz.is_corrupt();
         println!(
-            "{{\"mode\":\"stream-gzip-legal\",\"verification_scope\":\"full_legal_semantic\",\"games\":{},\"plies\":{},\"compressed_bytes\":{gz_bytes},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
+            "{{\"mode\":\"stream-gzip-legal\",\"verification_scope\":\"full_legal_semantic_certified_gzip\",\"games\":{},\"plies\":{},\"compressed_bytes\":{gz_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{verified},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
             v.games,
             v.plies,
+            gz.decompressed_bytes(),
             v.errors + rep.error_records,
             rep.diagnostics.len(),
-            rep.decoder_verified,
             v.fp,
             v.semantic_digest
         );
@@ -557,19 +560,23 @@ fn main() {
     if mode == "stream-zstd-legal" {
         let f = File::open(&path).expect("open zst");
         let t0 = Instant::now();
-        let dec =
-            StreamingDecoder::new(BufReader::with_capacity(64 * 1024, f)).expect("zstd decoder");
+        let limits = CompressionLimits {
+            max_decompressed_bytes: 2 * 1024 * 1024 * 1024,
+            ..CompressionLimits::default()
+        };
+        let mut dec = CertifiedZstdReader::with_limits(f, limits);
         let mut v = LegalVisitor::new();
-        let rep = visit_pgn_reader(dec, &opts, &mut v).expect("zstd legal stream");
+        let rep = visit_pgn_reader(&mut dec, &opts, &mut v).expect("certified zstd legal stream");
         let ns = t0.elapsed().as_nanos();
         let zst_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let verified = rep.decoder_verified && dec.is_verified() && !dec.is_corrupt();
         println!(
-            "{{\"mode\":\"stream-zstd-legal\",\"verification_scope\":\"full_legal_semantic\",\"games\":{},\"plies\":{},\"compressed_bytes\":{zst_bytes},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
+            "{{\"mode\":\"stream-zstd-legal\",\"verification_scope\":\"full_legal_semantic_certified_zstd\",\"games\":{},\"plies\":{},\"compressed_bytes\":{zst_bytes},\"decoded_bytes\":{},\"errors\":{},\"diag_count\":{},\"decoder_verified\":{verified},\"fingerprint\":{},\"semantic_digest\":{},\"ns\":{ns}}}",
             v.games,
             v.plies,
+            dec.decompressed_bytes(),
             v.errors + rep.error_records,
             rep.diagnostics.len(),
-            rep.decoder_verified,
             v.fp,
             v.semantic_digest
         );

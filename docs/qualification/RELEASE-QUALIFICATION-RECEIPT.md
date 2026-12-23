@@ -56,7 +56,7 @@
 
 1. Independent reviewer sign-off on `docs/cleanroom/ROOM2-PROVENANCE-AND-ORACLE-RECEIPT-20261221.md` (synthesis, operational external oracle, production provenance) and on the final immutable pair of PgnVault + CBVault SHAs.
 2. Inspection and sign-off of the hosted 1M + 100k x86-64/ARM64 qualification artifacts and explicit owner disposition on the `>=10M` scale/resource tier (no universal "fastest" wording without the broader evidence).
-3. `crates.io` registry ownership & publisher token preflight (`cargo publish --dry-run`) and explicit owner release approval for dependency order: `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0` -> `cbvault 0.7.0`.
+3. `crates.io` registry ownership & publisher token preflight (`cargo publish --dry-run`) and explicit owner release approval for dependency order: `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0` -> `cbvault 0.8.0`.
 
 ---
 
@@ -77,3 +77,12 @@
    - CI Run `50872100685` (4/4 PASS), Paired 1M + 100k Run `50872100706` (4/4 PASS; 12/12 at 100k, 10/12 at 1M with disclosed `P0` skip loss `0.63x-0.93x` vs `pgn-reader` and `P2 resident` whole-process wall `0.99x` x64 / `0.88x` ARM64 vs `winapi` mmap).
    - Superseded tarballs: `pgnvault-core` `3da0a2d73ef558675a4b1553f908525db48d5d26dbace99c95e7995bdac3e30e`, `pgnvault-driver` `d6b36142d6bb9dc73d100be7cb20555f35dfbdeadaeae665feaaaa9aa7b60627`, `pgnvault` `aea32644928150421d1e5214b76fe990ed1a4a0c7a91fc6d847f4e28f8442531`.
    - `>=10M` scale/resource gate remains explicitly open for owner disposition (uncompressed ~10 GiB PGN / >40 GiB resident driver exceeds 16 GiB hosted runner bounds).
+
+---
+
+## 5. Final Release Wording & Evidence Alignment
+
+- **Bounded Release Claim:** PgnVault `0.1.0` is **qualified on 1 million games, with reproducible mainline move parity and strong performance on specific measured workloads** (`P4` legal replay and `P8` parallel legal replay on `lichess-1m` and `lichess-100k` across x86-64 and ARM64). No universal `"fastest"` claim is made, and the 1M `moves2` digest verifies mainline move parity rather than complete-record equality.
+- **Publication Order (Pending Owner Approval):** `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0` -> `cbvault 0.8.0` (after replacing CBVault's git-pinned `pgnvault-*` dependencies with published `=0.1.0` registry versions and requalifying).
+- **Consistent Comment Budget Enforcement:** `max_working_memory_bytes` and `max_comment_bytes` are enforced identically on both brace (`{...}`) and semicolon (`;...`) comments across `scan_partition`, `compute_stats`, `lex_record`, and `visit_pgn_reader` (`D-1`/`D`/`D+1` verified).
+- **Certified Codec Legal Streams & Raw Baseline Guardrail Retention:** `stream-gzip-legal-1m` and `stream-zstd-legal-1m` execute through production `CertifiedGzipReader` / `CertifiedZstdReader`, and `baseline_guardrail_vs_3fe5b85` retains per-round raw observations for both `3fe5b85d` and the candidate while asserting equal counters/digests on both binaries.

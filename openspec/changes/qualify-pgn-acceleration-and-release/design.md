@@ -49,6 +49,6 @@ Keep work on an isolated branch; qualify exact candidate and artifact checksums,
 
 ## Linked CBVault Dependency & 1M Scale Gate
 
-- **Dependency release order:** `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0`, followed by `cbvault 0.7.0` (updating its `pgnvault-driver` pin from the immutable qualification git revision to the published crates.io `=0.1.0` release once authorized). Neither branch auto-publishes.
+- **Dependency release order:** `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0`, followed by `cbvault 0.8.0` (updating its `pgnvault-driver` pin from the immutable qualification git revision to the published crates.io `=0.1.0` release once authorized). Neither branch auto-publishes.
 - **Reopen budget enforcement:** File-backed commits MUST validate all active `ResourceBudget` dimensions and verify reopening the serialized record under the handle's `ReplayConfig` before publishing `manifest.v1` or issuing any `CommitReceipt`.
 - **Mandatory 1M semantic gate:** All 1M-game timed and functional qualification runs compare complete move-by-move semantic digests and diagnostic reports across comparators and streaming/export/driver paths, not count-only checks.

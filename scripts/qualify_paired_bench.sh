@@ -700,11 +700,26 @@ with tempfile.TemporaryDirectory() as tmp:
                     w_ns = time.perf_counter_ns() - t0
                     u_s, s_s, rss_kib = open(mf).read().split()
                     pl = json.loads(proc.stdout.strip().splitlines()[-1])
-                    assert pl["games"] == expected_games
-                    assert pl.get("errors", 0) == 0
-                    if grp == "legal" and tag == "cand":
-                        assert pl["semantic_digest"] == expected_sem
-                    row = {"wall_ns": w_ns, "internal_ns": int(pl["ns"]), "rss_kib": int(rss_kib)}
+                    assert pl["games"] == expected_games, f"guardrail {tag} {name}: games mismatch"
+                    assert pl.get("errors", 0) == 0, f"guardrail {tag} {name}: errors={pl.get('errors')}"
+                    if grp == "stats":
+                        for k in ("tags", "san", "nags", "comments", "variations", "results"):
+                            assert pl[k] == oracle_stats[k], f"guardrail {tag} {name}: {k} mismatch {pl[k]} != {oracle_stats[k]}"
+                    elif grp == "lexical":
+                        assert pl["plies"] == expected_plies, f"guardrail {tag} {name}: plies mismatch"
+                        assert pl["fingerprint"] == expected_fp, f"guardrail {tag} {name}: fp mismatch"
+                    elif grp == "legal":
+                        assert pl["plies"] == expected_plies, f"guardrail {tag} {name}: legal plies mismatch"
+                        assert pl["fingerprint"] == expected_fp, f"guardrail {tag} {name}: legal fp mismatch"
+                        if tag == "cand" or "semantic_digest" in pl:
+                            assert pl["semantic_digest"] == expected_sem, f"guardrail {tag} {name}: semantic_digest mismatch"
+                    row = {
+                        "round": r,
+                        "wall_ns": w_ns,
+                        "internal_ns": int(pl["ns"]),
+                        "cpu_s": round(float(u_s) + float(s_s), 4),
+                        "rss_kib": int(rss_kib),
+                    }
                     (g_base if tag == "base" else g_cand)[name].append(row)
         for grp, name, _ in g_cases:
             b_w_p95 = p95([x["wall_ns"] / 1e6 for x in g_base[name]])
@@ -734,6 +749,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 "rss_ratio": round(r_ratio, 4),
                 "passes_p95_5pct_guardrail": primary_p95_ratio <= 1.05,
                 "passes_rss_10pct_guardrail": r_ratio <= 1.10,
+                "base_rounds": g_base[name],
+                "cand_rounds": g_cand[name],
             })
 
 def paired_speedup(pv_key, cmp_key, metric="internal_ns"):
