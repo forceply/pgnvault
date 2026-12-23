@@ -332,7 +332,9 @@ fn result_strings(
         Fact::Value(Score::BothLost) => Err(Error::Unsupported(
             "Score::BothLost (0-0) cannot be unambiguously represented in standard PGN movetext",
         )),
-        Fact::Missing => Ok(("?", "*", GameTermination::Star)),
+        // Edwards 1994 §8.1.1.7 only permits "1-0", "0-1", "1/2-1/2", or "*" in [Result]
+        // (never "?"). Canonical output therefore emits matching [Result "*"] and `*`.
+        Fact::Missing => Ok(("*", "*", GameTermination::Star)),
         Fact::Value(_) => Err(Error::Unsupported(
             "score variant cannot be represented in PGN",
         )),
@@ -357,6 +359,14 @@ pub(crate) fn validate_and_index_record(
     validate_line_recursive(&record.game.line, start_board, 0, &mut total_moves, budget)?;
 
     // Validate tags and scalar facts before mutating any state.
+    // Standard Edwards 1994 PGN cannot distinguish `Fact::Missing` from `Score::Unfinished` (`*`)
+    // without emitting an illegal `[Result "?"]` tag; reject durable commit explicitly rather
+    // than silently inventing `Score::Unfinished` or failing reopen parity.
+    if record.game.header.result == Fact::Missing {
+        return Err(Error::Unsupported(
+            "Fact::Missing result cannot be losslessly distinguished from Score::Unfinished (*) on durable PGN write; set Fact::Value(Score::Unfinished) explicitly",
+        ));
+    }
     let (_res_tag, _res_term, term_enum) = result_strings(record.game.header.result)?;
     let _ = format_partial_date(record.game.header.date)?;
     for (field, ent_id) in [

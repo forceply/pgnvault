@@ -295,6 +295,76 @@ fn parse_pgn_result(raw: Option<&str>) -> Fact<Score> {
     }
 }
 
+fn termination_to_score(term: pgnvault_core::policy::GameTermination) -> Score {
+    match term {
+        pgnvault_core::policy::GameTermination::WhiteWins => Score::WhiteWin,
+        pgnvault_core::policy::GameTermination::BlackWins => Score::BlackWin,
+        pgnvault_core::policy::GameTermination::Draw => Score::Draw,
+        pgnvault_core::policy::GameTermination::Star => Score::Unfinished,
+    }
+}
+
+/// Resolve authoritative `Header::result` from `[Result]` tag and top-level movetext
+/// termination marker (`Fix 2.3`):
+/// - Matching tag and movetext termination agree directly.
+/// - When `[Result]` tag is absent (or `"?"`) and movetext termination is present, preserve
+///   the known movetext outcome (e.g., tagless `1. e4 e5 1-0` -> `WhiteWin`, `1. e4 *` -> `Unfinished`).
+/// - When both tag and movetext termination are absent, preserve `Fact::Missing` without inventing an outcome.
+/// - `[Result "0-0"]` (`BothLost`) with `*` or absent movetext preserves `Score::BothLost`
+///   (since PGN has no `0-0` movetext termination token; serialization rejects `BothLost` explicitly).
+/// - Contradictory tag vs movetext outcomes (or undecodable Result tags) fail with `Error::Invalid`
+///   in `ParseMode::Strict` and resolve deterministically in `ParseMode::Tolerant`.
+fn resolve_authoritative_result(
+    raw_tag: Option<&str>,
+    movetext_termination: Option<pgnvault_core::policy::GameTermination>,
+    mode: ParseMode,
+) -> Result<Fact<Score>, Error> {
+    let tag_fact = parse_pgn_result(raw_tag);
+    let term_score = movetext_termination.map(termination_to_score);
+
+    match (tag_fact, term_score) {
+        (Fact::Value(t), Some(m)) => {
+            if t == m {
+                Ok(Fact::Value(t))
+            } else if t == Score::BothLost && m == Score::Unfinished {
+                Ok(Fact::Value(Score::BothLost))
+            } else if mode == ParseMode::Strict {
+                Err(Error::Invalid(format!(
+                    "contradictory Result tag `{t:?}` and movetext termination `{m:?}`"
+                )))
+            } else if m != Score::Unfinished {
+                Ok(Fact::Value(m))
+            } else {
+                Ok(Fact::Value(t))
+            }
+        }
+        (Fact::Value(t), None) => Ok(Fact::Value(t)),
+        (Fact::Missing, Some(m)) => Ok(Fact::Value(m)),
+        (Fact::Missing, None) => Ok(Fact::Missing),
+        (Fact::Undecodable, Some(m)) => {
+            if mode == ParseMode::Strict {
+                Err(Error::Invalid(format!(
+                    "invalid Result tag value {:?}",
+                    raw_tag.unwrap_or("")
+                )))
+            } else {
+                Ok(Fact::Value(m))
+            }
+        }
+        (Fact::Undecodable, None) => {
+            if mode == ParseMode::Strict {
+                Err(Error::Invalid(format!(
+                    "invalid Result tag value {:?}",
+                    raw_tag.unwrap_or("")
+                )))
+            } else {
+                Ok(Fact::Undecodable)
+            }
+        }
+        (Fact::Unsupported, _) => Ok(Fact::Unsupported),
+    }
+}
+
 /// Preserve accepted non-empty optional text tag values verbatim (without trimming)
 /// so committed records match reopened snapshots identically.
 fn non_empty_opt(raw: Option<&str>) -> Option<String> {
@@ -489,9 +559,12 @@ fn build_indexed_record_inner(
     let mut diagnostics = Vec::new();
     let mut start_state: Option<(Board, Start)> = None;
     let mut stack: Vec<LineBuilder> = Vec::new();
+    let mut pending_initial_comments: Vec<String> = Vec::new();
+    let mut movetext_termination: Option<pgnvault_core::policy::GameTermination> = None;
 
     let ensure_start = |start_state: &mut Option<(Board, Start)>,
                         stack: &mut Vec<LineBuilder>,
+                        pending_comments: &mut Vec<String>,
                         tags: &[OwnedTag]|
      -> Result<(), Error> {
         if start_state.is_some() {
@@ -502,7 +575,7 @@ fn build_indexed_record_inner(
             board: b,
             pre_last_move: b,
             line: Line {
-                initial_comments: Vec::new(),
+                initial_comments: std::mem::take(pending_comments),
                 moves: Vec::with_capacity(32),
             },
         });
@@ -525,9 +598,16 @@ fn build_indexed_record_inner(
                         span,
                     });
                 }
-                BorrowedLexEvent::Result { .. } => {}
+                BorrowedLexEvent::Result { marker, .. } => {
+                    movetext_termination = Some(marker);
+                }
                 BorrowedLexEvent::San { text, .. } => {
-                    ensure_start(&mut start_state, &mut stack, &tags)?;
+                    ensure_start(
+                        &mut start_state,
+                        &mut stack,
+                        &mut pending_initial_comments,
+                        &tags,
+                    )?;
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
                     match resolve_san_strict_and_play_fast_bytes(
@@ -555,23 +635,38 @@ fn build_indexed_record_inner(
                     }
                 }
                 BorrowedLexEvent::Comment { text, .. } => {
-                    ensure_start(&mut start_state, &mut stack, &tags)?;
-                    let frame = stack.last_mut().unwrap();
-                    if let Some(last_node) = frame.line.moves.last_mut() {
-                        last_node.annotation.after.push(text.into_owned());
+                    // Defer board resolution for inter-tag / pre-movetext comments so any
+                    // following `[SetUp]`/`[FEN]`/`[Variant]` tags are collected first.
+                    if start_state.is_none() {
+                        pending_initial_comments.push(text.into_owned());
                     } else {
-                        frame.line.initial_comments.push(text.into_owned());
+                        let frame = stack.last_mut().unwrap();
+                        if let Some(last_node) = frame.line.moves.last_mut() {
+                            last_node.annotation.after.push(text.into_owned());
+                        } else {
+                            frame.line.initial_comments.push(text.into_owned());
+                        }
                     }
                 }
                 BorrowedLexEvent::Nag { code, .. } => {
-                    ensure_start(&mut start_state, &mut stack, &tags)?;
+                    ensure_start(
+                        &mut start_state,
+                        &mut stack,
+                        &mut pending_initial_comments,
+                        &tags,
+                    )?;
                     let frame = stack.last_mut().unwrap();
                     if let Some(last_node) = frame.line.moves.last_mut() {
                         last_node.annotation.nags.push(u16::from(code));
                     }
                 }
                 BorrowedLexEvent::RavStart { .. } => {
-                    ensure_start(&mut start_state, &mut stack, &tags)?;
+                    ensure_start(
+                        &mut start_state,
+                        &mut stack,
+                        &mut pending_initial_comments,
+                        &tags,
+                    )?;
                     let fork = stack.last().unwrap().pre_last_move;
                     stack.push(LineBuilder {
                         board: fork,
@@ -615,7 +710,12 @@ fn build_indexed_record_inner(
         }
     }
 
-    ensure_start(&mut start_state, &mut stack, &tags)?;
+    ensure_start(
+        &mut start_state,
+        &mut stack,
+        &mut pending_initial_comments,
+        &tags,
+    )?;
     let (start_board, start_enum) = start_state.unwrap();
     let dup_policy = config.parse_options.duplicate_tag_policy;
     let get_tag = |name: &str| -> Result<Option<&str>, Error> {
@@ -700,7 +800,11 @@ fn build_indexed_record_inner(
         date: get_tag("Date")?.map(parse_pgn_date).unwrap_or_default(),
         white_elo: parse_pgn_elo(get_tag("WhiteElo")?),
         black_elo: parse_pgn_elo(get_tag("BlackElo")?),
-        result: parse_pgn_result(get_tag("Result")?),
+        result: resolve_authoritative_result(
+            get_tag("Result")?,
+            movetext_termination,
+            config.parse_options.parse_mode,
+        )?,
         eco: non_empty_opt(get_tag("ECO")?),
         round: str_text_opt(get_tag("Round")?),
         tags: extra_tags,

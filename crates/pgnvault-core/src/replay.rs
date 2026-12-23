@@ -586,15 +586,14 @@ pub fn replay_record(
                     }
                 }
                 BorrowedLexEvent::Comment { text, .. } => {
-                    ensure_init(
-                        &mut initialized,
-                        &tags,
-                        &mut stack,
-                        &mut start_b96,
-                        &mut had_error,
-                        diags,
-                    )?;
-                    let pt = stack.last().unwrap().attach;
+                    // Do not force start-board initialization on an inter-tag or pre-movetext
+                    // comment so subsequent `[SetUp]`/`[FEN]`/`[Variant]` tags are still read
+                    // before board resolution; attach consistently to `BeforeFirstMove`.
+                    let pt = if initialized {
+                        stack.last().unwrap().attach
+                    } else {
+                        AttachmentPoint::BeforeFirstMove
+                    };
                     let map = ord_by_point.get_or_insert_with(HashMap::new);
                     let ord = map.entry(pt).or_insert(0);
                     annotations.push(AttachedAnnotation {

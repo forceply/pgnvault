@@ -1366,6 +1366,7 @@ pub(crate) fn compute_stats_checked(
             CLS_LBRACE => {
                 if !in_record {
                     in_record = true;
+                    in_movetext = false;
                     counters.records += 1;
                     rec_had_error = pending_gap_error;
                     pending_gap_error = false;
@@ -1374,7 +1375,6 @@ pub(crate) fn compute_stats_checked(
                     tag_count = 0;
                     move_count = 0;
                 }
-                in_movetext = true;
 
                 let start = pos;
                 pos += 1;
@@ -1453,6 +1453,7 @@ pub(crate) fn compute_stats_checked(
             CLS_SEMI => {
                 if !in_record {
                     in_record = true;
+                    in_movetext = false;
                     counters.records += 1;
                     rec_had_error = pending_gap_error;
                     pending_gap_error = false;
@@ -1461,7 +1462,6 @@ pub(crate) fn compute_stats_checked(
                     tag_count = 0;
                     move_count = 0;
                 }
-                in_movetext = true;
 
                 let start = pos;
                 pos += 1;
