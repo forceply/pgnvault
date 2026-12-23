@@ -467,6 +467,18 @@ pub fn lex_record(
                 });
                 return Err(diagnostics);
             }
+            if inner_len > options.budget.max_working_memory_bytes {
+                diagnostics.push(Diagnostic {
+                    record_id,
+                    span: ByteSpan::new(
+                        base_offset + start as u64,
+                        base_offset + content_end as u64,
+                    ),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                    detail: "semicolon comment exceeds max_working_memory_bytes".into(),
+                });
+                return Err(diagnostics);
+            }
 
             let slice = match mode {
                 LexMode::Raw => &record_bytes[start..content_end],
@@ -1132,6 +1144,18 @@ where
                     ),
                     kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                     detail: "semicolon comment exceeds max_comment_bytes".into(),
+                });
+                return Err(Err(()));
+            }
+            if content_end - body_start > options.budget.max_working_memory_bytes {
+                diagnostics.push(Diagnostic {
+                    record_id,
+                    span: ByteSpan::new(
+                        base_offset + start as u64,
+                        base_offset + content_end as u64,
+                    ),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                    detail: "semicolon comment exceeds max_working_memory_bytes".into(),
                 });
                 return Err(Err(()));
             }

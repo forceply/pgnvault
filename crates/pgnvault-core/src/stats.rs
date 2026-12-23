@@ -530,6 +530,19 @@ pub fn count_record_stats(
                     });
                     return Err(kind);
                 }
+                if content_end - body_start > max_work_mem {
+                    let kind = DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes);
+                    diagnostics.push(Diagnostic {
+                        record_id,
+                        span: ByteSpan::new(
+                            base_offset + start as u64,
+                            base_offset + content_end as u64,
+                        ),
+                        kind,
+                        detail: "semicolon comment exceeds max_working_memory_bytes".into(),
+                    });
+                    return Err(kind);
+                }
                 check_utf8_if_non_ascii(
                     &record_bytes[body_start..content_end],
                     non_ascii,
@@ -1490,6 +1503,17 @@ pub(crate) fn compute_stats_checked(
                         span: ByteSpan::new(start as u64, content_end as u64),
                         kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                         detail: "semicolon comment exceeds max_comment_bytes".into(),
+                    });
+                    report.error_records += 1;
+                    fatal_stop = true;
+                    break;
+                }
+                if content_end - body_start > max_work_mem {
+                    report.diagnostics.push(Diagnostic {
+                        record_id: Some(RecordId(next_record_id)),
+                        span: ByteSpan::new(start as u64, content_end as u64),
+                        kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                        detail: "semicolon comment exceeds max_working_memory_bytes".into(),
                     });
                     report.error_records += 1;
                     fatal_stop = true;

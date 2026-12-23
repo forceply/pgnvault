@@ -1349,7 +1349,32 @@ impl StreamState {
                     let body_end = body_start + rel;
                     if !IS_EOF && body_end >= total {
                         let inner_len = body_end - body_start;
-                        if inner_len > max_comment || inner_len > max_work_mem {
+                        if inner_len > max_comment {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + body_end as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                                detail: "comment exceeds max_comment_bytes".into(),
+                            });
+                            report.error_records += 1;
+                            fatal_stop = true;
+                            break;
+                        }
+                        if inner_len > max_work_mem {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + body_end as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(
+                                    BudgetDimension::WorkingMemoryBytes,
+                                ),
+                                detail: "comment exceeds max_working_memory_bytes".into(),
+                            });
                             report.error_records += 1;
                             fatal_stop = true;
                             break;
@@ -1377,7 +1402,32 @@ impl StreamState {
                         }
                     }
                     let inner_len = body_end - body_start;
-                    if inner_len > max_comment || inner_len > max_work_mem {
+                    if inner_len > max_comment {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + pos as u64,
+                            ),
+                            kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                            detail: "comment exceeds max_comment_bytes".into(),
+                        });
+                        report.error_records += 1;
+                        fatal_stop = true;
+                        break;
+                    }
+                    if inner_len > max_work_mem {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + pos as u64,
+                            ),
+                            kind: DiagnosticKind::BudgetExceeded(
+                                BudgetDimension::WorkingMemoryBytes,
+                            ),
+                            detail: "comment exceeds max_working_memory_bytes".into(),
+                        });
                         report.error_records += 1;
                         fatal_stop = true;
                         break;
@@ -1413,7 +1463,33 @@ impl StreamState {
                     let (rel, non_ascii) = find_nl_or_nul(&input[body_start..]);
                     let end = body_start + rel;
                     if !IS_EOF && end >= total {
-                        if end - body_start > max_comment {
+                        let partial_len = end - body_start;
+                        if partial_len > max_comment {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + end as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                                detail: "semicolon comment exceeds max_comment_bytes".into(),
+                            });
+                            report.error_records += 1;
+                            fatal_stop = true;
+                            break;
+                        }
+                        if partial_len > max_work_mem {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + end as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(
+                                    BudgetDimension::WorkingMemoryBytes,
+                                ),
+                                detail: "semicolon comment exceeds max_working_memory_bytes".into(),
+                            });
                             report.error_records += 1;
                             fatal_stop = true;
                             break;
@@ -1433,7 +1509,33 @@ impl StreamState {
                     } else {
                         pos
                     };
-                    if content_end - body_start > max_comment {
+                    let semi_len = content_end - body_start;
+                    if semi_len > max_comment {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + content_end as u64,
+                            ),
+                            kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                            detail: "semicolon comment exceeds max_comment_bytes".into(),
+                        });
+                        report.error_records += 1;
+                        fatal_stop = true;
+                        break;
+                    }
+                    if semi_len > max_work_mem {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + content_end as u64,
+                            ),
+                            kind: DiagnosticKind::BudgetExceeded(
+                                BudgetDimension::WorkingMemoryBytes,
+                            ),
+                            detail: "semicolon comment exceeds max_working_memory_bytes".into(),
+                        });
                         report.error_records += 1;
                         fatal_stop = true;
                         break;

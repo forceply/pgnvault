@@ -57,7 +57,7 @@ PGN remains the authoritative interchange format. Untouched source bytes are nev
 
 Qualification receipts, Room 2 provenance/oracle reconciliation, independent parity checks, cross-platform CI results, and measured Linux x86-64 / ARM64 benchmark tables (including raw uncertainty intervals, p95 latency, peak RSS, and disclosed limitations/exclusions) are maintained in `docs/qualification/RELEASE-QUALIFICATION-RECEIPT.md` and `docs/cleanroom/ROOM2-PROVENANCE-AND-ORACLE-RECEIPT-20261221.md` in the repository (`forceply/pgnvault`).
 
-Release `0.1.0` qualification covers paired 1,000,000-game (`lichess-1m`) and 100,000-game (`lichess-100k`) workloads on Linux x86-64 and ARM64 with move-by-move `moves2` semantic digest verification, alongside dense-annotation, messy-input, and nonstandard-start fixtures and linked CBVault export/ingest parity. The `≥10M` scale/resource tier remains an open gate pending owner disposition; PgnVault makes no universal "fastest PGN library" claim.
+Release `0.1.0` is qualified on 1 million games (`lichess-1m` plus `lichess-100k` on Linux x86-64 and ARM64), with reproducible mainline move parity (`moves2` semantic digests — not complete-record equality from a `moves2` digest alone) and strong performance on specific measured workloads, alongside dense-annotation, messy-input, and nonstandard-start fixtures and linked CBVault `0.8.0` export/ingest parity. The `≥10M` scale/resource tier remains an open gate pending owner disposition; PgnVault makes no universal "fastest PGN library" claim.
 
 ## License & Provenance
 

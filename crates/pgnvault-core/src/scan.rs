@@ -684,6 +684,19 @@ where
                         fatal_stop = true;
                         break;
                     }
+                    if inner_len > max_work_mem {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(start as u64, content_end as u64),
+                            kind: DiagnosticKind::BudgetExceeded(
+                                BudgetDimension::WorkingMemoryBytes,
+                            ),
+                            detail: "semicolon comment exceeds max_working_memory_bytes".into(),
+                        });
+                        report.error_records += 1;
+                        fatal_stop = true;
+                        break;
+                    }
                     rec_last_non_ws_end = pos;
                     if pos < total && input[pos] == b'\n' {
                         pos += 1;
@@ -1145,6 +1158,17 @@ where
                     span: ByteSpan::new(start as u64, content_end as u64),
                     kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                     detail: "semicolon comment exceeds max_comment_bytes".into(),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            if inner_len > max_work_mem {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(start as u64, content_end as u64),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                    detail: "semicolon comment exceeds max_working_memory_bytes".into(),
                 });
                 report.error_records += 1;
                 fatal_stop = true;
