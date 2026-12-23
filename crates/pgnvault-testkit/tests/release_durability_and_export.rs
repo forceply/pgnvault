@@ -2952,3 +2952,202 @@ fn remediation_replace_preserves_analysis_kind_and_attributes_without_tag_leakag
         .unwrap();
     assert_eq!(games_after, vec![GameId(0), GameId(1)]);
 }
+
+#[test]
+fn remediation_inter_tag_comments_keep_single_record_and_defer_fen_resolution() {
+    use pgnvault_core::policy::{ParseMode, RecordId, RecordStatus};
+    use pgnvault_core::replay::{ReplayConfig, replay_pgn};
+    use pgnvault_core::scan::{ParseOptions, scan_partition};
+    use pgnvault_core::stats::compute_stats;
+    use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_reader};
+    use std::ops::ControlFlow;
+
+    // Brace AND semicolon comments between [Event] and [SetUp]/[FEN] tags must NOT split the
+    // record into two games and must NOT prematurely resolve startpos before [FEN] is read.
+    let pgn = concat!(
+        "[Event \"InterTagFen\"]\n",
+        "{brace comment before SetUp}\n",
+        "; semicolon comment before FEN\n",
+        "[SetUp \"1\"]\n",
+        "[FEN \"4k3/8/4K3/4P3/8/8/8/8 w - - 0 1\"]\n",
+        "[Result \"1-0\"]\n\n",
+        "1. Kf6 Kf8 2. e6 Ke8 3. e7 1-0\n"
+    )
+    .as_bytes();
+
+    // 1. P0 scan_partition: exactly 1 record, zero diagnostics
+    let (part, srep) = scan_partition(pgn, &ParseOptions::default());
+    assert_eq!(
+        part.records.len(),
+        1,
+        "inter-tag comments must not split record"
+    );
+    assert!(srep.decoder_verified);
+    assert!(srep.diagnostics.is_empty(), "{:?}", srep.diagnostics);
+
+    // 2. P2 compute_stats: exactly 1 record, 4 tags, 2 comments, 5 SAN moves, 1 result
+    let (stats, strep) = compute_stats(pgn, &ParseOptions::default());
+    assert_eq!(stats.records, 1);
+    assert_eq!(stats.tags, 4);
+    assert_eq!(stats.comments, 2);
+    assert_eq!(stats.san, 5);
+    assert_eq!(stats.results, 1);
+    assert!(strep.decoder_verified);
+
+    // 3. Streaming visitor in BOTH P0 skip (`wants_movetext=false`) AND full (`wants_movetext=true`)
+    struct CountVisitor {
+        wants_mt: bool,
+        games: usize,
+        sans: usize,
+    }
+    impl PgnVisitor for CountVisitor {
+        fn wants_movetext(&self) -> bool {
+            self.wants_mt
+        }
+        fn begin_game(&mut self, _: RecordId) -> ControlFlow<()> {
+            self.games += 1;
+            ControlFlow::Continue(())
+        }
+        fn san(&mut self, _: &[u8], _: Option<u8>) -> ControlFlow<()> {
+            self.sans += 1;
+            ControlFlow::Continue(())
+        }
+        fn end_game(&mut self, _: RecordId, _: RecordStatus) -> ControlFlow<()> {
+            ControlFlow::Continue(())
+        }
+    }
+
+    let mut v_skip = CountVisitor {
+        wants_mt: false,
+        games: 0,
+        sans: 0,
+    };
+    let r_skip = visit_pgn_reader(pgn, &ParseOptions::default(), &mut v_skip).unwrap();
+    assert_eq!(
+        v_skip.games, 1,
+        "P0 streaming skip must not split on inter-tag comments"
+    );
+    assert!(r_skip.decoder_verified);
+
+    let mut v_full = CountVisitor {
+        wants_mt: true,
+        games: 0,
+        sans: 0,
+    };
+    let r_full = visit_pgn_reader(pgn, &ParseOptions::default(), &mut v_full).unwrap();
+    assert_eq!(v_full.games, 1);
+    assert_eq!(v_full.sans, 5);
+    assert!(r_full.decoder_verified);
+
+    // Also verify tagless SAN-first game (CLS_ALPHA) followed by a tagged game DOES split into 2 games!
+    let tagless_then_tagged = b"e4 e5\n\n[Event \"G2\"]\n[Result \"*\"]\n\n1. d4 *\n";
+    let mut v_split = CountVisitor {
+        wants_mt: true,
+        games: 0,
+        sans: 0,
+    };
+    let tol_opts = ParseOptions {
+        parse_mode: ParseMode::Tolerant,
+        ..ParseOptions::default()
+    };
+    let _ = visit_pgn_reader(&tagless_then_tagged[..], &tol_opts, &mut v_split).unwrap();
+    assert_eq!(
+        v_split.games, 2,
+        "tagless SAN record followed by [Event] must split into 2 games"
+    );
+    assert_eq!(v_split.sans, 3);
+
+    // 4. P4 replay_pgn: resolves custom FEN start board cleanly and replays all 5 plies
+    let (replayed, rrep) = replay_pgn(pgn, &ReplayConfig::default());
+    assert_eq!(replayed.len(), 1);
+    assert_eq!(replayed[0].mainline.len(), 5);
+    assert!(rrep.decoder_verified);
+
+    // 5. Driver PgnDatabase::from_bytes: preserves custom FEN start, 5 moves, and both pre-movetext comments
+    let db = PgnDatabase::from_bytes(pgn.to_vec(), ReplayConfig::default()).unwrap();
+    assert_eq!(db.len(), 1);
+    let cancel = Cancel::default();
+    let rec = db
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(rec.game.line.moves.len(), 5);
+    assert_eq!(rec.game.line.initial_comments.len(), 2);
+    assert_eq!(rec.game.header.result, Fact::Value(Score::WhiteWin));
+    assert!(matches!(rec.game.start, Start::Fen { .. }));
+}
+
+#[test]
+fn remediation_authoritative_result_resolution_and_missing_result_commit_guard() {
+    use pgnvault_core::policy::ParseMode;
+    use pgnvault_core::replay::ReplayConfig;
+
+    let cancel = Cancel::default();
+
+    // 1. Tagless game with movetext termination `1-0` preserves `Score::WhiteWin`
+    let db_tagless =
+        PgnDatabase::from_bytes(b"1. e4 e5 1-0\n".to_vec(), ReplayConfig::default()).unwrap();
+    let r_tl = db_tagless
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(r_tl.game.header.result, Fact::Value(Score::WhiteWin));
+
+    // 2. Game with neither [Result] tag nor movetext termination preserves `Fact::Missing`
+    let db_missing = PgnDatabase::from_bytes(
+        b"[Event \"NoRes\"]\n\n1. e4 e5\n".to_vec(),
+        ReplayConfig::default(),
+    )
+    .unwrap();
+    let r_miss = db_missing
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(r_miss.game.header.result, Fact::Missing);
+
+    // 3. Canonical formatting of `Fact::Missing` emits valid Edwards 1994 `[Result "*"]` (never `[Result "?"]`)
+    let can_miss = String::from_utf8(
+        pgnvault_driver::format_playable_record_canonical(
+            &r_miss,
+            CanonicalWriterConfig::default(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(can_miss.contains("[Result \"*\"]"), "{can_miss}");
+    assert!(!can_miss.contains("[Result \"?\"]"), "{can_miss}");
+
+    // 4. Durable commit of `Fact::Missing` fails explicitly with `Error::Unsupported` rather than silently mutating to `Unfinished`
+    let fix = TempDirFixture::new(
+        "missing-result-commit-guard",
+        b"[Event \"Seed\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n",
+    );
+    let db_w = fix.open(DriverIngestConfig::compact());
+    let snap0 = db_w.snapshot();
+    let res = db_w.commit_batch(snap0, vec![Mutation::InsertRecord(r_miss.clone())], &cancel);
+    assert!(
+        matches!(res, Err(Error::Unsupported(_))),
+        "durable commit of Fact::Missing must fail explicitly, got {res:?}"
+    );
+    assert_eq!(db_w.snapshot(), snap0);
+
+    // 5. Contradictory [Result "1-0"] vs movetext `0-1`: Strict rejects, Tolerant resolves deterministically to `BlackWin`
+    let contra = b"[Event \"Contra\"]\n[Result \"1-0\"]\n\n1. e4 e5 0-1\n";
+    let err_strict = PgnDatabase::from_bytes(contra.to_vec(), ReplayConfig::default());
+    assert!(
+        matches!(err_strict, Err(Error::Invalid(_))),
+        "strict mode must reject contradictory Result tag vs movetext, got {err_strict:?}"
+    );
+    let mut tol = ReplayConfig::default();
+    tol.parse_options.parse_mode = ParseMode::Tolerant;
+    let db_tol = PgnDatabase::from_bytes(contra.to_vec(), tol).unwrap();
+    let r_tol = db_tol
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(r_tol.game.header.result, Fact::Value(Score::BlackWin));
+
+    // 6. [Result "0-0"] with `*` movetext preserves `Score::BothLost` on read
+    let both_lost = b"[Event \"Forfeit\"]\n[Result \"0-0\"]\n\n1. e4 e5 *\n";
+    let db_bl = PgnDatabase::from_bytes(both_lost.to_vec(), ReplayConfig::default()).unwrap();
+    let r_bl = db_bl
+        .read(&cancel, |s| Ok(s.read_record(GameId(0), &mut ())?.record))
+        .unwrap();
+    assert_eq!(r_bl.game.header.result, Fact::Value(Score::BothLost));
+}

@@ -413,7 +413,7 @@ where
                     break;
                 }
                 let nb = input[pos];
-                if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | 0 | 0xEF) {
+                if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | b'{' | b';' | 0 | 0xEF) {
                     in_movetext = true;
                 } else {
                     continue;
@@ -1026,6 +1026,133 @@ where
                 let _ = observer(span);
                 fatal_stop = true;
                 break;
+            }
+            continue;
+        }
+
+        // Inter-tag or pre-movetext brace comment `{...}`: starts a record if outside one,
+        // validates NUL/budgets/closure, and stays outside movetext so subsequent tags belong
+        // to the same record (`Fix 2.2`).
+        if b == b'{' {
+            if !in_record {
+                in_record = true;
+                in_movetext = false;
+                rec_start = pos;
+                rec_had_error = pending_gap_error;
+                pending_gap_error = false;
+                rec_had_unclosed = false;
+                rav_depth = 0;
+                tag_count = 0;
+            }
+            let start = pos;
+            pos += 1;
+            let (rel, _) = find_brace_end_or_nul(&input[pos..]);
+            pos += rel;
+            if pos < total && input[pos] == 0 {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(pos as u64, (pos + 1) as u64),
+                    kind: DiagnosticKind::NulByte,
+                    detail: "NUL byte inside brace comment".into(),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            let closed = pos < total && input[pos] == b'}';
+            if closed {
+                pos += 1;
+            }
+            let inner_len = if closed {
+                pos - start - 2
+            } else {
+                pos - start - 1
+            };
+            if inner_len > max_comment {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(start as u64, pos as u64),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                    detail: format!(
+                        "comment length {inner_len} exceeds max_comment_bytes {max_comment}"
+                    ),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            if inner_len > max_work_mem {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(start as u64, pos as u64),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                    detail: "comment exceeds max_working_memory_bytes".into(),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            if !closed {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(start as u64, pos as u64),
+                    kind: DiagnosticKind::UnclosedComment,
+                    detail: "unclosed brace comment at EOF".into(),
+                });
+                rec_had_error = true;
+                rec_had_unclosed = true;
+            }
+            rec_last_non_ws_end = pos;
+            continue;
+        }
+
+        // Inter-tag or pre-movetext semicolon comment `;...\n`: does NOT transition into movetext.
+        if b == b';' {
+            if !in_record {
+                in_record = true;
+                in_movetext = false;
+                rec_start = pos;
+                rec_had_error = pending_gap_error;
+                pending_gap_error = false;
+                rec_had_unclosed = false;
+                rav_depth = 0;
+                tag_count = 0;
+            }
+            let start = pos;
+            pos += 1;
+            let (rel, _) = find_nl_or_nul(&input[pos..]);
+            pos += rel;
+            if pos < total && input[pos] == 0 {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(pos as u64, (pos + 1) as u64),
+                    kind: DiagnosticKind::NulByte,
+                    detail: "NUL byte inside semicolon comment".into(),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            let content_end = if pos > start + 1 && input[pos - 1] == b'\r' {
+                pos - 1
+            } else {
+                pos
+            };
+            let inner_len = content_end - (start + 1);
+            if inner_len > max_comment {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(RecordId(next_record_id)),
+                    span: ByteSpan::new(start as u64, content_end as u64),
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                    detail: "semicolon comment exceeds max_comment_bytes".into(),
+                });
+                report.error_records += 1;
+                fatal_stop = true;
+                break;
+            }
+            rec_last_non_ws_end = pos;
+            if pos < total && input[pos] == b'\n' {
+                pos += 1;
             }
             continue;
         }

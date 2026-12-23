@@ -237,6 +237,27 @@ impl StreamState {
         let mut move_count = self.move_count;
         let mut fatal_stop = self.fatal_stop;
 
+        macro_rules! ensure_record_only {
+            ($start_pos:expr) => {
+                if !in_record {
+                    in_record = true;
+                    in_movetext = false;
+                    rec_start_offset = stream_offset + ($start_pos as u64);
+                    rec_had_error = pending_gap_error;
+                    pending_gap_error = false;
+                    rec_had_unclosed = false;
+                    rav_depth = 0;
+                    tag_count = 0;
+                    move_count = 0;
+                    if visitor.begin_game(RecordId(next_record_id)).is_break() {
+                        report.observer_stopped = true;
+                        fatal_stop = true;
+                        break;
+                    }
+                }
+            };
+        }
+
         macro_rules! ensure_record_and_movetext {
             ($start_pos:expr) => {
                 if !in_record {
@@ -314,7 +335,7 @@ impl StreamState {
                         break;
                     }
                     let nb = input[pos];
-                    if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | 0 | 0xEF) {
+                    if !WS_LUT[nb as usize] && !matches!(nb, b'[' | b'%' | b'{' | b';' | 0 | 0xEF) {
                         in_movetext = true;
                         if visitor.begin_movetext().is_break() {
                             report.observer_stopped = true;
@@ -534,7 +555,7 @@ impl StreamState {
             if !wants_movetext
                 && !in_movetext
                 && !WS_LUT[b as usize]
-                && !matches!(b, b'[' | b'%' | 0 | 0xEF)
+                && !matches!(b, b'[' | b'%' | b'{' | b';' | 0 | 0xEF)
             {
                 ensure_record_and_movetext!(pos);
                 continue;
@@ -1336,7 +1357,7 @@ impl StreamState {
                         pos = start;
                         break;
                     }
-                    ensure_record_and_movetext!(start);
+                    ensure_record_only!(start);
                     pos = body_end;
                     if pos < total && input[pos] == 0 {
                         report.error_records += 1;
@@ -1400,7 +1421,7 @@ impl StreamState {
                         pos = start;
                         break;
                     }
-                    ensure_record_and_movetext!(start);
+                    ensure_record_only!(start);
                     pos = end;
                     if pos < total && input[pos] == 0 {
                         report.error_records += 1;
