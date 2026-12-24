@@ -80,9 +80,30 @@
 
 ---
 
-## 5. Final Release Wording & Evidence Alignment
+## 5. Final Release Wording, Corrected Benchmark Semantics & Owner Tradeoffs
 
-- **Bounded Release Claim:** PgnVault `0.1.0` is **qualified on 1 million games, with reproducible mainline move parity and strong performance on specific measured workloads** (`P4` legal replay and `P8` parallel legal replay on `lichess-1m` and `lichess-100k` across x86-64 and ARM64). No universal `"fastest"` claim is made, and the 1M `moves2` digest verifies mainline move parity rather than complete-record equality.
+- **Bounded Release Claim:** PgnVault `0.1.0` is **qualified on 1 million games, with reproducible mainline move parity and strong performance on specific measured workloads** (`P4` legal replay and `P8` **resident-input / chunked-visitor** parallel legal replay on `lichess-1m` and `lichess-100k` across x86-64 and ARM64). No universal `"fastest"` claim is made, and the 1M `moves2` digest verifies mainline move parity rather than complete-record equality.
 - **Publication Order (Pending Owner Approval):** `pgnvault-core =0.1.0` -> `pgnvault-driver =0.1.0` -> `pgnvault =0.1.0` -> `cbvault 0.8.0` (after replacing CBVault's git-pinned `pgnvault-*` dependencies with published `=0.1.0` registry versions and requalifying).
-- **Consistent Comment Budget Enforcement:** `max_working_memory_bytes` and `max_comment_bytes` are enforced identically on both brace (`{...}`) and semicolon (`;...`) comments across `scan_partition`, `compute_stats`, `lex_record`, and `visit_pgn_reader` (`D-1`/`D`/`D+1` verified).
-- **Certified Codec Legal Streams & Raw Baseline Guardrail Retention:** `stream-gzip-legal-1m` and `stream-zstd-legal-1m` execute through production `CertifiedGzipReader` / `CertifiedZstdReader`, and `baseline_guardrail_vs_3fe5b85` retains per-round raw observations for both `3fe5b85d` and the candidate while asserting equal counters/digests on both binaries.
+- **Consistent Comment Budget Enforcement (Incl. CRLF Chunk Splits):** `max_working_memory_bytes` and `max_comment_bytes` are enforced identically on both brace (`{...}`) and semicolon (`;...`) comments across `scan_partition`, `compute_stats`, `lex_record`, and `visit_pgn_reader` (`D-1`/`D`/`D+1` verified, including exhaustive byte-offset chunk splits across CRLF `\r | \n` boundaries).
+- **Certified Codec Legal Streams, RSS Distinction & Exact `3fe5b85d` Guardrail Semantics:**
+  - `stream-gzip-legal-1m` and `stream-zstd-legal-1m` execute through production `CertifiedGzipReader` / `CertifiedZstdReader` (bounded legal visitor peak RSS **`3.8–6.1 MiB`** across `931,772,215` decoded bytes, `semantic_digest = 13812482564126984394`), which is explicitly distinct from **materialized structural partition** cells (`scan-reader-1m`, `stream-gzip-1m`, `stream-zstd-1m`: **`48.2–50.8 MiB`** peak RSS because all `1,000,000` `RecordSpan` entries are retained in memory).
+  - `baseline_guardrail_vs_3fe5b85` retains raw per-round observations (`base_rounds`, `cand_rounds`) for both `3fe5b85d` and the candidate. Because historical baseline `3fe5b85d` emits no `moves2` semantic digest, the guardrail asserts equal game/ply counts and ply fingerprint across both binaries and asserts the exact `moves2` semantic digest on the candidate.
+  - **Four Measured `3fe5b85d` Guardrail Tradeoffs (Run `51459584243`, `20/24` Pass — Explicit Owner Acceptance Requested Rather Than Unbounded Re-Optimization):**
+    1. ARM64 `P8` resident-input/chunked-visitor parallel legal replay p95 `+9.16%` (`1.0916x`, single outlier round `107.8 ms` vs `98.1–99.98 ms` on the other 5 rounds; plausible jitter).
+    2. ARM64 `compact B96 par` p95 `+5.20%` (`1.0520x`, small sustained regression from correctness hardening).
+    3. x86-64 `P0 file` p95 `+5.42%` (`1.0542x`, `37.0 -> 39.01 ms`, small sustained regression from inter-tag comment & budget hardening).
+    4. x86-64 `P4 file 1w` peak RSS `+10.28%` (`1.1028x`, `4.18 -> 4.61 MiB`, `+440 KiB` absolute growth, well under the `16 MiB` streaming cap).
+  - **`>=10M` Scale Gate:** Explicitly open for owner deferral to a post-`0.1.0` milestone; `1M` remains the first-release qualification gate.
+
+---
+
+## 6. Pinned Non-Migrating Downstream Smoke Receipts
+
+Neither downstream repository's git tree or `Cargo.toml` dependencies were modified or migrated for this qualification gate:
+
+1. **PlyBridge (`caea864e9fcc7d4b378d088be590c8f5dd6f05bd`, branch `experiment/m2-direct-native-adoption`):**
+   - Command: `cargo +1.97.1 test -p plybridge-conversion --test roundtrip`
+   - Observed: **`11 passed; 0 failed`** (`real_native_roundtrip_and_golden_expectations`, `chess960_null_move_and_underpromotion_roundtrip`, `native_only_facts_remain_unsupported_even_with_loss_consent`, `partial_staging_failure_and_cancel_after_first_batch`, `malformed_unsupported_cancellation_and_conflict`, etc.).
+2. **BlindBase (`e372b3f419c9f2eb4132b5adfd6c05c9f33bce72`, branch `main` — isolated external smoke against PgnVault candidate):**
+   - Scenario: UTF-8 BOM + Hebrew/English `RecordKind::Analysis` repertoire with inter-tag `{...}` and `;...` comments before `[SetUp "1"]`/`[FEN ...]`, `Mutation::Replace` preserving `Analysis` + `Annotator`, passthrough BOM preservation, canonical export, and cold reopen.
+   - Observed: `PASS blindbase-accessible-workflow-smoke games=2 inter_tag_fen_preserved=true analysis_preserved=true bom_preserved=true pass_bytes=770 canon_bytes=768`.

@@ -58,7 +58,9 @@ pub use chessdb_exec;
 pub use gigachess;
 pub use pgnvault_core;
 pub use record_map::{IndexedPgnRecord, PgnCoverage, PgnMainlineView};
-pub use serializer::{format_game_canonical, format_playable_record_canonical};
+pub use serializer::{
+    format_game_canonical, format_playable_record_canonical, validate_writable_record,
+};
 pub use storage::{
     CommitFaultCallback, CommitFaultPoint, DEFAULT_MAX_READER_BYTES, DEFAULT_RECEIPT_RETENTION,
     WorkspaceConfig, default_workspace_dir,
