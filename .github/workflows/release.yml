@@ -1,0 +1,207 @@
+name: Release & Publish
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "rehearsal (no token, no publish) or publish (requires tag ref + approval)"
+        type: choice
+        default: rehearsal
+        options:
+          - rehearsal
+          - publish
+      approval:
+        description: "Type PUBLISH when mode=publish on a vX.Y.Z tag"
+        type: string
+        default: ""
+      cargo_auth:
+        description: "trusted (OIDC) or token (CARGO_REGISTRY_TOKEN)"
+        type: choice
+        default: token
+        options:
+          - token
+          - trusted
+
+concurrency:
+  group: pgnvault-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: Non-Publishing Rehearsal & Package Qualification
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'rehearsal')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.89.0"
+          components: clippy, rustfmt
+
+      - name: Strict OpenSpec validation
+        run: npx --yes @fission-ai/openspec@1.16.0 validate qualify-pgn-acceleration-and-release --strict --no-interactive
+
+      - name: Verify MSRV 1.89 & workspace guards
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+          cargo test --locked --workspace --all-features
+          cargo tree -d --locked --workspace --all-features
+
+      - name: Package & rehearse publish order (no token)
+        run: |
+          cargo package --workspace --exclude pgnvault-testkit --locked --no-verify
+          python3 scripts/rehearse_release.py \
+            --repo-root . \
+            --version 0.1.0 \
+            --ref-name refs/tags/v0.1.0 \
+            --package-dir target/package \
+            --skip-package \
+            --report "$RUNNER_TEMP/rehearsal-report.json"
+
+      - name: Upload rehearsal report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pgnvault-release-rehearsal
+          path: ${{ runner.temp }}/rehearsal-report.json
+
+  publish:
+    name: Tag-Triggered Publish (pgnvault-core -> pgnvault-driver -> pgnvault)
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' && inputs.approval == 'PUBLISH' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.89.0"
+          components: clippy, rustfmt
+
+      - name: Validate tag, manifest versions, MSRV & OpenSpec
+        id: meta
+        run: |
+          set -euo pipefail
+          TAG_VER="${GITHUB_REF#refs/tags/v}"
+          test "$GITHUB_REF" = "refs/tags/v${TAG_VER}"
+          npx --yes @fission-ai/openspec@1.16.0 validate qualify-pgn-acceleration-and-release --strict --no-interactive
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+          cargo test --locked --workspace --all-features
+          cargo tree -d --locked --workspace --all-features
+          echo "VERSION=$TAG_VER" >> "$GITHUB_OUTPUT"
+
+      - name: Package publishable crates (excluding pgnvault-testkit)
+        run: |
+          set -euo pipefail
+          rm -rf target/package
+          cargo package --workspace --exclude pgnvault-testkit --locked --no-verify
+          python3 scripts/rehearse_release.py \
+            --repo-root . \
+            --version "${{ steps.meta.outputs.VERSION }}" \
+            --ref-name "${{ github.ref }}" \
+            --package-dir target/package \
+            --skip-package \
+            --report "$RUNNER_TEMP/package-qualification.json"
+
+      - name: Resolve crates.io auth (CARGO_REGISTRY_TOKEN or Trusted Publishing)
+        id: auth
+        env:
+          AUTH_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.cargo_auth || 'token' }}
+          TOKEN_SECRET: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$AUTH_MODE" = "trusted" ]; then
+            echo "USE_TRUSTED=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ -z "$TOKEN_SECRET" ]; then
+              echo "::error::CARGO_REGISTRY_TOKEN secret is missing or empty; failing closed before publish."
+              exit 1
+            fi
+            echo "USE_TRUSTED=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trusted Publishing OIDC exchange (when configured)
+        if: steps.auth.outputs.USE_TRUSTED == 'true'
+        id: oidc
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish in dependency order with idempotent checksum verification
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.USE_TRUSTED == 'true' && steps.oidc.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.VERSION }}
+        run: |
+          set -euo pipefail
+          test -n "${CARGO_REGISTRY_TOKEN:-}"
+          UA="pgnvault-release (https://github.com/forceply/pgnvault)"
+          ORDER="pgnvault-core pgnvault-driver pgnvault"
+          mkdir -p "$RUNNER_TEMP/checksums"
+
+          for crate in $ORDER; do
+            pkg="target/package/${crate}-${VERSION}.crate"
+            test -f "$pkg"
+            local_sha=$(sha256sum "$pkg" | awk '{print $1}')
+            echo "$local_sha  ${crate}-${VERSION}.crate" >> "$RUNNER_TEMP/checksums/SHA256SUMS"
+
+            if curl -sf -A "$UA" "https://crates.io/api/v1/crates/${crate}/${VERSION}" >/dev/null; then
+              remote_pkg="$RUNNER_TEMP/${crate}-${VERSION}.published.crate"
+              curl --fail --silent --show-error --location -A "$UA" \
+                "https://crates.io/api/v1/crates/${crate}/${VERSION}/download" -o "$remote_pkg"
+              remote_sha=$(sha256sum "$remote_pkg" | awk '{print $1}')
+              if [ "$remote_sha" != "$local_sha" ]; then
+                echo "::error::Checksum mismatch for existing ${crate} ${VERSION}: remote=$remote_sha local=$local_sha"
+                exit 1
+              fi
+              echo "::notice::${crate} ${VERSION} already published with matching SHA-256; skipping."
+              continue
+            fi
+
+            cargo publish -p "$crate" --locked --dry-run
+            cargo publish -p "$crate" --locked
+
+            tries=36
+            visible=0
+            while [ "$tries" -gt 0 ]; do
+              if curl -sf -A "$UA" "https://crates.io/api/v1/crates/${crate}/${VERSION}" >/dev/null; then
+                visible=1
+                break
+              fi
+              tries=$((tries - 1))
+              sleep 10
+            done
+            test "$visible" -eq 1
+            remote_pkg="$RUNNER_TEMP/${crate}-${VERSION}.published.crate"
+            curl --fail --silent --show-error --location -A "$UA" \
+              "https://crates.io/api/v1/crates/${crate}/${VERSION}/download" -o "$remote_pkg"
+            cmp "$pkg" "$remote_pkg"
+          done
+
+      - name: Create GitHub Release with SHA256SUMS
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.VERSION }}
+          name: v${{ steps.meta.outputs.VERSION }}
+          generate_release_notes: true
+          files: ${{ runner.temp }}/checksums/SHA256SUMS
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
