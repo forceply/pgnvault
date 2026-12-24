@@ -1463,13 +1463,21 @@ impl StreamState {
                     let (rel, non_ascii) = find_nl_or_nul(&input[body_start..]);
                     let end = body_start + rel;
                     if !IS_EOF && end >= total {
-                        let partial_len = end - body_start;
+                        // A single trailing CR at a chunk boundary may belong to a CRLF
+                        // line terminator whose LF arrives in the next chunk; exclude that
+                        // provisional CR consistently with completed comment handling below.
+                        let provisional_end = if end > body_start && input[end - 1] == b'\r' {
+                            end - 1
+                        } else {
+                            end
+                        };
+                        let partial_len = provisional_end - body_start;
                         if partial_len > max_comment {
                             report.diagnostics.push(Diagnostic {
                                 record_id: Some(RecordId(next_record_id)),
                                 span: ByteSpan::new(
                                     stream_offset + start as u64,
-                                    stream_offset + end as u64,
+                                    stream_offset + provisional_end as u64,
                                 ),
                                 kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                                 detail: "semicolon comment exceeds max_comment_bytes".into(),
@@ -1483,7 +1491,7 @@ impl StreamState {
                                 record_id: Some(RecordId(next_record_id)),
                                 span: ByteSpan::new(
                                     stream_offset + start as u64,
-                                    stream_offset + end as u64,
+                                    stream_offset + provisional_end as u64,
                                 ),
                                 kind: DiagnosticKind::BudgetExceeded(
                                     BudgetDimension::WorkingMemoryBytes,

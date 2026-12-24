@@ -722,6 +722,20 @@ pub(crate) fn format_playable_record_pgn(
 ///
 /// Rejects unrepresentable content explicitly with a typed [`Error`] (`Error::Unsupported` or
 /// `Error::Invalid`), never silently dropping moves, variations, comments, NAGs, or metadata.
+/// Validate that a decoded ForcePly [`PlayableRecord`] is durably representable and within
+/// all active `replay_config` budgets for [`crate::PgnDatabase`] batch commits without
+/// performing any I/O or mutating database state.
+///
+/// Enforces the exact same rules as `commit_batch` / `commit_bulk_batch` (including
+/// rejecting `Fact::Missing` results, `Score::BothLost`, non-PGN attributes, reserved tag
+/// collisions, invalid SAN/board transitions, and budget violations).
+pub fn validate_writable_record(
+    record: &PlayableRecord,
+    replay_config: &ReplayConfig,
+) -> Result<(), Error> {
+    validate_and_index_record(GameId(0), record, replay_config).map(|_| ())
+}
+
 pub fn format_playable_record_canonical(
     record: &PlayableRecord,
     config: CanonicalWriterConfig,
