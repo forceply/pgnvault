@@ -2,12 +2,12 @@
 name = "pgnvault-core"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.88"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme = "../../README.md"
-description = "ForcePly-native PGN processing core (profiles P0–P8 over gigachess =0.6.0) with bounded streaming and gzip/zstd codecs"
+description = "ForcePly-native PGN processing core (profiles P0–P8 and high-performance native PGN writer over gigachess =0.6.0) with bounded streaming and gzip/zstd codecs"
 keywords = ["chess", "pgn", "parser", "streaming", "gigachess"]
 categories = ["games", "parser-implementations"]
 

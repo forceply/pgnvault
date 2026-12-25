@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic non-publishing release rehearsal for PgnVault (0.1.0)."""
+"""Deterministic non-publishing release rehearsal for PgnVault (0.2.0)."""
 
 from __future__ import annotations
 
@@ -116,6 +116,10 @@ def verify_tarball_notices(crate_path: Path, crate_name: str, expected_sha: str)
             if f:
                 vcs_sha = json.loads(f.read().decode()).get("git", {}).get("sha1")
         has_chessdb_notice = any("ChessDB-NOTICE.txt" in n for n in names)
+        has_cbvault_notice = any("CBVault-MIT.txt" in n for n in names)
+        has_oschess_notice = any("oschess-cb-bridge-MIT.txt" in n for n in names)
+        if not has_cbvault_notice or not has_oschess_notice:
+            raise RuntimeError(f"{crate_name} tarball missing CBVault-MIT.txt or oschess-cb-bridge-MIT.txt")
         if crate_name == "pgnvault-core" and has_chessdb_notice:
             raise RuntimeError("pgnvault-core tarball must NOT contain ChessDB-NOTICE.txt")
         if crate_name in {"pgnvault-driver", "pgnvault"} and not has_chessdb_notice:
@@ -165,8 +169,8 @@ def simulate_publish_plan(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path("."))
-    parser.add_argument("--version", default="0.1.0")
-    parser.add_argument("--ref-name", default="refs/tags/v0.1.0")
+    parser.add_argument("--version", default="0.2.0")
+    parser.add_argument("--ref-name", default="refs/tags/v0.2.0")
     parser.add_argument("--package-dir", type=Path, default=None)
     parser.add_argument("--skip-package", action="store_true")
     parser.add_argument("--expected-sha-map", type=Path, default=None)

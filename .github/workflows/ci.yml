@@ -40,6 +40,25 @@ jobs:
             exit 1
           fi
 
+  msrv:
+    name: MSRV 1.88 (core & facade) / 1.89 (driver)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Rust 1.88.0 & 1.89.0
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          rustup toolchain install 1.89.0 --profile minimal
+      - name: Verify pgnvault-core & default pgnvault on Rust 1.88.0
+        run: |
+          cargo +1.88.0 test -p pgnvault-core --locked --all-features
+          cargo +1.88.0 check -p pgnvault --locked
+      - name: Verify pgnvault-driver & workspace on Rust 1.89.0
+        run: |
+          cargo +1.89.0 test --workspace --locked --all-features
+
   release-and-bench-check:
     name: Release tests & bench build (ubuntu-latest)
     runs-on: ubuntu-latest

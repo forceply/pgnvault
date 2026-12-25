@@ -2,6 +2,15 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.2.0] — Release Candidate (Pending Hosted CI, 1M 7-Pair Completion & Owner Release Approval)
+
+### Added
+- **High-Performance Native PGN Writer (`pgnvault-core` `0.2.0`, MSRV `1.88`):** Added `NativePgnWriter`, `ChessBaseTagWriter`, `FusedChessBaseSink` (direct mainline emission with zero-replay branch pivot, deferred `[PlyCount "0"]` patching, atomic rollback), `TreeChessBaseSink`, `CanonicalMovetextEmitter`, `NativeOutputProfile`, `NativeEmissionBudget`, and `NativeEmissionError` with zero `chessdb*`/`cbvault*` dependencies and `#![forbid(unsafe_code)]`.
+- **Single-Pass Reusable Comment Arena (`pgnvault-core`):** Added `NativeAnnotationArena` with O(1) position lookup, bitmask-gated emission, NAG-only fast path, inline decimal formatting, and bulk byte-slice formatting.
+- **Shared Lexical Boundary Splitting (`pgnvault-core`):** Added `split_game_ranges` and `split_games` backed by `scan_partition` with token-aware fallback for NUL-bearing malformed inputs.
+- **Driver E4 Adaptation & Provenance:** Adapted `pgnvault-driver` `format_playable_record_pgn` (MSRV `1.89`) to stream directly through `push_canonical_tag_bytes` and `CanonicalMovetextEmitter`; bundled MIT notices (`CBVault-MIT.txt`, `oschess-cb-bridge-MIT.txt`) across publishable crates.
+- **10M Resource Qualification:** Separately qualified 10M bounded streaming (`scan` 727k/s, `gzip` 166k/s, `zstd` 173k/s, `legal` 192k/s, `native_writer` 666k/s, ~2.5–3.7 MiB overhead) vs. resident `pgnvault-driver` (`1,497.1 B` live / `3,130.9 B` peak per game at 100k; 10M not qualified on 16 GiB hosts).
+
 ## [0.1.0] — Release Candidate (Pending Focused Re-Review & Owner Release Approval)
 
 ### Added

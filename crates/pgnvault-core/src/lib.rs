@@ -1,16 +1,19 @@
-//! ForcePly-native PGN processing core (`P0`–`P8`).
+//! ForcePly-native PGN processing core (`P0`–`P8`) and native borrowed PGN writer.
 //!
 //! Implements structural scanning (`P0`), header extraction (`P1`), seven-counter
 //! statistics (`P2`), raw/normalized lexical projection (`P3`), strict Edwards 1994 SAN
 //! resolution (`REQ-GC-01` Option A), mainline & RAV semantic replay (`P4`/`P5`),
-//! passthrough & canonical PGN writers (`P6`), bounded & certified compressed streaming (`P7`),
-//! and deterministic parallel execution (`P8`) over `gigachess =0.6.0`.
+//! passthrough, canonical, and ChessBase-compatible native PGN writers (`P6`),
+//! bounded & certified compressed streaming (`P7`), and deterministic parallel
+//! execution (`P8`) over `gigachess =0.6.0`.
 
 #![forbid(unsafe_code)]
 
+pub mod chessbase_comments;
 pub(crate) mod fastscan;
 pub mod lex;
 pub mod nag;
+pub mod native_writer;
 pub mod parallel;
 pub mod policy;
 pub mod replay;
@@ -21,12 +24,23 @@ pub mod stats;
 pub mod stream_visit;
 pub mod writer;
 
+pub use chessbase_comments::{
+    AnnotationIndexMode, GAME_POSITION, LANGUAGE_ANY, LANGUAGE_ENGLISH, NativeAnnotationArena,
+    NativeLocalizedText, NativeTrainingSolution, NativeTrainingSpec, cb_pgn_language_code,
+    export_char,
+};
 pub use gigachess;
 pub use lex::{
     BorrowedLexEvent, CommentStyle, LexEvent, LexedRecord, lex_record, split_symbolic_nag,
     visit_record_normalized,
 };
 pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
+pub use native_writer::{
+    CanonicalMovetextEmitter, ChessBaseTagWriter, FusedChessBaseSink, NativeEmissionBudget,
+    NativeEmissionError, NativeOutputProfile, NativePgnWriter, TreeChessBaseSink,
+    escape_chessbase_tag_into, push_canonical_tag_bytes, validate_canonical_comment,
+    validate_canonical_tag_name,
+};
 pub use parallel::{
     ParallelConfig, ParallelExecutionPath, ParallelMode, find_speculative_game_splits,
     parallel_replay, parallel_replay_with_trace, parallel_stats, parallel_stats_with_trace,
@@ -48,6 +62,7 @@ pub use san::{
 pub use scan::{
     DecodedTag, OwnedTag, ParseOptions, PartitionSummary, RawTag, RecordSpan, SelectedTag,
     UTF8_BOM, extract_record_tags, scan_partition, scan_partition_with_observer, select_tag_value,
+    split_game_ranges, split_games,
 };
 pub use source::{
     CertifiedGzipReader, CertifiedZstdRawReader, CertifiedZstdReader, CompressionCodec,

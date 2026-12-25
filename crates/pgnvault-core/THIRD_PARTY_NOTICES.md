@@ -5,6 +5,28 @@
 No third-party PGN parser source code is copied or translated into this crate.
 `pgnvault-core` has zero dependency on `chessdb*` or `cbvault*`.
 
+The ChessBase-compatible native PGN formatting modules (`src/native_writer.rs` and
+`src/chessbase_comments.rs`) selectively adapt MIT-licensed PGN formatting rules
+and helpers from CBVault `0.7.0` and its MIT-era `oschess-cb-bridge` ancestor,
+with complete attribution preserved below.
+
+## Selectively adapted MIT source (native ChessBase-compatible PGN formatter)
+
+### `cbvault` (`0.7.0`, MIT)
+- Repository: `https://github.com/itshak/cbvault`
+- Immutable commit: `39bddee01a6045bf4784da4d42662327d44fe536` (tag `v0.7.0`)
+- Adapted paths: `crates/cbvault/src/pgn/mod.rs`, `crates/cbvault/src/pgn/comments.rs`
+- Modifications: decoupled completely from CBH/2CBH binary decoding, `cbvault-format`, `cbvault-chess`, and `chessdb`; redesigned around a standalone reusable `NativePgnWriter`, single-pass O(1) `NativeAnnotationArena`, fused direct mainline emission with zero-replay branch pivot, and explicit resource budgets.
+- License notice preserved at [licenses/CBVault-MIT.txt](licenses/CBVault-MIT.txt).
+
+### `oschess-cb-bridge` (`v1.0.0` / `v1.0.3`, MIT-era ancestor of CBVault)
+- Repository: `https://github.com/asavis/oschess-cb-bridge`
+- Immutable MIT-era commits:
+  - `ca9e8f8e4389edd6430f02a14b33ff53552bcadc` (tag `v1.0.0`, 2026-09-27)
+  - `bffebfc498d52b4e4631aed32b2f8e8194d125ff` (tag `v1.0.3`, 2026-09-28)
+- License boundary: only MIT-licensed upstream commits prior to its later AGPL-3.0 relicensing are in the attribution lineage. No post-MIT/AGPL source is copied, read, linked, or redistributed.
+- License notice preserved at [licenses/oschess-cb-bridge-MIT.txt](licenses/oschess-cb-bridge-MIT.txt).
+
 ## Direct permissive dependencies
 
 ### `gigachess` (`=0.6.0`, MIT)

@@ -55,10 +55,13 @@ jobs:
           components: clippy, rustfmt
 
       - name: Strict OpenSpec validation
-        run: npx --yes @fission-ai/openspec@1.16.0 validate qualify-pgn-acceleration-and-release --strict --no-interactive
+        run: npx --yes @fission-ai/openspec@1.16.0 validate accelerate-native-pgn-emission --strict --no-interactive
 
-      - name: Verify MSRV 1.89 & workspace guards
+      - name: Verify MSRV 1.88 (core) / 1.89 (driver) & workspace guards
         run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo +1.88.0 test -p pgnvault-core --locked --all-features
+          cargo +1.88.0 check -p pgnvault --locked
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
           cargo test --locked --workspace --all-features
@@ -74,8 +77,8 @@ jobs:
           cargo +1.97.1 package --workspace --exclude pgnvault-testkit --locked --no-verify
           python3 scripts/rehearse_release.py \
             --repo-root . \
-            --version 0.1.0 \
-            --ref-name refs/tags/v0.1.0 \
+            --version 0.2.0 \
+            --ref-name refs/tags/v0.2.0 \
             --package-dir target/package \
             --skip-package \
             --report "$RUNNER_TEMP/rehearsal-report.json"
@@ -154,7 +157,7 @@ jobs:
             '.passed == true and .revision == $sha and .version == $ver and (.publish_order == ["pgnvault-core","pgnvault-driver","pgnvault"])' \
             "$RUNNER_TEMP/rehearsal/rehearsal-report.json" >/dev/null
 
-          npx --yes @fission-ai/openspec@1.16.0 validate qualify-pgn-acceleration-and-release --strict --no-interactive
+          npx --yes @fission-ai/openspec@1.16.0 validate accelerate-native-pgn-emission --strict --no-interactive
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
           cargo test --locked --workspace --all-features

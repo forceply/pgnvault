@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pgnvault-core",
  "pgnvault-driver",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "gigachess",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-driver"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chessdb",
  "chessdb-exec",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-testkit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chessdb",
  "chessdb-conformance",

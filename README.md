@@ -96,13 +96,13 @@ equivalence is inferred from mainline digests.
 | [`pgnvault-core`](https://crates.io/crates/pgnvault-core) | A standalone scanner, parser, legal replay engine, reader and writer. No ChessDB dependency. |
 | [`pgnvault-driver`](https://crates.io/crates/pgnvault-driver) | A full PGN-backed ChessDB database for browsing, searching, opening exploration and durable writes. |
 
-Rust 1.89+ (edition 2024). Tested on Linux, macOS and Windows.
-All three 0.1.0 packages are published on crates.io. Install:
+Rust 1.88+ (core/facade), 1.89+ (driver) (edition 2024). Tested on Linux, macOS and Windows.
+Version `0.2.0` candidate (pending final hosted CI & owner approval); `0.1.0` is published on crates.io. Install:
 
 ```sh
-cargo add pgnvault@0.1.0
+cargo add pgnvault@0.2.0
 # Or include the native database driver:
-cargo add pgnvault@0.1.0 --features driver
+cargo add pgnvault@0.2.0 --features driver
 ```
 
 ### Quick start: analyze and replay a PGN

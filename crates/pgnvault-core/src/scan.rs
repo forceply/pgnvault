@@ -1459,3 +1459,232 @@ pub fn extract_record_tags(
 
     Ok((tags, diagnostics, had_error))
 }
+
+/// Split multi-game PGN bytes into exact per-game byte ranges using PgnVault's
+/// native Edwards 1994 lexical scanner.
+///
+/// Uses `scan_partition` in `ParseMode::Tolerant` with unbounded per-record
+/// budgets on admitted NUL-free inputs (handling UTF-8 BOM, column-0 `%` escapes,
+/// quoted strings inside tags, inter-tag `{...}` / `;...` comments across blank
+/// lines, RAV-nested termination markers, and adjacent/incomplete games).
+/// If malformed input contains NUL bytes that stop `scan_partition`, falls back
+/// to a token-aware range splitter so callers do not silently lose trailing records.
+pub fn split_game_ranges(bytes: &[u8]) -> Vec<std::ops::Range<usize>> {
+    if bytes.is_empty() {
+        return Vec::new();
+    }
+    let options = ParseOptions {
+        parse_mode: ParseMode::Tolerant,
+        duplicate_tag_policy: DuplicateTagPolicy::LastWins,
+        budget: crate::policy::ResourceBudget {
+            max_tags_per_record: usize::MAX,
+            max_tag_name_bytes: usize::MAX,
+            max_tag_value_bytes: usize::MAX,
+            max_comment_bytes: usize::MAX,
+            max_rav_depth: usize::MAX,
+            max_moves_per_record: usize::MAX,
+            max_working_memory_bytes: usize::MAX,
+            stream_buffer_capacity: 64 * 1024,
+        },
+        cancel: None,
+    };
+    let (partition, report) = scan_partition(bytes, &options);
+    if report.consumed_bytes as usize == bytes.len() {
+        return partition
+            .records
+            .into_iter()
+            .filter_map(|r| {
+                let s = r.trimmed_range.start as usize;
+                let e = r.trimmed_range.end as usize;
+                (s < e).then_some(s..e)
+            })
+            .collect();
+    }
+    split_game_ranges_fallback(bytes)
+}
+
+/// Split multi-game PGN bytes into owned UTF-8 strings (`\r\n` normalized to `\n`).
+pub fn split_games(bytes: &[u8]) -> Vec<String> {
+    split_game_ranges(bytes)
+        .into_iter()
+        .map(|range| String::from_utf8_lossy(&bytes[range]).replace("\r\n", "\n"))
+        .collect()
+}
+
+#[cold]
+fn split_game_ranges_fallback(bytes: &[u8]) -> Vec<std::ops::Range<usize>> {
+    let len = bytes.len();
+    let mut ranges = Vec::new();
+    let mut pos = if bytes.starts_with(&UTF8_BOM) { 3 } else { 0 };
+    let mut at_line_start = true;
+    let mut in_record = false;
+    let mut in_movetext = false;
+    let mut rec_start = 0usize;
+    let mut rec_last_non_ws_end = 0usize;
+    let mut rav_depth = 0usize;
+
+    #[inline]
+    fn is_ws(b: u8) -> bool {
+        matches!(b, b' ' | b'\t' | b'\r' | b'\n' | 0x0B | 0x0C)
+    }
+
+    #[inline]
+    fn is_delim(b: u8) -> bool {
+        is_ws(b) || matches!(b, b'[' | b']' | b'{' | b'}' | b';' | b'(' | b')' | b'*')
+    }
+
+    #[inline]
+    fn match_term(bytes: &[u8], pos: usize) -> Option<usize> {
+        let rem = &bytes[pos..];
+        let l = if rem.starts_with(b"*") {
+            1
+        } else if rem.starts_with(b"1-0") || rem.starts_with(b"0-1") {
+            3
+        } else if rem.starts_with(b"1/2-1/2") {
+            7
+        } else {
+            return None;
+        };
+        if pos + l == bytes.len() || is_delim(bytes[pos + l]) {
+            Some(l)
+        } else {
+            None
+        }
+    }
+
+    while pos < len {
+        let b = bytes[pos];
+        if is_ws(b) {
+            at_line_start = b == b'\n';
+            pos += 1;
+            continue;
+        }
+        if b == b'%' && at_line_start {
+            while pos < len && bytes[pos] != b'\n' {
+                pos += 1;
+            }
+            if pos < len {
+                pos += 1;
+            }
+            at_line_start = true;
+            continue;
+        }
+        at_line_start = false;
+        if b == b'{' {
+            if !in_record {
+                in_record = true;
+                in_movetext = true;
+                rec_start = pos;
+                rav_depth = 0;
+            }
+            pos += 1;
+            while pos < len && bytes[pos] != b'}' {
+                pos += 1;
+            }
+            if pos < len {
+                pos += 1;
+            }
+            rec_last_non_ws_end = pos;
+            continue;
+        }
+        if b == b';' {
+            if !in_record {
+                in_record = true;
+                in_movetext = true;
+                rec_start = pos;
+                rav_depth = 0;
+            }
+            while pos < len && bytes[pos] != b'\n' {
+                pos += 1;
+            }
+            rec_last_non_ws_end = pos;
+            if pos < len {
+                pos += 1;
+                at_line_start = true;
+            }
+            continue;
+        }
+        if b == b'[' && rav_depth == 0 {
+            if in_record && in_movetext && rec_start < rec_last_non_ws_end {
+                ranges.push(rec_start..rec_last_non_ws_end);
+                in_record = false;
+                in_movetext = false;
+            }
+            if !in_record {
+                in_record = true;
+                in_movetext = false;
+                rec_start = pos;
+                rav_depth = 0;
+            }
+            pos += 1;
+            let mut in_quote = false;
+            let mut escaped = false;
+            while pos < len {
+                let c = bytes[pos];
+                pos += 1;
+                if in_quote {
+                    if escaped {
+                        escaped = false;
+                    } else if c == b'\\' {
+                        escaped = true;
+                    } else if c == b'"' {
+                        in_quote = false;
+                    } else if c == b'\n' {
+                        at_line_start = true;
+                        break;
+                    }
+                } else if c == b'"' {
+                    in_quote = true;
+                } else if c == b']' {
+                    break;
+                } else if c == b'\n' {
+                    at_line_start = true;
+                    break;
+                }
+            }
+            rec_last_non_ws_end = pos;
+            continue;
+        }
+        if !in_record {
+            in_record = true;
+            in_movetext = true;
+            rec_start = pos;
+            rav_depth = 0;
+        } else if !in_movetext {
+            in_movetext = true;
+        }
+        if b == b'(' {
+            rav_depth += 1;
+            pos += 1;
+            rec_last_non_ws_end = pos;
+            continue;
+        }
+        if b == b')' {
+            rav_depth = rav_depth.saturating_sub(1);
+            pos += 1;
+            rec_last_non_ws_end = pos;
+            continue;
+        }
+        if rav_depth == 0
+            && let Some(tlen) = match_term(bytes, pos)
+        {
+            pos += tlen;
+            rec_last_non_ws_end = pos;
+            if rec_start < rec_last_non_ws_end {
+                ranges.push(rec_start..rec_last_non_ws_end);
+            }
+            in_record = false;
+            in_movetext = false;
+            rav_depth = 0;
+            continue;
+        }
+        while pos < len && !is_delim(bytes[pos]) {
+            pos += 1;
+        }
+        rec_last_non_ws_end = pos;
+    }
+    if in_record && rec_start < rec_last_non_ws_end {
+        ranges.push(rec_start..rec_last_non_ws_end);
+    }
+    ranges
+}

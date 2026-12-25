@@ -232,6 +232,8 @@ fn guard_publishable_crates_bundle_exact_license_and_notices() {
     let root_notices = std::fs::read(root.join("THIRD_PARTY_NOTICES.md")).unwrap();
     let root_ultra = std::fs::read(root.join("licenses/UltraChess-MIT.txt")).unwrap();
     let root_chessdb = std::fs::read(root.join("licenses/ChessDB-NOTICE.txt")).unwrap();
+    let root_cbvault = std::fs::read(root.join("licenses/CBVault-MIT.txt")).unwrap();
+    let root_oschess = std::fs::read(root.join("licenses/oschess-cb-bridge-MIT.txt")).unwrap();
 
     for crate_name in ["pgnvault-core", "pgnvault-driver", "pgnvault"] {
         let dir = root.join("crates").join(crate_name);
@@ -244,6 +246,16 @@ fn guard_publishable_crates_bundle_exact_license_and_notices() {
             std::fs::read(dir.join("licenses/UltraChess-MIT.txt")).unwrap(),
             root_ultra,
             "{crate_name} UltraChess-MIT drift"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("licenses/CBVault-MIT.txt")).unwrap(),
+            root_cbvault,
+            "{crate_name} CBVault-MIT drift"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("licenses/oschess-cb-bridge-MIT.txt")).unwrap(),
+            root_oschess,
+            "{crate_name} oschess-cb-bridge-MIT drift"
         );
         if crate_name == "pgnvault-core" {
             let core_notice = std::fs::read_to_string(dir.join("THIRD_PARTY_NOTICES.md")).unwrap();

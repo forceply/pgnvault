@@ -10,13 +10,12 @@
 //! `RecordAttributes`) is rejected explicitly with a typed `Error`; nothing is silently
 //! dropped or degraded.
 
-use std::io::Write;
-
 use chessdb::GameId;
 use chessdb::metadata::{Fact, Score};
 use chessdb::record::records::{PlayableRecord, RecordAttributes, RecordKind};
 use chessdb::record::{Error, Game, Line, Start};
 use gigachess::{Board, Move};
+use pgnvault_core::native_writer::{CanonicalMovetextEmitter, push_canonical_tag_bytes};
 use pgnvault_core::policy::{
     ByteSpan, CoverageLevel, DiagnosticKind, GameTermination, RecordId, RecordStatus,
     ResourceBudget,
@@ -225,10 +224,15 @@ fn validate_line_recursive(
     Ok(())
 }
 
-fn emit_line_tokens(line: &Line, mut board: Board, tokens: &mut Vec<String>) -> Result<(), Error> {
+fn emit_line_streaming(
+    line: &Line,
+    mut board: Board,
+    emitter: &mut CanonicalMovetextEmitter<'_>,
+) -> Result<(), Error> {
     for c in &line.initial_comments {
-        let norm = validate_comment_text(c)?;
-        tokens.push(format!("{{{norm}}}"));
+        emitter
+            .push_comment(c)
+            .map_err(|e| Error::Invalid(e.to_string()))?;
     }
 
     let mut need_black_num = true;
@@ -242,51 +246,13 @@ fn emit_line_tokens(line: &Line, mut board: Board, tokens: &mut Vec<String>) -> 
         let turn = board.turn();
         let fullmove = board.fullmove_number();
         if turn == gigachess::Color::White {
-            tokens.push(format!("{fullmove}."));
+            emitter.push_move_number(fullmove, true);
         } else if need_black_num {
-            tokens.push(format!("{fullmove}..."));
+            emitter.push_move_number(fullmove, false);
         }
         need_black_num = false;
 
         let mv = Move::from_word(node.word);
-        if !board.is_legal(mv) {
-            return Err(Error::Invalid(format!(
-                "illegal move word 0x{:04x} at ply {}",
-                node.word,
-                idx + 1
-            )));
-        }
-        let san = gigachess::san::move_to_san(&board, mv).ok_or_else(|| {
-            Error::Invalid(format!(
-                "illegal or unencodable move word 0x{:04x} at ply {}",
-                node.word,
-                idx + 1
-            ))
-        })?;
-        tokens.push(san.to_string());
-
-        for &nag in &node.annotation.nags {
-            if nag > u16::from(u8::MAX) {
-                return Err(Error::Invalid(format!(
-                    "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
-                )));
-            }
-            tokens.push(format!("${nag}"));
-        }
-
-        for c in &node.annotation.after {
-            let norm = validate_comment_text(c)?;
-            tokens.push(format!("{{{norm}}}"));
-            need_black_num = true;
-        }
-
-        for alt in &node.alternatives {
-            tokens.push("(".into());
-            emit_line_tokens(alt, pre_board, tokens)?;
-            tokens.push(")".into());
-            need_black_num = true;
-        }
-
         board.play(mv).map_err(|e| {
             Error::Invalid(format!(
                 "illegal move word 0x{:04x} at ply {}: {e:?}",
@@ -294,6 +260,38 @@ fn emit_line_tokens(line: &Line, mut board: Board, tokens: &mut Vec<String>) -> 
                 idx + 1
             ))
         })?;
+        emitter
+            .push_san_split(&pre_board, mv, &board)
+            .map_err(|_| {
+                Error::Invalid(format!(
+                    "illegal or unencodable move word 0x{:04x} at ply {}",
+                    node.word,
+                    idx + 1
+                ))
+            })?;
+
+        for &nag in &node.annotation.nags {
+            if nag > u16::from(u8::MAX) {
+                return Err(Error::Invalid(format!(
+                    "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
+                )));
+            }
+            emitter.push_nag(nag as u8);
+        }
+
+        for c in &node.annotation.after {
+            emitter
+                .push_comment(c)
+                .map_err(|e| Error::Invalid(e.to_string()))?;
+            need_black_num = true;
+        }
+
+        for alt in &node.alternatives {
+            emitter.push_rav_open();
+            emit_line_streaming(alt, pre_board, emitter)?;
+            emitter.push_rav_close();
+            need_black_num = true;
+        }
     }
     Ok(())
 }
@@ -598,82 +596,103 @@ pub(crate) fn format_playable_record_pgn(
     validate_attributes_representable(&record.game, &record.attributes)?;
 
     let start_board = record.game.start.board()?;
-    let nl = config.line_ending.as_str();
-
+    let nl = config.line_ending.as_str().as_bytes();
     let h = &record.game.header;
-    let event = escape_pgn_tag_value(h.event.name.as_deref().unwrap_or("?"))?;
-    let site = escape_pgn_tag_value(h.site.name.as_deref().unwrap_or("?"))?;
     let date = format_partial_date(h.date)?;
-    let round = escape_pgn_tag_value(h.round.as_deref().unwrap_or("?"))?;
-    let white = escape_pgn_tag_value(h.white.name.as_deref().unwrap_or("?"))?;
-    let black = escape_pgn_tag_value(h.black.name.as_deref().unwrap_or("?"))?;
     let (res_tag, res_movetext, _term) = result_strings(h.result)?;
 
-    let mut tags: Vec<(String, String)> = Vec::with_capacity(12 + h.tags.len());
-    for (k, v) in [
-        (STR_TAG_ORDER[0], event),
-        (STR_TAG_ORDER[1], site),
-        (STR_TAG_ORDER[2], date),
-        (STR_TAG_ORDER[3], round),
-        (STR_TAG_ORDER[4], white),
-        (STR_TAG_ORDER[5], black),
-        (STR_TAG_ORDER[6], res_tag.to_string()),
-    ] {
-        tags.push((k.to_string(), v));
-    }
+    let mut out = Vec::with_capacity(512);
+    let push_tag = |out: &mut Vec<u8>, k: &str, v: &str| -> Result<(), Error> {
+        push_canonical_tag_bytes(out, k, v, nl).map_err(|e| Error::Invalid(e.to_string()))
+    };
+
+    push_tag(
+        &mut out,
+        STR_TAG_ORDER[0],
+        h.event.name.as_deref().unwrap_or("?"),
+    )?;
+    push_tag(
+        &mut out,
+        STR_TAG_ORDER[1],
+        h.site.name.as_deref().unwrap_or("?"),
+    )?;
+    push_tag(&mut out, STR_TAG_ORDER[2], &date)?;
+    push_tag(
+        &mut out,
+        STR_TAG_ORDER[3],
+        h.round.as_deref().unwrap_or("?"),
+    )?;
+    push_tag(
+        &mut out,
+        STR_TAG_ORDER[4],
+        h.white.name.as_deref().unwrap_or("?"),
+    )?;
+    push_tag(
+        &mut out,
+        STR_TAG_ORDER[5],
+        h.black.name.as_deref().unwrap_or("?"),
+    )?;
+    push_tag(&mut out, STR_TAG_ORDER[6], res_tag)?;
 
     match h.white_elo {
-        Fact::Value(elo) => tags.push(("WhiteElo".into(), elo.to_string())),
+        Fact::Value(elo) => {
+            let mut buf = [0u8; 10];
+            let s = format_u32_buf(elo, &mut buf);
+            push_tag(&mut out, "WhiteElo", s)?;
+        }
         Fact::Missing => {}
         Fact::Undecodable | Fact::Unsupported => {
             return Err(Error::Invalid("unrepresentable WhiteElo fact".into()));
         }
     }
     match h.black_elo {
-        Fact::Value(elo) => tags.push(("BlackElo".into(), elo.to_string())),
+        Fact::Value(elo) => {
+            let mut buf = [0u8; 10];
+            let s = format_u32_buf(elo, &mut buf);
+            push_tag(&mut out, "BlackElo", s)?;
+        }
         Fact::Missing => {}
         Fact::Undecodable | Fact::Unsupported => {
             return Err(Error::Invalid("unrepresentable BlackElo fact".into()));
         }
     }
     if let Some(ref eco) = h.eco {
-        tags.push(("ECO".into(), escape_pgn_tag_value(eco)?));
+        push_tag(&mut out, "ECO", eco)?;
     }
     if let Some(ref annotator) = record.attributes.annotator {
-        tags.push(("Annotator".into(), escape_pgn_tag_value(annotator)?));
+        push_tag(&mut out, "Annotator", annotator)?;
     }
     if let Some(ref source) = record.attributes.source {
-        tags.push(("Source".into(), escape_pgn_tag_value(source)?));
+        push_tag(&mut out, "Source", source)?;
     }
 
-    // Non-standard start position / Chess960 tags
     match &record.game.start {
         Start::Standard => {}
         Start::Fen { fen, chess960 } => {
-            tags.push(("SetUp".into(), "1".into()));
-            tags.push(("FEN".into(), escape_pgn_tag_value(fen)?));
+            push_tag(&mut out, "SetUp", "1")?;
+            push_tag(&mut out, "FEN", fen)?;
             if (*chess960 || start_board.is_chess960())
                 && !fen_implies_chess960(fen)
                 && !h.tags.contains_key("Variant")
             {
-                tags.push(("Variant".into(), "Chess960".into()));
+                push_tag(&mut out, "Variant", "Chess960")?;
             }
         }
         Start::Board96(_) => {
-            tags.push(("SetUp".into(), "1".into()));
-            tags.push(("FEN".into(), escape_pgn_tag_value(&start_board.to_fen())?));
             let fen_str = start_board.to_fen();
+            push_tag(&mut out, "SetUp", "1")?;
+            push_tag(&mut out, "FEN", &fen_str)?;
             if start_board.is_chess960()
                 && !fen_implies_chess960(&fen_str)
                 && !h.tags.contains_key("Variant")
             {
-                tags.push(("Variant".into(), "Chess960".into()));
+                push_tag(&mut out, "Variant", "Chess960")?;
             }
         }
     }
 
     if record.attributes.kind == RecordKind::Analysis {
-        tags.push((RECORD_KIND_TAG.into(), "Analysis".into()));
+        push_tag(&mut out, RECORD_KIND_TAG, "Analysis")?;
     }
 
     for (k, v) in &h.tags {
@@ -683,38 +702,28 @@ pub(crate) fn format_playable_record_pgn(
                 "extra tag `{k}` duplicates managed PGN header field"
             )));
         }
-        tags.push((k.clone(), escape_pgn_tag_value(v)?));
+        push_tag(&mut out, k, v)?;
     }
 
-    let mut out = Vec::with_capacity(256);
-    for (k, v) in &tags {
-        write!(&mut out, "[{k} \"{v}\"]{nl}")
-            .map_err(|e| Error::Io(format!("serialize tag: {e}")))?;
-    }
-    out.extend_from_slice(nl.as_bytes());
+    out.extend_from_slice(nl);
+    let mut emitter = CanonicalMovetextEmitter::new(&mut out, config);
+    emit_line_streaming(&record.game.line, start_board, &mut emitter)?;
+    emitter.finish(res_movetext);
+    Ok(out)
+}
 
-    let mut tokens: Vec<String> = Vec::new();
-    emit_line_tokens(&record.game.line, start_board, &mut tokens)?;
-    tokens.push(res_movetext.into());
-
-    let mut col = 0usize;
-    let max_width = config.max_line_width.max(1);
-    for tok in &tokens {
-        if col == 0 {
-            out.extend_from_slice(tok.as_bytes());
-            col = tok.len();
-        } else if col + 1 + tok.len() > max_width {
-            out.extend_from_slice(nl.as_bytes());
-            out.extend_from_slice(tok.as_bytes());
-            col = tok.len();
-        } else {
-            out.push(b' ');
-            out.extend_from_slice(tok.as_bytes());
-            col += 1 + tok.len();
+#[inline]
+fn format_u32_buf(mut n: u32, buf: &mut [u8; 10]) -> &str {
+    let mut i = 10;
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
         }
     }
-    out.extend_from_slice(nl.as_bytes());
-    Ok(out)
+    std::str::from_utf8(&buf[i..]).expect("ASCII digits")
 }
 
 /// Format a [`PlayableRecord`] directly into canonical Edwards 1994 PGN bytes using

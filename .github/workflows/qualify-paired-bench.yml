@@ -2,7 +2,7 @@ name: Paired Release Qualification Benchmark (1M Mandatory + 100k Regression, x8
 
 on:
   push:
-    branches: ['feat/qualify-pgn-acceleration-and-release']
+    branches: ['feat/qualify-pgn-acceleration-and-release', 'feat/accelerate-native-pgn-emission']
   workflow_dispatch:
 
 permissions:
