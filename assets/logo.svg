@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+<title id="title">PgnVault</title><desc id="desc">Metallic hexagonal ForcePly shield with stacked chess scoresheets and teal signal traces.</desc>
+<defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#f1f5f6"/><stop offset=".12" stop-color="#77838a"/><stop offset=".30" stop-color="#d7dfe1"/><stop offset=".48" stop-color="#343d47"/><stop offset=".68" stop-color="#abb7bc"/><stop offset=".86" stop-color="#48545e"/><stop offset="1" stop-color="#e7ecec"/>
+  </linearGradient>
+  <linearGradient id="steelDark" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#161f25"/><stop offset=".36" stop-color="#727e84"/><stop offset=".58" stop-color="#252e35"/><stop offset="1" stop-color="#9ca7aa"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#fff1a9"/><stop offset=".23" stop-color="#d3a749"/><stop offset=".48" stop-color="#9c5823"/><stop offset=".59" stop-color="#f9d777"/><stop offset=".83" stop-color="#ad7624"/><stop offset="1" stop-color="#f6d28a"/></linearGradient>
+  <radialGradient id="well" cx=".5" cy=".36" r=".76"><stop stop-color="#115b61"/><stop offset=".54" stop-color="#08292f"/><stop offset="1" stop-color="#050e15"/></radialGradient>
+  <linearGradient id="paper" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#fffdf3"/><stop offset=".56" stop-color="#d4d9d6"/><stop offset="1" stop-color="#939fa0"/></linearGradient>
+  <linearGradient id="paperEdge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ecf0ed"/><stop offset="1" stop-color="#737f81"/></linearGradient>
+  <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1d3a40"/><stop offset=".55" stop-color="#0b1d24"/><stop offset="1" stop-color="#071115"/></linearGradient>
+  <linearGradient id="type" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff4be"/><stop offset=".46" stop-color="#f3c967"/><stop offset=".68" stop-color="#c58a2b"/><stop offset="1" stop-color="#ffe1a3"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="15" stdDeviation="15" flood-color="#000" flood-opacity=".72"/></filter>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter>
+  <pattern id="mesh" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28 28 0M-8 8 8 -8M20 36 36 20" stroke="#86a5a4" stroke-opacity=".055" stroke-width="1"/></pattern>
+</defs>
+<g filter="url(#shadow)">
+  <path d="M512 34 916 267 916 755 512 990 108 755 108 267Z" fill="#071016" stroke="#081016" stroke-width="14"/>
+  <path d="M512 34 916 267 916 755 512 990 108 755 108 267Z" fill="url(#steel)" stroke="#f0f5f5" stroke-width="3"/>
+  <path d="M512 60 893 280 893 738 512 961 131 738 131 280Z" fill="url(#steelDark)" stroke="#4e5a61" stroke-width="4"/>
+  <path d="M512 85 871 292 871 723 512 934 153 723 153 292Z" fill="url(#gold)" stroke="#181d20" stroke-width="4"/>
+  <path d="M512 111 849 305 849 709 512 907 175 709 175 305Z" fill="url(#well)" stroke="#f6cf80" stroke-width="3"/>
+  <path d="M512 111 849 305 849 709 512 907 175 709 175 305Z" fill="url(#mesh)"/>
+  <path d="M512 42 908 270 908 750M116 270 512 42" fill="none" stroke="#fcffff" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M132 736 512 957 891 736" fill="none" stroke="#0a151b" stroke-opacity=".9" stroke-width="4"/>
+</g>
+<!-- Mirrored, restrained circuit traces in the teal field. -->
+<g fill="none" stroke="#27f7ed" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" filter="url(#glow)">
+  <path d="M236 574V449L279 406V346M282 594V501L318 465V419M788 574V449L745 406V346M742 594V501L706 465V419"/>
+</g>
+<g fill="none" stroke="#61dedf" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M236 574V449L279 406V346M282 594V501L318 465V419M788 574V449L745 406V346M742 594V501L706 465V419"/>
+</g>
+<g fill="#b2ffff" stroke="#158f99" stroke-width="3"><circle cx="279" cy="346" r="9"/><circle cx="318" cy="419" r="8"/><circle cx="745" cy="346" r="9"/><circle cx="706" cy="419" r="8"/></g>
+<!-- Three distinct, bevel-edged scoresheets in a compact archive cradle. -->
+<g filter="url(#shadow)">
+  <path d="M327 560 612 560 701 607 701 642 408 642 327 596Z" fill="url(#steelDark)" stroke="#101b22" stroke-width="5"/>
+  <path d="M327 560 612 560 701 607 408 607Z" fill="url(#steel)" stroke="#d1dfdf" stroke-width="3"/>
+  <path d="M408 607H701V642H408Z" fill="url(#gold)" stroke="#5c411e" stroke-width="3"/>
+  <path d="M408 614H701" stroke="#f9e3a7" stroke-width="2"/>
+  <path d="M351 245 605 245 673 311 673 573 351 573Z" fill="url(#paperEdge)" stroke="#1b2c30" stroke-width="5"/>
+  <path d="M373 220 624 220 691 286 691 550 373 550Z" fill="url(#paperEdge)" stroke="#243438" stroke-width="5"/>
+  <path d="M391 193 626 193 701 268 701 530 391 530Z" fill="url(#paper)" stroke="#0e252b" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M626 193V268H701Z" fill="#adb8b8" stroke="#e4e9e4" stroke-width="2"/>
+  <path d="M402 205H616M402 205V518" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
+  <rect x="424" y="239" width="157" height="35" rx="5" fill="#193c43"/>
+  <text x="502" y="264" font-family="DejaVu Sans, sans-serif" font-size="26" font-weight="bold" text-anchor="middle" fill="#e9f6f3">PGN</text>
+  <path d="M424 292H657M424 304H629" fill="none" stroke="#8b9796" stroke-width="5" stroke-linecap="round"/>
+  <g font-family="DejaVu Sans Mono,monospace" font-size="28" font-weight="bold" fill="#24454b">
+    <text x="426" y="350">1. e4 e5</text><text x="426" y="396">2. Nf3 Nc6</text><text x="426" y="442">3. Bb5 a6</text>
+  </g>
+  <path d="M425 465H646M425 480H602" stroke="#809395" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(632 488)"><rect width="48" height="48" rx="2" fill="#173f46" stroke="#e4ba62" stroke-width="2"/><g fill="#f6e3b3"><path d="M2 2H17V17H2ZM32 2H47V17H32ZM17 17H32V32H17ZM2 32H17V47H2ZM32 32H47V47H32Z"/></g></g>
+</g>
+<!-- Product name plaque with metallic framing consistent with the other ForcePly shields. -->
+<g filter="url(#shadow)">
+  <path d="M183 677 222 623H802L841 677 802 749H222Z" fill="#172229" stroke="#29343c" stroke-width="13"/>
+  <path d="M183 677 222 623H802L841 677 802 749H222Z" fill="url(#gold)" stroke="#f2d18c" stroke-width="3"/>
+  <path d="M209 677 235 644H789L815 677 789 727H235Z" fill="url(#plate)" stroke="#6e4825" stroke-width="3"/>
+  <path d="M235 644H789" stroke="#fff0b9" stroke-width="2" opacity=".55"/>
+  <text x="512" y="705" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-weight="800" font-size="75" letter-spacing="1" fill="#000" stroke="#000" stroke-width="3" opacity=".8" transform="translate(0 3)">PGNVAULT</text>
+  <text x="512" y="705" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-weight="800" font-size="75" letter-spacing="1" fill="url(#type)">PGNVAULT</text>
+</g>
+<g transform="translate(474 786) scale(.75)" fill="url(#gold)" stroke="#76551f" stroke-width="1"><path d="M0 0h34v34H0zM68 0h34v34H68zM34 34h34v34H34zM0 68h34v34H0zM68 68h34v34H68z"/></g>
+</svg>
