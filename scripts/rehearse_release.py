@@ -189,11 +189,14 @@ def main() -> int:
 
     if not args.skip_package:
         pkg_dir.mkdir(parents=True, exist_ok=True)
-        for crate in EXPECTED_ORDER:
-            subprocess.check_call(
-                ["cargo", "package", "-p", crate, "--locked", "--no-verify", "--target-dir", str(pkg_dir / "target")],
-                cwd=repo_root,
-            )
+        # Cargo 1.97.1 can stage all unpublished workspace dependencies in a
+        # temporary local registry. Keep MSRV checks separate from packaging.
+        subprocess.check_call(
+            ["cargo", "+1.97.1", "package", "--workspace", "--exclude",
+             "pgnvault-testkit", "--locked", "--no-verify", "--target-dir",
+             str(pkg_dir / "target")],
+            cwd=repo_root,
+        )
         for f in (pkg_dir / "target" / "package").glob("*.crate"):
             shutil.copy2(f, pkg_dir / f.name)
 
