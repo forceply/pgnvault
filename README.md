@@ -1,21 +1,27 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/forceply/pgnvault/main/assets/logo.png" width="220" alt="PgnVault logo — a metallic shield with chess scoresheets" />
+  <img src="https://raw.githubusercontent.com/forceply/pgnvault/main/assets/logo.png" width="220" alt="PgnVault logo" />
 </p>
 
 <h1 align="center">PgnVault</h1>
 
 <p align="center">
   <strong>Fast, lossless PGN processing for Rust chess applications.</strong><br />
-  Parse, validate, stream, search, edit and export chess games directly from PGN.
+  Parse · validate · stream · search · edit · export games directly from PGN.
 </p>
 
 <p align="center">
-  <a href="https://github.com/forceply/pgnvault/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/forceply/pgnvault/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://crates.io/crates/pgnvault"><img alt="crates.io version" src="https://img.shields.io/crates/v/pgnvault?style=flat-square"></a>
-  <a href="https://docs.rs/pgnvault"><img alt="API documentation" src="https://img.shields.io/docsrs/pgnvault?style=flat-square"></a>
-  <a href="https://github.com/forceply/pgnvault/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
-  <img alt="Rust 1.89 or newer" src="https://img.shields.io/badge/Rust-1.89%2B-orange?style=flat-square">
+  <a href="https://github.com/forceply/pgnvault/actions/workflows/ci.yml"><img src="https://github.com/forceply/pgnvault/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://crates.io/crates/pgnvault"><img src="https://img.shields.io/crates/v/pgnvault?style=flat-square&color=blue" alt="crates.io version"></a>
+  <a href="https://docs.rs/pgnvault"><img src="https://img.shields.io/docsrs/pgnvault?style=flat-square" alt="API documentation"></a>
+  <a href="https://github.com/forceply/pgnvault/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.89%2B-orange?style=flat-square" alt="Rust 1.89 or newer"></a>
 </p>
+
+<p align="center">
+  <a href="https://forceply.com/libraries/pgnvault"><strong>Project website</strong></a> · <a href="https://forceply.com/developers">Developer recipes</a> · <a href="https://forceply.com/benchmarks">Benchmarks</a>
+</p>
+
+---
 
 **PGN is your database, not just an import format.** PgnVault is a pure-Rust,
 MIT-licensed library for applications that need everything from fast PGN
@@ -23,7 +29,7 @@ inspection to a full searchable, editable chess database. It can process a game
 stream without loading the whole collection, preserve source bytes when nothing
 changes, and validate actual legal moves using [GigaChess](https://github.com/forceply/gigachess-rs).
 
-In the public qualification matrix, PgnVault is among the fastest tested
+In the linked public qualification matrix (historical run 51620901025), PgnVault is among the fastest tested
 implementations for legal replay and statistics. On a million-game corpus it
 delivered **1.41–1.43× the speed in single-threaded file-based legal replay** and
 **3.28–4.32× the speed in four-worker resident-input replay** than the tested
@@ -91,7 +97,7 @@ equivalence is inferred from mainline digests.
 | [`pgnvault-driver`](https://crates.io/crates/pgnvault-driver) | A full PGN-backed ChessDB database for browsing, searching, opening exploration and durable writes. |
 
 Rust 1.89+ (edition 2024). Tested on Linux, macOS and Windows.
-Install from crates.io once the 0.1.0 packages are live:
+All three 0.1.0 packages are published on crates.io. Install:
 
 ```sh
 cargo add pgnvault@0.1.0
@@ -165,16 +171,18 @@ for the complete capability matrix, supported PGN and Chess960 details,
 limits, duplicate tags, writer rejections, snapshot semantics, durability
 protocol, feature flags and verification boundaries.
 
-## Built for the ForcePly ecosystem
+## ForcePly ecosystem
 
-PgnVault uses [GigaChess](https://github.com/forceply/gigachess-rs) for Board96,
-canonical moves2 and legal chess rules, and optionally
-[ChessDB](https://github.com/forceply/chessdb) for native database contracts.
-It is usable independently of other ForcePly drivers.
+Use PgnVault Core independently, or enable the native ChessDB driver.
 
-Explore [CBVault](https://github.com/itshak/cbvault) for direct ChessBase
-database access and [ScidVault](https://github.com/forceply/scidvault) for SCID.
-Learn more at [forceply.com](https://forceply.com).
+- [ChessDB](https://github.com/forceply/chessdb) — Shared typed query, record and capability contracts.
+- [GigaChess Rust](https://github.com/forceply/gigachess-rs) — Native chess rules, Board96 and moves2.
+- [CBVault](https://github.com/itshak/cbvault) — Read ChessBase databases, opening books and archives directly.
+- [ScidVault](https://github.com/forceply/scidvault) — Read SCID v3/v4/v5 and export fresh SI4 databases.
+
+Choose only the libraries you need. Each is independently distributed; check the compatibility matrix before combining different published Rust versions.
+
+[Explore ForcePly](https://forceply.com/libraries) · [Architecture and compatibility](https://forceply.com/developers#compatibility)
 
 ## License and contributing
 
