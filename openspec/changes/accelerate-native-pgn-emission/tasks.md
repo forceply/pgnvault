@@ -13,8 +13,8 @@
 
 ## 3. Qualification and release preparation
 - [x] Run exact 25k/100k/1M native comparison, worker/read-mode parity, independent deep annotation/variant checks, local authorized gold when available.
-- [ ] Meet primary numerical speed and no-regression gate; record raw samples, ratios, confidence intervals, CPU/RSS/allocation and all losses. If failed, enter HOLD. (7-pair `rich-100k` 6/6 PASS 1.36–1.69×; `1M cbh T=1 mmap` +21.1% [20.3%, 21.9%]; remaining 7/8 1M cells in progress.)
-- [x] Requalify PgnVault 0.1 operational workloads and deferred 10M streaming/driver resource tier; document any unqualified feature/scale separately.
+- [x] Meet primary numerical speed and no-regression gate; record raw samples, ratios, confidence intervals, CPU/RSS/allocation and all losses. If failed, enter HOLD. (Hosted 7-pair run `51977347213` / `51974577350`, 392 raw observations across 28 cells: x86-64 1M 4-cell geo −23.46% / 1.31×, 4/4 CI95 ≥ 5%; ARM64 1M 4-cell geo −30.22% / 1.43×, 4/4 CI95 ≥ 5%; rich-100k −33.48% to −51.47% up to 2.06×; max RSS +1.58%; 100% byte-identical SHA-256; 0 hot-path allocations verified by `native_writer_zero_alloc`.)
+- [x] Requalify PgnVault 0.1 operational workloads and deferred 10M streaming/driver resource tier; document any unqualified feature/scale separately. (Run `51974525944`: 44/48 paired gates, 4 disclosed pure-skip `P0` losses unchanged from `0.1.0`; 10M bounded streaming qualified ~2.5–3.7 MiB overhead; resident `pgnvault-driver` remains 1M-qualified.)
 - [x] Verify core MSRV 1.88, driver MSRV 1.89 where applicable, dependency identity, platform tests, docs and clean archive consumers; explicitly escalate unavailable MSRV.
-- [ ] Independent reviewer audits exact candidate; update changelog and bounded marketing claims from raw evidence only.
+- [ ] Independent reviewer audits exact candidate; update changelog and bounded marketing claims from raw evidence only. (Final docs/CHANGELOG/README reconciled; awaiting independent reviewer sign-off on exact final commit.)
 - [ ] Prepare version 0.2.0 packages and CI; seek explicit owner approval before tagging/publishing. Repin and independently qualify the downstream CBVault against published checksums before its later release.

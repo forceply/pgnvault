@@ -2,14 +2,22 @@
 
 All notable changes to PgnVault are documented in this file.
 
-## [0.2.0] — Release Candidate (Pending Hosted CI, 1M 7-Pair Completion & Owner Release Approval)
+## [0.2.0] — Release Candidate (Pending Independent Review & Owner Release Approval)
 
 ### Added
-- **High-Performance Native PGN Writer (`pgnvault-core` `0.2.0`, MSRV `1.88`):** Added `NativePgnWriter`, `ChessBaseTagWriter`, `FusedChessBaseSink` (direct mainline emission with zero-replay branch pivot, deferred `[PlyCount "0"]` patching, atomic rollback), `TreeChessBaseSink`, `CanonicalMovetextEmitter`, `NativeOutputProfile`, `NativeEmissionBudget`, and `NativeEmissionError` with zero `chessdb*`/`cbvault*` dependencies and `#![forbid(unsafe_code)]`.
-- **Single-Pass Reusable Comment Arena (`pgnvault-core`):** Added `NativeAnnotationArena` with O(1) position lookup, bitmask-gated emission, NAG-only fast path, inline decimal formatting, and bulk byte-slice formatting.
+- **High-Performance Native PGN Writer (`pgnvault-core` `0.2.0`, MSRV `1.88`):** Added `NativePgnWriter`, `ChessBaseTagWriter`, `FusedChessBaseSink` (direct mainline emission with zero-replay branch pivot, deferred `[PlyCount "0"]` patching, atomic rollback), `TreeChessBaseSink`, `CanonicalMovetextEmitter`, `NativeOutputProfile` (`OriginalPassthrough`, `Canonical`, `ChessBaseCompatible`), `NativeEmissionBudget`, and `NativeEmissionError` (`#![forbid(unsafe_code)]`, zero `chessdb*`/`cbvault*` dependencies, verified 0 hot-path heap allocations across 1,000 warmed plain and annotated games).
+- **Single-Pass Reusable Comment Arena (`pgnvault-core`):** Added `NativeAnnotationArena` supporting both `StoredOrder` and `EmissionOrder` with O(1) position lookup, bitmask-gated emission, NAG-only fast path, inline decimal formatting, and bulk byte-slice formatting.
 - **Shared Lexical Boundary Splitting (`pgnvault-core`):** Added `split_game_ranges` and `split_games` backed by `scan_partition` with token-aware fallback for NUL-bearing malformed inputs.
-- **Driver E4 Adaptation & Provenance:** Adapted `pgnvault-driver` `format_playable_record_pgn` (MSRV `1.89`) to stream directly through `push_canonical_tag_bytes` and `CanonicalMovetextEmitter`; bundled MIT notices (`CBVault-MIT.txt`, `oschess-cb-bridge-MIT.txt`) across publishable crates.
-- **10M Resource Qualification:** Separately qualified 10M bounded streaming (`scan` 727k/s, `gzip` 166k/s, `zstd` 173k/s, `legal` 192k/s, `native_writer` 666k/s, ~2.5–3.7 MiB overhead) vs. resident `pgnvault-driver` (`1,497.1 B` live / `3,130.9 B` peak per game at 100k; 10M not qualified on 16 GiB hosts).
+- **Driver Streaming Canonical Adaptation (`pgnvault-driver` `0.2.0`, MSRV `1.89`):** Adapted `format_playable_record_pgn` to stream tags and movetext directly through `push_canonical_tag_bytes` and `CanonicalMovetextEmitter` with split before/after SAN.
+- **MSRV Split & MIT Provenance Bundling:** Qualified `pgnvault-core` and default `pgnvault` on Rust `1.88` while keeping `pgnvault-driver` on Rust `1.89`; bundled verbatim MIT notices (`CBVault-MIT.txt`, `oschess-cb-bridge-MIT.txt`) and updated `THIRD_PARTY_NOTICES.md` and `docs/provenance.md`.
+
+### Qualified Performance & Scale Evidence
+- **Native PGN Emission (hosted 7-pair CBVault qualification, run `51977347213`, 392 raw observations across 28 cells vs. published CBVault `0.7.0`):**
+  - 1M regular games (`realistic-1000000`, 4 primary cells): geometric wall-time reduction **23.46% on x86-64** (`1.31×`) and **30.22% on ARM64** (`1.43×`), with `4/4` primary cells CI95-supported ≥ 5% on both architectures.
+  - 100K richly annotated games (`rich-100000`): **33.48%–51.47%** wall-time reduction across tested cells, up to **2.06×** speedup.
+  - Byte-identical ChessBase-style PGN output to published CBVault `0.7.0` on tested corpora (`failures = 0`); peak RSS increase within **1.58%**.
+- **PgnVault 0.1 Parsing & Replay Regression Matrix (hosted run `51974525944`):** `44/48` paired speedup gates pass (`24/24` at 100k, `20/24` at 1M) with exact `moves2` semantic digests and `pgn-reader + shakmaty` oracle reparse verification. The 4 pure-skip (`P0`) losses vs. `pgn-reader` at 1M (`0.69×/0.61×` x86-64, `0.83×/0.93×` ARM64) are unchanged from `0.1.0` and explicitly disclosed.
+- **10M Bounded Streaming vs. 1M Resident Driver (reported separately):** 10M bounded streaming (`scan_partition_reader_with_observer` `727k/s`, `CertifiedGzipReader` `166k/s`, `CertifiedZstdReader` `173k/s`, `visit_pgn_reader` `192k/s`, `NativePgnWriter` `666k/s`) is qualified at ~2.5–3.7 MiB overhead (`0` errors). Resident `pgnvault-driver` (`PgnDatabase`) remains **1M-qualified** (`1,497 B` live / `3,131 B` peak per game at 100k → `~13.9 GiB` live / `~29.2 GiB` peak projected at 10M).
 
 ## [0.1.0] — Release Candidate (Pending Focused Re-Review & Owner Release Approval)
 

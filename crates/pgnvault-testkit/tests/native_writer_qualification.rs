@@ -394,3 +394,199 @@ fn split_game_ranges_handles_bom_comments_ravs_crlf_and_nul_fallback() {
     let ranges = split_game_ranges(with_nul);
     assert_eq!(ranges.len(), 2);
 }
+
+#[test]
+fn emission_order_vs_stored_order_nested_variations_and_annotations() {
+    fn build_and_emit(mode: AnnotationIndexMode) -> String {
+        let mut w = NativePgnWriter::new();
+        {
+            let arena = w.clear_annotations();
+            arena.push_text(1, false, LANGUAGE_ENGLISH, b"pos-one");
+            arena.push_symbols(2, 0, 1, 0);
+            arena.push_text(3, false, LANGUAGE_ENGLISH, b"pos-three");
+        }
+        let mut b = Board::startpos();
+        let root = b;
+        let mut sink = w.begin_tree_capture();
+        let e4 = san_to_move(&b, "e4").unwrap();
+        sink.on_move_before(&b, e4);
+        b.play(e4).unwrap();
+        sink.on_move_after(&b);
+        sink.on_branch();
+        let e5 = san_to_move(&b, "e5").unwrap();
+        sink.on_move_before(&b, e5);
+        b.play(e5).unwrap();
+        sink.on_move_after(&b);
+        sink.on_resume();
+        let mut alt = root;
+        for s in ["d4", "d5"] {
+            let mv = san_to_move(&alt, s).unwrap();
+            sink.on_move_before(&alt, mv);
+            alt.play(mv).unwrap();
+            sink.on_move_after(&alt);
+        }
+        let plies = sink.finish().unwrap();
+        assert_eq!(plies, 4);
+        let mut out = Vec::new();
+        w.emit_captured_tree(&mut out, plies, mode).unwrap();
+        NativePgnWriter::finish_result_bytes(&mut out, "*");
+        String::from_utf8(out).unwrap()
+    }
+
+    let stored = build_and_emit(AnnotationIndexMode::StoredOrder);
+    assert_eq!(
+        stored,
+        "1. e4 (1. d4 $1 d5 {pos-three}) 1... e5 {pos-one} *\n\n"
+    );
+
+    let emission = build_and_emit(AnnotationIndexMode::EmissionOrder);
+    assert_eq!(
+        emission,
+        "1. e4 (1. d4 {pos-one} d5 $1) 1... e5 {pos-three} *\n\n"
+    );
+}
+
+#[test]
+fn special_tags_chess960_figurines_and_malformed_canonical_rejections() {
+    let mut out = Vec::new();
+    let mut tags = ChessBaseTagWriter::new(&mut out);
+    tags.push_escaped_tag(
+        b"[Event \"",
+        "Figs \u{e024}\u{e025}\u{e026}\u{e027}\u{e028}\u{e029}",
+    );
+    tags.push_player_tag(b"[White \"", Some(("Diermen", "H ")));
+    tags.push_raw_tag(b"[Variant \"", "Chess960");
+    tags.push_raw_tag(b"[SetUp \"", "1");
+    tags.push_raw_tag(
+        b"[FEN \"",
+        "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 0",
+    );
+    tags.finish_tags();
+    let s = String::from_utf8(out).unwrap();
+    assert!(s.contains("[Event \"Figs KQRBNP\"]\n"), "{s}");
+    assert!(s.contains("[White \"Diermen, H .\"]\n"), "{s}");
+    assert!(s.contains("[Variant \"Chess960\"]\n"), "{s}");
+    assert!(s.contains(" 0 0\"]\n"), "{s}");
+
+    assert!(pgnvault_core::validate_canonical_tag_name("").is_err());
+    assert!(pgnvault_core::validate_canonical_tag_name("Bad Tag").is_err());
+    assert!(pgnvault_core::validate_canonical_tag_name("-LeadingDash").is_err());
+
+    let mut cbuf = Vec::new();
+    assert!(matches!(
+        push_canonical_tag_bytes(&mut cbuf, "Event", "line1\nline2", b"\n"),
+        Err(NativeEmissionError::InvalidCanonical(_))
+    ));
+    assert!(matches!(
+        push_canonical_tag_bytes(&mut cbuf, "Event", "nul\0byte", b"\n"),
+        Err(NativeEmissionError::InvalidCanonical(_))
+    ));
+    assert!(matches!(
+        pgnvault_core::validate_canonical_comment("has } brace"),
+        Err(NativeEmissionError::InvalidCanonical(_))
+    ));
+    assert!(matches!(
+        pgnvault_core::validate_canonical_comment("has\r\ncrlf"),
+        Err(NativeEmissionError::InvalidCanonical(_))
+    ));
+    assert!(matches!(
+        pgnvault_core::validate_canonical_comment("has\0nul"),
+        Err(NativeEmissionError::InvalidCanonical(_))
+    ));
+
+    let mut w_depth = NativePgnWriter::with_budget(NativeEmissionBudget {
+        max_variation_depth: 1,
+        ..Default::default()
+    });
+    let mut sink = w_depth.begin_tree_capture();
+    let mut b = Board::startpos();
+    let e4 = san_to_move(&b, "e4").unwrap();
+    sink.on_move_before(&b, e4);
+    b.play(e4).unwrap();
+    sink.on_move_after(&b);
+    sink.on_branch();
+    sink.on_branch();
+    assert!(matches!(
+        sink.finish(),
+        Err(NativeEmissionError::BudgetExceeded("max_variation_depth"))
+    ));
+
+    let mut w_ann_bytes = NativePgnWriter::with_budget(NativeEmissionBudget {
+        max_annotation_bytes: 4,
+        ..Default::default()
+    });
+    let arena = w_ann_bytes.clear_annotations();
+    assert!(arena.push_text(0, false, LANGUAGE_ENGLISH, b"1234"));
+    assert!(!arena.push_text(0, false, LANGUAGE_ENGLISH, b"5"));
+    assert!(arena.is_budget_exceeded());
+}
+
+#[test]
+fn multi_worker_private_writers_emit_byte_identical_ordered_output() {
+    let render_range = |start: u32, end: u32| -> Vec<u8> {
+        let mut writer = NativePgnWriter::new();
+        let mut chunk = Vec::new();
+        for id in start..end {
+            let mut tags = ChessBaseTagWriter::new(&mut chunk);
+            tags.push_escaped_tag(b"[Event \"", "WorkerParity");
+            tags.push_round_tag(id as i32 + 1, 0);
+            tags.push_raw_tag(b"[Result \"", "1-0");
+            tags.finish_tags();
+            let mut b = Board::startpos();
+            if id % 3 == 0 {
+                let arena = writer.clear_annotations();
+                arena.push_symbols(0, 0, 1, 0);
+                arena.push_text(1, false, LANGUAGE_ENGLISH, b"Annotated worker test");
+                let plies = {
+                    let mut sink = writer.begin_tree_capture();
+                    for s in ["e4", "e5", "Nf3", "Nc6"] {
+                        let mv = san_to_move(&b, s).unwrap();
+                        sink.on_move_before(&b, mv);
+                        b.play(mv).unwrap();
+                        sink.on_move_after(&b);
+                    }
+                    sink.finish().unwrap()
+                };
+                writer
+                    .emit_captured_tree(&mut chunk, plies, AnnotationIndexMode::StoredOrder)
+                    .unwrap();
+            } else {
+                writer.clear_annotations();
+                let mut sink = writer.begin_fused_movetext(&mut chunk);
+                for s in ["d4", "d5", "c4", "e6"] {
+                    let mv = san_to_move(&b, s).unwrap();
+                    sink.on_move_before(&b, mv);
+                    b.play(mv).unwrap();
+                    sink.on_move_after(&b);
+                }
+                sink.finish().unwrap();
+            }
+            NativePgnWriter::finish_result_bytes(&mut chunk, "1-0");
+        }
+        chunk
+    };
+
+    let expected = render_range(0, 120);
+    for workers in [2usize, 4usize] {
+        let step = 120 / workers;
+        let handles: Vec<_> = (0..workers)
+            .map(|w| {
+                let s = (w * step) as u32;
+                let e = if w + 1 == workers {
+                    120
+                } else {
+                    ((w + 1) * step) as u32
+                };
+                std::thread::spawn(move || render_range(s, e))
+            })
+            .collect();
+        let mut combined = Vec::with_capacity(expected.len());
+        for h in handles {
+            combined.extend_from_slice(&h.join().unwrap());
+        }
+        assert_eq!(
+            combined, expected,
+            "worker count {workers} diverged from 1-worker output"
+        );
+    }
+}
