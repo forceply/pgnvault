@@ -70,12 +70,11 @@ fn read_vm_hwm_kib() -> u64 {
         return 0;
     };
     for line in s.lines() {
-        if let Some(rest) = line.strip_prefix("VmHWM:") {
-            if let Some(tok) = rest.split_whitespace().next() {
-                if let Ok(v) = tok.parse::<u64>() {
-                    return v;
-                }
-            }
+        if let Some(rest) = line.strip_prefix("VmHWM:")
+            && let Some(tok) = rest.split_whitespace().next()
+            && let Ok(v) = tok.parse::<u64>()
+        {
+            return v;
         }
     }
     0
@@ -86,12 +85,11 @@ fn read_vm_rss_kib() -> u64 {
         return 0;
     };
     for line in s.lines() {
-        if let Some(rest) = line.strip_prefix("VmRSS:") {
-            if let Some(tok) = rest.split_whitespace().next() {
-                if let Ok(v) = tok.parse::<u64>() {
-                    return v;
-                }
-            }
+        if let Some(rest) = line.strip_prefix("VmRSS:")
+            && let Some(tok) = rest.split_whitespace().next()
+            && let Ok(v) = tok.parse::<u64>()
+        {
+            return v;
         }
     }
     0
