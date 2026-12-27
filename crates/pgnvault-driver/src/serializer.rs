@@ -16,6 +16,7 @@ use chessdb::record::records::{PlayableRecord, RecordAttributes, RecordKind};
 use chessdb::record::{Error, Game, Line, Start};
 use gigachess::{Board, Move};
 use pgnvault_core::native_writer::{CanonicalMovetextEmitter, push_canonical_tag_bytes};
+use pgnvault_core::policy::NullMovePolicy;
 use pgnvault_core::policy::{
     ByteSpan, CoverageLevel, DiagnosticKind, GameTermination, RecordId, RecordStatus,
     ResourceBudget,
@@ -168,6 +169,7 @@ fn validate_line_recursive(
     rav_depth: usize,
     total_moves: &mut usize,
     budget: &ResourceBudget,
+    null_moves: NullMovePolicy,
 ) -> Result<(), Error> {
     if rav_depth > budget.max_rav_depth {
         return Err(Error::ResourceLimit);
@@ -203,6 +205,11 @@ fn validate_line_recursive(
         }
         let pre_board = board;
         let mv = Move::from_word(node.word);
+        if mv.is_null() && null_moves == NullMovePolicy::Reject {
+            return Err(Error::Unsupported(
+                "null move (`--`) requires NullMovePolicy::AllowAnalysis",
+            ));
+        }
         if !board.is_legal(mv) || gigachess::san::move_to_san(&board, mv).is_none() {
             return Err(Error::Invalid(format!(
                 "illegal or unencodable move word 0x{:04x} at ply {}",
@@ -218,7 +225,14 @@ fn validate_line_recursive(
             ))
         })?;
         for alt in &node.alternatives {
-            validate_line_recursive(alt, pre_board, rav_depth + 1, total_moves, budget)?;
+            validate_line_recursive(
+                alt,
+                pre_board,
+                rav_depth + 1,
+                total_moves,
+                budget,
+                null_moves,
+            )?;
         }
     }
     Ok(())
@@ -354,7 +368,14 @@ pub(crate) fn validate_and_index_record(
 
     let start_board = record.game.start.board()?;
     let mut total_moves = 0usize;
-    validate_line_recursive(&record.game.line, start_board, 0, &mut total_moves, budget)?;
+    validate_line_recursive(
+        &record.game.line,
+        start_board,
+        0,
+        &mut total_moves,
+        budget,
+        replay_config.san_policy.null_moves,
+    )?;
 
     // Validate tags and scalar facts before mutating any state.
     // Standard Edwards 1994 PGN cannot distinguish `Fact::Missing` from `Score::Unfinished` (`*`)

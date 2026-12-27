@@ -101,6 +101,53 @@ pub enum SuffixPolicy {
     RequireExact,
 }
 
+/// Castling notation acceptance policy for SAN import/replay.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum CastlingNotation {
+    /// Strict Edwards 1994 SAN: accept only uppercase letter-O `O-O` and `O-O-O`.
+    #[default]
+    Strict,
+    /// Tolerant import: accept `0-0`, `0-0-0`, `o-o`, and `o-o-o` in addition to
+    /// `O-O` and `O-O-O`. Canonical writers always emit uppercase `O-O` / `O-O-O`.
+    Tolerant,
+}
+
+/// Null-move (pass) handling policy for analysis PGN import/replay/serialization.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum NullMovePolicy {
+    /// Strict Edwards 1994 SAN: reject `--` and `Z0` as malformed SAN.
+    #[default]
+    Reject,
+    /// Analysis extension: accept legal `--` and `Z0` passes as `gigachess::Move::NULL`,
+    /// rejecting passes while in check (`SanError::Illegal`) and suffixed forms (`--+`).
+    AllowAnalysis,
+}
+
+/// Combined SAN compatibility policy (defaults to strict Edwards 1994).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct SanPolicy {
+    pub castling: CastlingNotation,
+    pub null_moves: NullMovePolicy,
+}
+
+impl SanPolicy {
+    /// Strict Edwards 1994 SAN policy (the default).
+    pub const fn strict() -> Self {
+        Self {
+            castling: CastlingNotation::Strict,
+            null_moves: NullMovePolicy::Reject,
+        }
+    }
+
+    /// Tolerant castling (`0-0`/`0-0-0`/`o-o`/`o-o-o`) plus analysis null moves (`--`/`Z0`).
+    pub const fn tolerant_analysis() -> Self {
+        Self {
+            castling: CastlingNotation::Tolerant,
+            null_moves: NullMovePolicy::AllowAnalysis,
+        }
+    }
+}
+
 /// Ruleset selection for semantic replay (`N05`, `C08`/`G08`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub enum VariantMode {

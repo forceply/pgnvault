@@ -10,9 +10,9 @@ use crate::lex::{BorrowedLexEvent, visit_record_normalized};
 use crate::policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CoverageLevel, CoverageReport, Diagnostic,
     DiagnosticKind, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
-    ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
+    ResourceBudget, SanPolicy, SemanticLevel, SuffixPolicy, VariantMode,
 };
-use crate::san::{SanError, resolve_san_strict_and_play, resolve_san_strict_and_play_fast_bytes};
+use crate::san::{SanError, resolve_san_and_play, resolve_san_and_play_fast_bytes};
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
 
 /// Cached canonical `Board96` bytes for standard starting position (avoids redundant `to_board96()`).
@@ -66,6 +66,7 @@ pub struct VariationLine {
 pub struct ReplayConfig {
     pub semantic_level: SemanticLevel,
     pub suffix_policy: SuffixPolicy,
+    pub san_policy: SanPolicy,
     pub variant_mode: VariantMode,
     pub parse_options: ParseOptions,
     /// When `true` (default), materializes a canonical 96-byte `Board96` snapshot after
@@ -82,6 +83,7 @@ impl Default for ReplayConfig {
         Self {
             semantic_level: SemanticLevel::ResolvedReplay,
             suffix_policy: SuffixPolicy::ValidatePresent,
+            san_policy: SanPolicy::strict(),
             variant_mode: VariantMode::AutoFromTag,
             parse_options: ParseOptions::default(),
             materialize_ply_board96: true,
@@ -456,16 +458,18 @@ pub fn replay_record(
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
                     let resolved_res = if materialize_ply_b96 {
-                        resolve_san_strict_and_play(
+                        resolve_san_and_play(
                             &mut frame.board,
                             &text,
                             effective_suffix_policy,
+                            config.san_policy,
                         )
                     } else {
-                        resolve_san_strict_and_play_fast_bytes(
+                        resolve_san_and_play_fast_bytes(
                             &mut frame.board,
                             text.as_bytes(),
                             effective_suffix_policy,
+                            config.san_policy,
                         )
                     };
                     match resolved_res {

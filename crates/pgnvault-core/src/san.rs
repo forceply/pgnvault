@@ -12,7 +12,7 @@ use gigachess::bitboard::{BETWEEN, KING_ATT, KNIGHT_ATT, PAWN_ATT, pop_lsb};
 use gigachess::types::castle_right_bit;
 use gigachess::{Board, Color, Move, Role, Square};
 
-use crate::policy::SuffixPolicy;
+use crate::policy::{CastlingNotation, NullMovePolicy, SanPolicy, SuffixPolicy};
 
 const FILE_A_MASK: u64 = 0x0101_0101_0101_0101;
 const RANK_1_MASK: u64 = 0x0000_0000_0000_00FF;
@@ -104,6 +104,7 @@ pub struct ResolvedSan {
 
 #[derive(Copy, Clone, Debug)]
 enum ParsedSan {
+    NullMove,
     Castle {
         kingside: bool,
     },
@@ -164,10 +165,18 @@ fn parse_promo_role(b: u8) -> Option<Role> {
 }
 
 #[inline(always)]
-fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<char>), SanError> {
+fn parse_san_grammar_bytes(
+    bytes: &[u8],
+    san_policy: SanPolicy,
+) -> Result<(ParsedSan, Option<char>), SanError> {
     let len = bytes.len();
     if len < 2 {
         return Err(SanError::Malformed);
+    }
+
+    if san_policy.null_moves == NullMovePolicy::AllowAnalysis && (bytes == b"--" || bytes == b"Z0")
+    {
+        return Ok((ParsedSan::NullMove, None));
     }
 
     // Fast path for the two most common forms (~65% of all chess moves):
@@ -210,13 +219,18 @@ fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<cha
         ));
     }
 
-    // Fast path: 3-byte quiet piece move or O-O
+    // Fast path: 3-byte quiet piece move or O-O (or tolerant 0-0 / o-o)
     if clen == 3 {
         if first == b'O' {
             if core_bytes == b"O-O" {
                 return Ok((ParsedSan::Castle { kingside: true }, parsed_suffix));
             }
             return Err(SanError::Malformed);
+        }
+        if san_policy.castling == CastlingNotation::Tolerant
+            && (core_bytes == b"0-0" || core_bytes == b"o-o")
+        {
+            return Ok((ParsedSan::Castle { kingside: true }, parsed_suffix));
         }
         if let Some(role) = parse_piece_role(first) {
             let to = parse_square_pair(core_bytes[1], core_bytes[2]).ok_or(SanError::Malformed)?;
@@ -299,12 +313,17 @@ fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<cha
         return Err(SanError::Malformed);
     }
 
-    // Castling O-O-O
+    // Castling O-O-O (or tolerant 0-0-0 / o-o-o)
     if first == b'O' {
         if core_bytes == b"O-O-O" {
             return Ok((ParsedSan::Castle { kingside: false }, parsed_suffix));
         }
         return Err(SanError::Malformed);
+    }
+    if san_policy.castling == CastlingNotation::Tolerant
+        && (core_bytes == b"0-0-0" || core_bytes == b"o-o-o")
+    {
+        return Ok((ParsedSan::Castle { kingside: false }, parsed_suffix));
     }
 
     // Piece move: ^[NBRQK]([a-h])?([1-8])?(x)?([a-h][1-8])$
@@ -399,6 +418,7 @@ fn parse_strict_san_grammar_bytes(bytes: &[u8]) -> Result<(ParsedSan, Option<cha
 /// Candidate set produced by bitboard attack lookup before legality filtering.
 #[derive(Copy, Clone, Debug)]
 enum CandidateSet {
+    NullMove,
     Castle(Move),
     Normal {
         role: Role,
@@ -415,6 +435,7 @@ fn find_candidates(board: &Board, parsed: ParsedSan) -> Result<CandidateSet, San
     let turn = board.turn();
 
     match parsed {
+        ParsedSan::NullMove => Ok(CandidateSet::NullMove),
         ParsedSan::Castle { kingside } => {
             let bit = castle_right_bit(turn, kingside);
             if (board.castling_rights() & (1 << bit)) == 0 {
@@ -564,6 +585,13 @@ fn resolve_unique_legal_from_candidates(
     set: CandidateSet,
 ) -> Result<Move, SanError> {
     match set {
+        CandidateSet::NullMove => {
+            if board.is_legal(Move::NULL) {
+                Ok(Move::NULL)
+            } else {
+                Err(SanError::Illegal)
+            }
+        }
         CandidateSet::Castle(mv) => {
             if board.is_legal(mv) {
                 Ok(mv)
@@ -630,9 +658,27 @@ pub fn resolve_san_strict(
     token: &str,
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    let (parsed, parsed_suffix) = parse_strict_san_grammar_bytes(token.as_bytes())?;
+    resolve_san_with_policy(board, token, suffix_policy, SanPolicy::strict())
+}
+
+/// Resolve a SAN token directly over `gigachess =0.6.0` bitboard primitives using an explicit [`SanPolicy`].
+pub fn resolve_san_with_policy(
+    board: &Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    san_policy: SanPolicy,
+) -> Result<ResolvedSan, SanError> {
+    let (parsed, parsed_suffix) = parse_san_grammar_bytes(token.as_bytes(), san_policy)?;
     let set = find_candidates(board, parsed)?;
     let mv = resolve_unique_legal_from_candidates(board, set)?;
+
+    if mv.is_null() {
+        return Ok(ResolvedSan {
+            mv,
+            parsed_suffix: None,
+            actual_suffix: None,
+        });
+    }
 
     let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
         || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
@@ -849,14 +895,27 @@ fn resolve_san_strict_and_play_impl<const MAINTAIN_CACHES: bool>(
     board: &mut Board,
     token_bytes: &[u8],
     suffix_policy: SuffixPolicy,
+    san_policy: SanPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    let (parsed, parsed_suffix) = parse_strict_san_grammar_bytes(token_bytes)?;
+    let (parsed, parsed_suffix) = parse_san_grammar_bytes(token_bytes, san_policy)?;
     let set = find_candidates(board, parsed)?;
 
     let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
         || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
 
     match set {
+        CandidateSet::NullMove => {
+            if MAINTAIN_CACHES {
+                board.play(Move::NULL).map_err(|_| SanError::Illegal)?;
+            } else {
+                board.play_fast(Move::NULL).map_err(|_| SanError::Illegal)?;
+            }
+            Ok(ResolvedSan {
+                mv: Move::NULL,
+                parsed_suffix: None,
+                actual_suffix: None,
+            })
+        }
         CandidateSet::Castle(mv) => {
             if needs_suffix_check {
                 let undo = if MAINTAIN_CACHES {
@@ -1038,7 +1097,19 @@ pub fn resolve_san_strict_and_play_bytes(
     token_bytes: &[u8],
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    resolve_san_strict_and_play_impl::<true>(board, token_bytes, suffix_policy)
+    resolve_san_strict_and_play_impl::<true>(board, token_bytes, suffix_policy, SanPolicy::strict())
+}
+
+/// Resolve a SAN byte slice under `san_policy` and advance `board` in-place while
+/// maintaining the incremental Zobrist hash (compatible with `Board::to_board96()`).
+#[inline]
+pub fn resolve_san_and_play_bytes(
+    board: &mut Board,
+    token_bytes: &[u8],
+    suffix_policy: SuffixPolicy,
+    san_policy: SanPolicy,
+) -> Result<ResolvedSan, SanError> {
+    resolve_san_strict_and_play_impl::<true>(board, token_bytes, suffix_policy, san_policy)
 }
 
 /// Resolve a strict Edwards 1994 SAN byte slice and advance `board` in-place using
@@ -1053,7 +1124,24 @@ pub fn resolve_san_strict_and_play_fast_bytes(
     token_bytes: &[u8],
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    resolve_san_strict_and_play_impl::<false>(board, token_bytes, suffix_policy)
+    resolve_san_strict_and_play_impl::<false>(
+        board,
+        token_bytes,
+        suffix_policy,
+        SanPolicy::strict(),
+    )
+}
+
+/// Resolve a SAN byte slice under `san_policy` and advance `board` in-place using
+/// hash-free `make_move_fast` / `make_move_checkered`.
+#[inline]
+pub fn resolve_san_and_play_fast_bytes(
+    board: &mut Board,
+    token_bytes: &[u8],
+    suffix_policy: SuffixPolicy,
+    san_policy: SanPolicy,
+) -> Result<ResolvedSan, SanError> {
+    resolve_san_strict_and_play_impl::<false>(board, token_bytes, suffix_policy, san_policy)
 }
 
 /// Resolve a strict Edwards 1994 SAN string token and advance `board` in-place while
@@ -1064,7 +1152,24 @@ pub fn resolve_san_strict_and_play(
     token: &str,
     suffix_policy: SuffixPolicy,
 ) -> Result<ResolvedSan, SanError> {
-    resolve_san_strict_and_play_impl::<true>(board, token.as_bytes(), suffix_policy)
+    resolve_san_strict_and_play_impl::<true>(
+        board,
+        token.as_bytes(),
+        suffix_policy,
+        SanPolicy::strict(),
+    )
+}
+
+/// Resolve a SAN string token under `san_policy` and advance `board` in-place while
+/// maintaining the incremental Zobrist hash.
+#[inline]
+pub fn resolve_san_and_play(
+    board: &mut Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    san_policy: SanPolicy,
+) -> Result<ResolvedSan, SanError> {
+    resolve_san_strict_and_play_impl::<true>(board, token.as_bytes(), suffix_policy, san_policy)
 }
 
 /// High-throughput strict-SAN replay board maintaining an exact incremental `in_check` flag
@@ -1109,13 +1214,27 @@ impl FastReplayBoard {
         token_bytes: &[u8],
         suffix_policy: SuffixPolicy,
     ) -> Result<ResolvedSan, SanError> {
-        let (parsed, parsed_suffix) = parse_strict_san_grammar_bytes(token_bytes)?;
+        let (parsed, parsed_suffix) = parse_san_grammar_bytes(token_bytes, SanPolicy::strict())?;
         let set = find_candidates(&self.board, parsed)?;
 
         let needs_suffix_check = suffix_policy == SuffixPolicy::RequireExact
             || (suffix_policy == SuffixPolicy::ValidatePresent && parsed_suffix.is_some());
 
         match set {
+            CandidateSet::NullMove => {
+                if self.in_check {
+                    return Err(SanError::Illegal);
+                }
+                self.board
+                    .play_fast(Move::NULL)
+                    .map_err(|_| SanError::Illegal)?;
+                self.in_check = false;
+                Ok(ResolvedSan {
+                    mv: Move::NULL,
+                    parsed_suffix: None,
+                    actual_suffix: None,
+                })
+            }
             CandidateSet::Castle(mv) => {
                 if needs_suffix_check {
                     let undo = self
