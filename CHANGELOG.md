@@ -2,6 +2,14 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.3.0] — Release Candidate (Pending Independent Review & Owner Release Approval)
+
+### Added
+- **ForcePly ADR-001 Alignment:** Referenced `001-single-pgn-implementation.md` in `AGENTS.md`, OpenSpec proposals, and `docs/ECOSYSTEM-INTEGRATION-0.3.0.md`.
+- **Phase A — Checked Native Tag Fidelity (`pgnvault-core`):** Added `CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`, and `try_push_*` / `try_push_tag_bytes_checked` with atomic rollback and zero hot-path allocations.
+- **Phase B — Shared PGN Interchange (`pgnvault-core` & `pgnvault-driver`):** Added `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`, `DiagnosticKind::NagOverflow`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}`), branch-local move-indicator validation (`MoveIndicatorPolicy::{Ignore, StrictBranchLocal}`, `DiagnosticKind::InvalidMoveIndicator`), `PgnVisitor::move_number`, `AttachmentPoint::BeforeMove`, and `pgnvault_driver::interchange` (`read_pgn_games`, `read_pgn_games_bytes`, `write_pgn_game`).
+- **Phase C — Disposable Disk-Backed Sidecar Index (`pgnvault-driver`):** Added `PVIDX001` (`DiskIndexedPgnDatabase`, `build_disk_index`, `DiskIndexError`) with streaming SHA-256 invalidation, delta-varint 4,096-entry posting blocks, external k-way merge, and exact scan parity.
+
 ## [0.2.0] — Release Candidate (Pending Independent Review & Owner Release Approval)
 
 ### Added
