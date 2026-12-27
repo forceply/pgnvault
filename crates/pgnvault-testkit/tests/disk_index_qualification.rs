@@ -165,12 +165,30 @@ fn disk_index_exact_parity_with_authoritative_pgn_database_and_multi_run_merge()
         let queries = vec![
             ("all", Query::new(Expr::True)),
             (
-                "white_exact",
+                "white_exact_folded",
                 Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
                     field: TextField::White,
                     mode: TextMatch::Exact,
-                    value: "PlayerW_3".into(),
+                    value: "playerw_3".into(),
                 }))),
+            ),
+            (
+                "sorted_date_desc",
+                Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+                    field: TextField::Eco,
+                    mode: TextMatch::Exact,
+                    value: "C65".into(),
+                })))
+                .with_sort(chessdb::query::Sort::DateDescending),
+            ),
+            (
+                "sorted_white_elo_desc",
+                Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Number {
+                    field: NumberField::Year,
+                    min: Some(2019),
+                    max: Some(2024),
+                })))
+                .with_sort(chessdb::query::Sort::WhiteEloDescending),
             ),
             (
                 "eco_and_elo_and_year",

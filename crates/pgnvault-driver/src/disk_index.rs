@@ -23,12 +23,14 @@ use std::path::{Path, PathBuf};
 use chessdb::GameId;
 use chessdb::annotation::{Criterion as AnnotationCriterion, Kind as AnnotationKind};
 use chessdb::lifecycle::RecordState;
-use chessdb::metadata::{NumberField, PlayerSide, RatingKind, Score, TextField};
+use chessdb::metadata::{
+    EcoCode, Fact, MetadataView, NumberField, PartialDate, PlayerSide, RatingKind, Score, TextField,
+};
 use chessdb::profile::SupportedProfile;
 use chessdb::query::{
     BoardAtom, Cancellation, Eligibility, ExactPosition, ExplorerRow, Expr, MetadataAtom,
     MoveLabels, OpeningRows, OpeningStatistics, Page, PageRequest, Query, QueryError, QueryPages,
-    QueryWitnesses, RecordAtom, Snapshot, Truth, VariationScope, Witness,
+    QueryWitnesses, RecordAtom, Snapshot, Sort, Truth, VariationScope, Witness,
 };
 use chessdb::read::{
     Consistency, Database, DriverDescriptor, IdentityLifetime, OpeningCount,
@@ -68,6 +70,10 @@ const FLAG_HAS_VARIATIONS: u16 = 1 << 5;
 const FLAG_IS_ANALYSIS: u16 = 1 << 6;
 const FLAG_CUSTOM_START: u16 = 1 << 7;
 const FLAG_HAS_ECO: u16 = 1 << 8;
+const FLAG_ECO_EXACT: u16 = 1 << 9;
+const FLAG_ELO_EXACT: u16 = 1 << 10;
+const FLAG_RESULT_EXACT: u16 = 1 << 11;
+const FLAG_DATE_EXACT: u16 = 1 << 12;
 
 /// Configuration for building and opening a disposable disk-backed PGN sidecar index.
 #[derive(Clone, Debug)]
@@ -197,6 +203,7 @@ struct IndexHeader {
     block_count: u64,
     tree_offset: u64,
     tree_count: u64,
+    custom_start_count: u64,
 }
 
 impl IndexHeader {
@@ -215,6 +222,7 @@ impl IndexHeader {
         buf[88..96].copy_from_slice(&self.block_count.to_le_bytes());
         buf[96..104].copy_from_slice(&self.tree_offset.to_le_bytes());
         buf[104..112].copy_from_slice(&self.tree_count.to_le_bytes());
+        buf[112..120].copy_from_slice(&self.custom_start_count.to_le_bytes());
         let cksum = fnv1a_64(&buf[0..120]);
         buf[120..128].copy_from_slice(&cksum.to_le_bytes());
         buf
@@ -248,6 +256,7 @@ impl IndexHeader {
             block_count: u64::from_le_bytes(buf[88..96].try_into().unwrap()),
             tree_offset: u64::from_le_bytes(buf[96..104].try_into().unwrap()),
             tree_count: u64::from_le_bytes(buf[104..112].try_into().unwrap()),
+            custom_start_count: u64::from_le_bytes(buf[112..120].try_into().unwrap()),
         })
     }
 }
@@ -324,6 +333,214 @@ impl DiskRecordEntry {
         } else {
             std::str::from_utf8(&self.eco[1..1 + len]).ok()
         }
+    }
+}
+
+/// Zero-allocation `MetadataView` over a fixed 64-byte [`DiskRecordEntry`].
+struct DiskEntryView(DiskRecordEntry);
+
+impl MetadataView for DiskEntryView {
+    fn text(&self, field: TextField) -> Fact<&str> {
+        match field {
+            TextField::Eco => self.0.eco_str().map_or(Fact::Missing, Fact::Value),
+            _ => Fact::Missing,
+        }
+    }
+
+    fn number(&self, field: NumberField) -> Fact<u32> {
+        match field {
+            NumberField::Year => {
+                if self.0.year > 0 {
+                    Fact::Value(u32::from(self.0.year))
+                } else {
+                    Fact::Missing
+                }
+            }
+            NumberField::MainlinePlies => Fact::Value(u32::from(self.0.mainline_plies)),
+            _ => Fact::Missing,
+        }
+    }
+
+    fn eco_code(&self) -> Fact<EcoCode> {
+        self.0
+            .eco_str()
+            .and_then(|s| s.parse::<EcoCode>().ok())
+            .map_or(Fact::Missing, Fact::Value)
+    }
+
+    fn date(&self) -> Fact<PartialDate> {
+        if self.0.year == 0 {
+            Fact::Missing
+        } else {
+            Fact::Value(PartialDate {
+                year: self.0.year,
+                month: (self.0.month > 0).then_some(self.0.month),
+                day: (self.0.day > 0).then_some(self.0.day),
+            })
+        }
+    }
+
+    fn event_date(&self) -> Fact<PartialDate> {
+        Fact::Missing
+    }
+
+    fn rating(&self, side: PlayerSide, kind: RatingKind) -> Fact<u32> {
+        if kind != RatingKind::ELO {
+            return Fact::Missing;
+        }
+        let v = match side {
+            PlayerSide::White => self.0.white_elo,
+            PlayerSide::Black => self.0.black_elo,
+        };
+        if v > 0 { Fact::Value(v) } else { Fact::Missing }
+    }
+
+    fn reported_count(
+        &self,
+        _unit: chessdb::metadata::CountUnit,
+    ) -> Fact<chessdb::metadata::ReportedCount> {
+        Fact::Missing
+    }
+
+    fn score(&self) -> Fact<Score> {
+        match self.0.result_code() {
+            1 => Fact::Value(Score::WhiteWin),
+            2 => Fact::Value(Score::BlackWin),
+            3 => Fact::Value(Score::Draw),
+            4 => Fact::Value(Score::Unfinished),
+            5 => Fact::Value(Score::BothLost),
+            _ => Fact::Missing,
+        }
+    }
+
+    fn award_method(&self) -> Fact<chessdb::metadata::AwardMethod> {
+        Fact::Missing
+    }
+
+    fn time_controls(&self) -> Fact<chessdb::metadata::TimeControls> {
+        Fact::Missing
+    }
+}
+
+#[inline]
+fn sort_supported_by_entry(sort: Sort, entry: &DiskRecordEntry) -> bool {
+    match sort {
+        Sort::Id => true,
+        Sort::YearAscending | Sort::YearDescending | Sort::DateAscending | Sort::DateDescending => {
+            (entry.flags & FLAG_DATE_EXACT) != 0
+        }
+        Sort::WhiteEloDescending | Sort::BlackEloDescending | Sort::StrongestDescending => {
+            (entry.flags & FLAG_ELO_EXACT) != 0
+        }
+        _ => false,
+    }
+}
+
+/// Evaluate a query expression directly against a 64-byte [`DiskRecordEntry`] when every
+/// involved atom can be decided with 100% mathematical exactness. Returns `None` whenever
+/// authoritative `.pgn` bytes must be consulted.
+fn eval_entry_exact(expr: &Expr<RecordAtom>, entry: &DiskRecordEntry) -> Option<bool> {
+    match expr {
+        Expr::True => Some(true),
+        Expr::False => Some(false),
+        Expr::Not(inner) => eval_entry_exact(inner, entry).map(|v| !v),
+        Expr::All(parts) => {
+            let mut unknown = false;
+            for part in parts {
+                match eval_entry_exact(part, entry) {
+                    Some(false) => return Some(false),
+                    Some(true) => {}
+                    None => unknown = true,
+                }
+            }
+            if unknown { None } else { Some(true) }
+        }
+        Expr::Any(parts) => {
+            let mut unknown = false;
+            for part in parts {
+                match eval_entry_exact(part, entry) {
+                    Some(true) => return Some(true),
+                    Some(false) => {}
+                    None => unknown = true,
+                }
+            }
+            if unknown { None } else { Some(false) }
+        }
+        Expr::Atom(RecordAtom::Metadata(meta)) => match meta {
+            MetadataAtom::Text {
+                field: TextField::Eco,
+                mode: chessdb::text::TextMatch::Exact,
+                value,
+            } => {
+                if (entry.flags & FLAG_ECO_EXACT) == 0 {
+                    return None;
+                }
+                let want = value.trim();
+                let Some(got) = entry.eco_str() else {
+                    return Some(false);
+                };
+                Some(got.eq_ignore_ascii_case(want))
+            }
+            MetadataAtom::Number {
+                field: NumberField::Year,
+                min,
+                max,
+            } => {
+                if (entry.flags & FLAG_DATE_EXACT) == 0 {
+                    return None;
+                }
+                if entry.year == 0 {
+                    return Some(false);
+                }
+                let y = u32::from(entry.year);
+                Some(min.is_none_or(|lo| y >= lo) && max.is_none_or(|hi| y <= hi))
+            }
+            MetadataAtom::Number {
+                field: NumberField::MainlinePlies,
+                min,
+                max,
+            } => {
+                if entry.mainline_plies == u16::MAX {
+                    return None;
+                }
+                let pl = u32::from(entry.mainline_plies);
+                Some(min.is_none_or(|lo| pl >= lo) && max.is_none_or(|hi| pl <= hi))
+            }
+            MetadataAtom::Rating {
+                side,
+                kind: RatingKind::ELO,
+                min,
+                max,
+            } => {
+                if (entry.flags & FLAG_ELO_EXACT) == 0 {
+                    return None;
+                }
+                let elo = match side {
+                    PlayerSide::White => entry.white_elo,
+                    PlayerSide::Black => entry.black_elo,
+                };
+                if elo == 0 {
+                    return Some(false);
+                }
+                Some(min.is_none_or(|lo| elo >= lo) && max.is_none_or(|hi| elo <= hi))
+            }
+            MetadataAtom::Score(want) => {
+                if (entry.flags & FLAG_RESULT_EXACT) == 0 {
+                    return None;
+                }
+                let want_code = match want {
+                    Score::WhiteWin => 1u8,
+                    Score::BlackWin => 2u8,
+                    Score::Draw => 3u8,
+                    Score::Unfinished => 4u8,
+                    Score::BothLost => 5u8,
+                    _ => return None,
+                };
+                Some(entry.result_code() == want_code)
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -878,7 +1095,7 @@ impl<'a> RecordIndexer<'a> {
             board_ready: false,
             fen_buf: String::new(),
             variant_c960: None,
-            flags: 0,
+            flags: FLAG_ECO_EXACT | FLAG_ELO_EXACT | FLAG_RESULT_EXACT | FLAG_DATE_EXACT,
             plies: 0,
             year: 0,
             month: 0,
@@ -1011,29 +1228,77 @@ impl PgnVisitor for RecordIndexer<'_> {
             b"Site" => self.site_hash = text_prefilter_hash(val),
             b"Date" => {
                 let (y, m, d) = parse_date_compact(val);
-                self.year = y;
-                self.month = m;
-                self.day = d;
+                if y > 0 {
+                    let cand = PartialDate {
+                        year: y,
+                        month: (m > 0).then_some(m),
+                        day: (d > 0).then_some(d),
+                    };
+                    if cand.valid() {
+                        self.year = y;
+                        self.month = m;
+                        self.day = d;
+                    } else {
+                        self.year = 0;
+                        self.month = 0;
+                        self.day = 0;
+                        self.flags &= !FLAG_DATE_EXACT;
+                    }
+                } else {
+                    self.year = 0;
+                    self.month = 0;
+                    self.day = 0;
+                }
             }
             b"WhiteElo" => {
-                self.white_elo = val.trim().parse::<u32>().unwrap_or(0);
+                let t = val.trim();
+                if t.is_empty() || t == "?" || t == "-" || t == "0" {
+                    self.white_elo = 0;
+                } else if let Ok(v) = t.parse::<u32>() {
+                    self.white_elo = v;
+                } else {
+                    self.white_elo = 0;
+                    self.flags &= !FLAG_ELO_EXACT;
+                }
             }
             b"BlackElo" => {
-                self.black_elo = val.trim().parse::<u32>().unwrap_or(0);
+                let t = val.trim();
+                if t.is_empty() || t == "?" || t == "-" || t == "0" {
+                    self.black_elo = 0;
+                } else if let Ok(v) = t.parse::<u32>() {
+                    self.black_elo = v;
+                } else {
+                    self.black_elo = 0;
+                    self.flags &= !FLAG_ELO_EXACT;
+                }
             }
             b"ECO" => {
                 let t = val.trim().as_bytes();
-                let n = t.len().min(3);
-                if n > 0 && t != b"?" {
+                if t.is_empty() || t == b"?" {
+                    self.eco = [0; 4];
+                    self.flags &= !FLAG_HAS_ECO;
+                    self.flags |= FLAG_ECO_EXACT;
+                } else if t.len() <= 3 && t.is_ascii() {
+                    self.eco = [0; 4];
+                    self.eco[0] = t.len() as u8;
+                    self.eco[1..1 + t.len()].copy_from_slice(t);
+                    self.flags |= FLAG_HAS_ECO | FLAG_ECO_EXACT;
+                } else {
+                    let n = t.len().min(3);
+                    self.eco = [0; 4];
                     self.eco[0] = n as u8;
                     self.eco[1..1 + n].copy_from_slice(&t[..n]);
                     self.flags |= FLAG_HAS_ECO;
+                    self.flags &= !FLAG_ECO_EXACT;
                 }
             }
             b"Result" => {
-                let c = parse_result_code(val);
+                let t = val.trim();
+                let c = parse_result_code(t);
                 if c != 0 {
                     self.result_code = c;
+                } else if !t.is_empty() && t != "?" {
+                    self.flags &= !FLAG_RESULT_EXACT;
                 }
             }
             b"FEN" => {
@@ -1206,6 +1471,7 @@ fn build_disk_index_inner(
     let mut rec_scratch_bytes = 0u64;
 
     let mut record_count = 0u64;
+    let mut custom_start_count = 0u64;
     let mut parse_err: Option<DiskIndexError> = None;
 
     let mut scan_opts = config.replay_config.parse_options.clone();
@@ -1231,6 +1497,9 @@ fn build_disk_index_inner(
             );
             let _ = visit_pgn_bytes(rec_slice, &scan_opts, &mut indexer);
             let entry = indexer.finish(off, len as u32);
+            if (entry.flags & FLAG_CUSTOM_START) != 0 {
+                custom_start_count += 1;
+            }
             if let Err(e) = rec_writer.write_all(&entry.encode()) {
                 parse_err = Some(e.into());
                 return std::ops::ControlFlow::Break(());
@@ -1502,6 +1771,7 @@ fn build_disk_index_inner(
         block_count: blocks.len() as u64,
         tree_offset,
         tree_count: hot_tree.len() as u64,
+        custom_start_count,
     };
     raw_file.seek(SeekFrom::Start(0))?;
     raw_file.write_all(&header.encode())?;
@@ -1887,19 +2157,42 @@ impl<'a> DiskIndexedPgnSession<'a> {
             match atom {
                 RecordAtom::Metadata(meta) => match meta {
                     MetadataAtom::Text {
-                        field: TextField::Eco,
+                        field,
                         value,
                         mode: chessdb::text::TextMatch::Exact,
-                    } => {
-                        let want_eco = value.trim();
-                        if let Some(got) = entry.eco_str() {
-                            if !got.eq_ignore_ascii_case(want_eco) {
+                    } => match field {
+                        TextField::White => {
+                            if entry.white_hash != text_prefilter_hash(value) {
                                 return false;
                             }
-                        } else if !want_eco.is_empty() && want_eco != "?" {
-                            return false;
                         }
-                    }
+                        TextField::Black => {
+                            if entry.black_hash != text_prefilter_hash(value) {
+                                return false;
+                            }
+                        }
+                        TextField::Event => {
+                            if entry.event_hash != text_prefilter_hash(value) {
+                                return false;
+                            }
+                        }
+                        TextField::Site => {
+                            if entry.site_hash != text_prefilter_hash(value) {
+                                return false;
+                            }
+                        }
+                        TextField::Eco if (entry.flags & FLAG_ECO_EXACT) != 0 => {
+                            let want_eco = value.trim();
+                            if let Some(got) = entry.eco_str() {
+                                if !got.eq_ignore_ascii_case(want_eco) {
+                                    return false;
+                                }
+                            } else if !want_eco.is_empty() && want_eco != "?" {
+                                return false;
+                            }
+                        }
+                        _ => {}
+                    },
                     MetadataAtom::Number {
                         field: NumberField::Year,
                         min,
@@ -2026,13 +2319,21 @@ impl<'a> DiskIndexedPgnSession<'a> {
                 let postings = self.lookup_position_postings(key, q_cancel)?;
                 let mut ids: Vec<u64> = postings.into_iter().map(|(g, _)| g).collect();
                 // Check if postings alone are complete for this window:
-                let window_covered = max_p == 0;
-                if !window_covered {
-                    // Preserve 100% exact parity (zero false negatives) by adding any games
-                    // deeper than max_position_plies (or custom starts where FEN move numbers differ).
-                    self.append_uncovered_deep_games(&mut ids, max_p, q_cancel)?;
-                    ids.sort_unstable();
-                    ids.dedup();
+                let window_covered_full = max_p == 0;
+                let window_covered_standard =
+                    max_p > 0 && u32::from(ps.window.last()).saturating_mul(2) <= u32::from(max_p);
+                if !window_covered_full {
+                    if window_covered_standard {
+                        if self.db.header.custom_start_count > 0 {
+                            self.append_uncovered_games(&mut ids, max_p, true, q_cancel)?;
+                            ids.sort_unstable();
+                            ids.dedup();
+                        }
+                    } else {
+                        self.append_uncovered_games(&mut ids, max_p, false, q_cancel)?;
+                        ids.sort_unstable();
+                        ids.dedup();
+                    }
                 }
                 sets.push(ids);
             }
@@ -2064,10 +2365,11 @@ impl<'a> DiskIndexedPgnSession<'a> {
         Ok(Some(acc))
     }
 
-    fn append_uncovered_deep_games(
+    fn append_uncovered_games(
         &self,
         out: &mut Vec<u64>,
         max_p: u16,
+        custom_only: bool,
         q_cancel: Cancellation<'_>,
     ) -> Result<(), Error> {
         let total = self.db.header.record_count;
@@ -2084,7 +2386,8 @@ impl<'a> DiskIndexedPgnSession<'a> {
             sf.read_exact(slice).map_err(|e| Error::Io(e.to_string()))?;
             for i in 0..take {
                 let e = DiskRecordEntry::decode(&slice[i * RECORD_STRIDE..(i + 1) * RECORD_STRIDE]);
-                if e.mainline_plies > max_p || (e.flags & FLAG_CUSTOM_START) != 0 {
+                let is_custom = (e.flags & FLAG_CUSTOM_START) != 0;
+                if is_custom || (!custom_only && e.mainline_plies > max_p) {
                     out.push(gid + i as u64);
                 }
             }
@@ -2296,8 +2599,8 @@ impl RecordBrowse for DiskIndexedPgnSession<'_> {
             if !scope.accepts(kind) {
                 return Ok(false);
             }
-            let rec = self.load_indexed_record_from_entry(gid, entry, false)?;
-            collector.push(rec.id, &rec).map_err(Error::from)?;
+            let view = DiskEntryView(*entry);
+            collector.push(GameId(gid), &view).map_err(Error::from)?;
             if collector.ordered_id_complete() {
                 return Ok(true);
             }
@@ -2382,6 +2685,19 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
             self.stream_record_entries(start_gid, cancel, |gid, entry| {
                 if !self.prefilter_entry(entry, query, &atoms) {
                     return Ok(false);
+                }
+                if let Some(exact_match) = eval_entry_exact(query.expression(), entry) {
+                    if !exact_match {
+                        return Ok(false);
+                    }
+                    if sort_supported_by_entry(query.sort(), entry) {
+                        let view = DiskEntryView(*entry);
+                        collector.push(GameId(gid), &view).map_err(Error::from)?;
+                        if collector.ordered_id_complete() {
+                            return Ok(true);
+                        }
+                        return Ok(false);
+                    }
                 }
                 let rec = self.load_indexed_record_from_entry(
                     gid,
@@ -2474,6 +2790,12 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
                 if !self.prefilter_entry(entry, query, &atoms) {
                     return Ok(false);
                 }
+                if let Some(exact_match) = eval_entry_exact(query.expression(), entry) {
+                    if exact_match {
+                        count.observe().map_err(Error::from)?;
+                    }
+                    return Ok(false);
+                }
                 let rec = self.load_indexed_record_from_entry(
                     gid,
                     entry,
@@ -2503,7 +2825,7 @@ impl DiskIndexedPgnSession<'_> {
         let mut ids: Vec<u64> = postings.into_iter().map(|(g, _)| g).collect();
         let max_p = self.db.header.max_position_plies;
         if max_p > 0 {
-            self.append_uncovered_deep_games(&mut ids, max_p, Cancellation::default())?;
+            self.append_uncovered_games(&mut ids, max_p, false, Cancellation::default())?;
             ids.sort_unstable();
             ids.dedup();
         }

@@ -280,19 +280,28 @@ impl InMemoryMetadataIndex {
         let mut white_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
         let mut black_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
 
+        let mut fold_buf = String::new();
         for rec in iter {
             let gid = rec.id.0;
             if let Fact::Value(w) = rec.text(TextField::White) {
-                white_exact.entry(w.to_owned()).or_default().push(gid);
+                fold_buf.clear();
+                chessdb::text::fold_into(w, &mut fold_buf);
+                white_exact.entry(fold_buf.clone()).or_default().push(gid);
             }
             if let Fact::Value(b) = rec.text(TextField::Black) {
-                black_exact.entry(b.to_owned()).or_default().push(gid);
+                fold_buf.clear();
+                chessdb::text::fold_into(b, &mut fold_buf);
+                black_exact.entry(fold_buf.clone()).or_default().push(gid);
             }
             if let Fact::Value(ev) = rec.text(TextField::Event) {
-                event_exact.entry(ev.to_owned()).or_default().push(gid);
+                fold_buf.clear();
+                chessdb::text::fold_into(ev, &mut fold_buf);
+                event_exact.entry(fold_buf.clone()).or_default().push(gid);
             }
             if let Fact::Value(eco) = rec.text(TextField::Eco) {
-                eco_exact.entry(eco.to_owned()).or_default().push(gid);
+                fold_buf.clear();
+                chessdb::text::fold_into(eco, &mut fold_buf);
+                eco_exact.entry(fold_buf.clone()).or_default().push(gid);
             }
             if let Fact::Value(y) = rec.number(NumberField::Year) {
                 year.entry(y).or_default().push(gid);
@@ -317,19 +326,39 @@ impl InMemoryMetadataIndex {
     }
 
     pub fn lookup_white_exact(&self, name: &str) -> &[u64] {
-        self.white_exact.get(name).map_or(&[], Vec::as_slice)
+        let mut folded = String::with_capacity(name.len());
+        chessdb::text::fold_into(name, &mut folded);
+        self.white_exact
+            .get(&folded)
+            .or_else(|| self.white_exact.get(name))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn lookup_black_exact(&self, name: &str) -> &[u64] {
-        self.black_exact.get(name).map_or(&[], Vec::as_slice)
+        let mut folded = String::with_capacity(name.len());
+        chessdb::text::fold_into(name, &mut folded);
+        self.black_exact
+            .get(&folded)
+            .or_else(|| self.black_exact.get(name))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn lookup_event_exact(&self, event: &str) -> &[u64] {
-        self.event_exact.get(event).map_or(&[], Vec::as_slice)
+        let mut folded = String::with_capacity(event.len());
+        chessdb::text::fold_into(event, &mut folded);
+        self.event_exact
+            .get(&folded)
+            .or_else(|| self.event_exact.get(event))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn lookup_eco_exact(&self, eco: &str) -> &[u64] {
-        self.eco_exact.get(eco).map_or(&[], Vec::as_slice)
+        let mut folded = String::with_capacity(eco.len());
+        chessdb::text::fold_into(eco, &mut folded);
+        self.eco_exact
+            .get(&folded)
+            .or_else(|| self.eco_exact.get(eco))
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn lookup_year_range(&self, min_year: u32, max_year: u32) -> Vec<u64> {

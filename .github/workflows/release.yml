@@ -55,7 +55,9 @@ jobs:
           components: clippy, rustfmt
 
       - name: Strict OpenSpec validation
-        run: npx --yes @fission-ai/openspec@1.16.0 validate accelerate-native-pgn-emission --strict --no-interactive
+        run: for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale; do
+            npx --yes @fission-ai/openspec@1.16.0 validate "$chg" --strict --no-interactive
+          done
 
       - name: Verify MSRV 1.88 (core) / 1.89 (driver) & workspace guards
         run: |
@@ -157,7 +159,9 @@ jobs:
             '.passed == true and .revision == $sha and .version == $ver and (.publish_order == ["pgnvault-core","pgnvault-driver","pgnvault"])' \
             "$RUNNER_TEMP/rehearsal/rehearsal-report.json" >/dev/null
 
-          npx --yes @fission-ai/openspec@1.16.0 validate accelerate-native-pgn-emission --strict --no-interactive
+          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale; do
+            npx --yes @fission-ai/openspec@1.16.0 validate "$chg" --strict --no-interactive
+          done
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
           cargo test --locked --workspace --all-features
