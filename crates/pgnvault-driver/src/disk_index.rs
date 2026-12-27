@@ -1,30 +1,43 @@
-//! Disposable, rebuildable disk-backed sidecar index (`PVIDX001`) for bounded-memory
+//! Disposable, rebuildable disk-backed sidecar index (`PVIDX002`) for bounded-memory
 //! ChessDB queries over large original `.pgn` files (`qualify-disk-backed-pgn-query-scale`).
 //!
-//! Architecture & provenance:
+//! Architecture, integrity & provenance:
 //! - Original `.pgn` remains the **sole authoritative durable game source**; the sidecar
-//!   file is optional, disposable, read-only once built, and cryptographically bound to the
-//!   source `.pgn` via exact length and full streaming SHA-256 digest.
+//!   file is optional, disposable, read-only once built, and cryptographically bound to:
+//!   1. Exact source `.pgn` byte length and full streaming SHA-256 digest;
+//!   2. Exact [`ReplayConfig`] policy fingerprint (parse mode, duplicate tags, NAG width,
+//!      null moves, move indicators, suffix policy, variant mode, resource budget);
+//!   3. Full streaming SHA-256 digest over the entire sidecar payload (`[HEADER_LEN..EOF]`)
+//!      plus SHA-256 over the 256-byte header, full structural bounds verification of every
+//!      record span, posting block, block directory entry, and hot opening tree entry on
+//!      `open()`;
+//!   4. Pinned open file descriptors (`Arc<File>`) with lock-free positional I/O
+//!      (`#![forbid(unsafe_code)]`) and in-memory per-chunk/per-block tamper seals plus
+//!      per-record `.pgn` slice hashes, eliminating TOCTOU reopens and preventing validated
+//!      sessions from silently switching to modified, truncated, or replaced files.
 //! - Position postings layout (4,096-entry delta-varint blocks + 16-byte block index +
-//!   pre-aggregated hot opening tree) is clean-room implemented in pure Rust
-//!   (`#![forbid(unsafe_code)]`) inspired by MIT-licensed `bragd-gamefiles 0.3.1`
-//!   (`positions.rs`) and MIT-licensed `coxswain` commit `5e945ab` (bounded external
-//!   k-way merge straight into a single output file, keeping scratch disk `<= 2x` index size).
-//! - Every query result, ordering, count, pagination cursor, witness, annotation predicate,
-//!   and opening explorer aggregate is verified against authoritative `.pgn` record bytes
-//!   through `chessdb-exec`, guaranteeing 100% exact parity and zero false negatives.
+//!   pre-aggregated hot opening tree) is clean-room implemented in pure Rust inspired by
+//!   MIT-licensed `bragd-gamefiles 0.3.1` (`positions.rs`) and MIT-licensed `coxswain`
+//!   commit `5e945ab` (bounded external k-way merge straight into a single output file).
+//! - All fast-path metadata evaluations strictly preserve ChessDB three-valued logic
+//!   (`Truth::Yes` / `Truth::No` / `Truth::Unknown`) and undecodable-fact error propagation,
+//!   falling back to authoritative `.pgn` slice verification through `chessdb-exec` whenever
+//!   an atom cannot be decided with 100% mathematical exactness.
 
+use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chessdb::GameId;
-use chessdb::annotation::{Criterion as AnnotationCriterion, Kind as AnnotationKind};
+use chessdb::annotation::Criterion as AnnotationCriterion;
 use chessdb::lifecycle::RecordState;
 use chessdb::metadata::{
-    EcoCode, Fact, MetadataView, NumberField, PartialDate, PlayerSide, RatingKind, Score, TextField,
+    CompiledDateRange, EcoCode, Fact, Field, MetadataView, NumberField, PartialDate, PlayerSide,
+    RatingKind, Score, TextField,
 };
 use chessdb::profile::SupportedProfile;
 use chessdb::query::{
@@ -39,12 +52,16 @@ use chessdb::read::{
     RecordRead, SearchCount, Session,
 };
 use chessdb::record::{Cancel, Error};
+use chessdb::text::{Needle, TextMatch};
 use chessdb_exec::query::{
     ExactPositionProbe, ExactProbeResult, ExplorerCollector, ExplorerOutput, MatchCount,
     PageCollector, PreparedOpeningRows, PreparedOpeningRowsBuilder, ReplayPlan, ReplayState,
 };
 use gigachess::{Board, Color, Move, Role, Variant};
-use pgnvault_core::policy::{CoverageLevel, RecordId, RecordStatus, SuffixPolicy};
+use pgnvault_core::policy::{
+    CoverageLevel, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
+    SuffixPolicy, VariantMode,
+};
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::san::resolve_san_and_play_fast_bytes_with_policy;
 use pgnvault_core::scan::RecordSpan;
@@ -54,26 +71,38 @@ use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes};
 use crate::PgnCapabilities;
 use crate::record_map::{IndexedPgnRecord, build_indexed_record, build_indexed_record_compact};
 
-const MAGIC: [u8; 8] = *b"PVIDX001";
+const MAGIC: [u8; 8] = *b"PVIDX002";
 const END_MAGIC: [u8; 8] = *b"ENDPVIDX";
-const FORMAT_VERSION: u32 = 1;
-const HEADER_LEN: usize = 128;
-const RECORD_STRIDE: usize = 64;
+const FORMAT_VERSION: u32 = 2;
+const HEADER_LEN: usize = 256;
+const RECORD_STRIDE: usize = 80;
 const BLOCK_ENTRIES: usize = 4096;
+const POSTING_BLOCK_HEADER_LEN: usize = 16;
+/// Hard ceiling on a single compressed 4,096-entry posting block payload (4096 * 24 B = 96 KiB).
+const MAX_POSTING_BLOCK_PAYLOAD: usize = BLOCK_ENTRIES * 24;
 const BLOCK_INDEX_STRIDE: usize = 16;
 const TREE_ENTRY_STRIDE: usize = 48;
+const RECORD_CHUNK_LEN: usize = 128;
+const BLOCK_DIR_CHUNK_LEN: usize = 1024;
+const TREE_CHUNK_LEN: usize = 1024;
 const END_MOVE_WORD: u16 = 0xFFFF;
 
-const FLAG_HAS_COMMENTS: u16 = 1 << 3;
-const FLAG_HAS_NAGS: u16 = 1 << 4;
-const FLAG_HAS_VARIATIONS: u16 = 1 << 5;
-const FLAG_IS_ANALYSIS: u16 = 1 << 6;
-const FLAG_CUSTOM_START: u16 = 1 << 7;
-const FLAG_HAS_ECO: u16 = 1 << 8;
-const FLAG_ECO_EXACT: u16 = 1 << 9;
-const FLAG_ELO_EXACT: u16 = 1 << 10;
-const FLAG_RESULT_EXACT: u16 = 1 << 11;
-const FLAG_DATE_EXACT: u16 = 1 << 12;
+const FLAG_HAS_COMMENTS: u32 = 1 << 3;
+const FLAG_HAS_NAGS: u32 = 1 << 4;
+const FLAG_HAS_VARIATIONS: u32 = 1 << 5;
+const FLAG_IS_ANALYSIS: u32 = 1 << 6;
+const FLAG_CUSTOM_START: u32 = 1 << 7;
+const FLAG_HAS_ECO: u32 = 1 << 8;
+const FLAG_ECO_EXACT: u32 = 1 << 9;
+const FLAG_WHITE_ELO_EXACT: u32 = 1 << 10;
+const FLAG_BLACK_ELO_EXACT: u32 = 1 << 11;
+const FLAG_RESULT_EXACT: u32 = 1 << 12;
+const FLAG_DATE_EXACT: u32 = 1 << 13;
+const FLAG_RECORD_KIND_EXACT: u32 = 1 << 14;
+/// Set whenever ANY indexed tag or field in the record had an undecodable, duplicate-error,
+/// or non-exact representation, forcing authoritative `.pgn` evaluation so ChessDB error
+/// propagation (`QueryError::Undecodable` / strict rejections) matches resident `PgnDatabase`.
+const FLAG_HAS_NON_EXACT: u32 = 1 << 15;
 
 /// Configuration for building and opening a disposable disk-backed PGN sidecar index.
 #[derive(Clone, Debug)]
@@ -89,7 +118,8 @@ pub struct DiskIndexConfig {
     /// Maximum buffered postings in RAM before sorting and spilling a compressed run file
     /// during index construction (default `1_500_000` ≈ `24 MiB` peak sort buffer).
     pub chunk_postings_limit: usize,
-    /// Replay configuration used when reading authoritative game slices from the `.pgn`.
+    /// Replay configuration bound into the sidecar header and used when reading authoritative
+    /// game slices from the `.pgn`.
     pub replay_config: ReplayConfig,
     /// Optional custom scratch directory for temporary compressed merge runs (defaults to
     /// the sidecar's parent directory).
@@ -130,13 +160,15 @@ pub struct DiskIndexBuildStats {
     pub index_bytes: u64,
     pub source_bytes: u64,
     pub source_sha256: [u8; 32],
+    pub payload_sha256: [u8; 32],
 }
 
-/// Typed validation errors for stale, missing, or corrupted sidecar indexes.
+/// Typed validation errors for missing, stale, incompatible, or corrupted sidecar indexes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiskIndexError {
     Missing,
     StaleSource { expected_len: u64, actual_len: u64 },
+    ConfigMismatch,
     UnsupportedVersion(u32),
     Corrupt(String),
     Cancelled,
@@ -154,6 +186,12 @@ impl std::fmt::Display for DiskIndexError {
                 f,
                 "disk sidecar index is stale for source PGN (indexed len={expected_len}, actual len={actual_len})"
             ),
+            Self::ConfigMismatch => {
+                write!(
+                    f,
+                    "disk sidecar index was built with a different ReplayConfig"
+                )
+            }
             Self::UnsupportedVersion(v) => {
                 write!(f, "unsupported disk sidecar index version {v}")
             }
@@ -189,6 +227,97 @@ pub fn default_sidecar_path(pgn_path: &Path) -> PathBuf {
     PathBuf::from(os)
 }
 
+/// Stable 64-bit fingerprint binding all semantic `ReplayConfig` policies into the sidecar header.
+pub fn replay_config_fingerprint(cfg: &ReplayConfig) -> u64 {
+    let mut buf = Vec::with_capacity(64);
+    buf.push(cfg.semantic_level as u8);
+    buf.push(cfg.suffix_policy as u8);
+    buf.push(cfg.variant_mode as u8);
+    buf.push(cfg.null_move_policy as u8);
+    buf.push(cfg.move_indicator_policy as u8);
+    buf.push(cfg.parse_options.parse_mode as u8);
+    buf.push(cfg.parse_options.duplicate_tag_policy as u8);
+    buf.push(cfg.parse_options.nag_policy as u8);
+    let b = &cfg.parse_options.budget;
+    buf.extend_from_slice(&(b.max_tag_name_bytes as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_tags_per_record as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_tag_value_bytes as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_comment_bytes as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_rav_depth as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_moves_per_record as u64).to_le_bytes());
+    buf.extend_from_slice(&(b.max_working_memory_bytes as u64).to_le_bytes());
+    fnv1a_64(&buf)
+}
+
+/// Positional read from an already-opened pinned `File` handle without modifying any seek cursor.
+/// Zero `unsafe` code; safe for concurrent readers across Linux, macOS, and Windows.
+#[cfg(unix)]
+fn read_exact_at(file: &File, mut offset: u64, mut buf: &mut [u8]) -> Result<(), DiskIndexError> {
+    use std::os::unix::fs::FileExt;
+    while !buf.is_empty() {
+        match file.read_at(buf, offset) {
+            Ok(0) => {
+                return Err(DiskIndexError::Corrupt(
+                    "unexpected EOF during positional read (file truncated)".into(),
+                ));
+            }
+            Ok(n) => {
+                offset = offset
+                    .checked_add(n as u64)
+                    .ok_or_else(|| DiskIndexError::Corrupt("file offset overflow".into()))?;
+                buf = &mut buf[n..];
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn read_exact_at(file: &File, mut offset: u64, mut buf: &mut [u8]) -> Result<(), DiskIndexError> {
+    use std::os::windows::fs::FileExt;
+    while !buf.is_empty() {
+        match file.seek_read(buf, offset) {
+            Ok(0) => {
+                return Err(DiskIndexError::Corrupt(
+                    "unexpected EOF during positional read (file truncated)".into(),
+                ));
+            }
+            Ok(n) => {
+                offset = offset
+                    .checked_add(n as u64)
+                    .ok_or_else(|| DiskIndexError::Corrupt("file offset overflow".into()))?;
+                buf = &mut buf[n..];
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(any(unix, windows)))]
+fn read_exact_at(file: &File, offset: u64, buf: &mut [u8]) -> Result<(), DiskIndexError> {
+    let mut cloned = file.try_clone()?;
+    cloned.seek(SeekFrom::Start(offset))?;
+    cloned.read_exact(buf).map_err(|e| {
+        if e.kind() == io::ErrorKind::UnexpectedEof {
+            DiskIndexError::Corrupt("unexpected EOF during positional read".into())
+        } else {
+            e.into()
+        }
+    })
+}
+
+fn sync_parent_dir(path: &Path) {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty())
+        && let Ok(d) = File::open(parent)
+    {
+        let _ = d.sync_all();
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct IndexHeader {
     format_version: u32,
@@ -204,6 +333,11 @@ struct IndexHeader {
     tree_offset: u64,
     tree_count: u64,
     custom_start_count: u64,
+    config_fingerprint: u64,
+    payload_sha256: [u8; 32],
+    total_file_len: u64,
+    max_record_bytes: u64,
+    total_postings: u64,
 }
 
 impl IndexHeader {
@@ -223,26 +357,43 @@ impl IndexHeader {
         buf[96..104].copy_from_slice(&self.tree_offset.to_le_bytes());
         buf[104..112].copy_from_slice(&self.tree_count.to_le_bytes());
         buf[112..120].copy_from_slice(&self.custom_start_count.to_le_bytes());
-        let cksum = fnv1a_64(&buf[0..120]);
-        buf[120..128].copy_from_slice(&cksum.to_le_bytes());
+        buf[120..128].copy_from_slice(&self.config_fingerprint.to_le_bytes());
+        buf[128..160].copy_from_slice(&self.payload_sha256);
+        buf[160..168].copy_from_slice(&self.total_file_len.to_le_bytes());
+        buf[168..176].copy_from_slice(&self.max_record_bytes.to_le_bytes());
+        buf[176..184].copy_from_slice(&self.total_postings.to_le_bytes());
+        // 184..224 reserved zero bytes
+        let hdr_sha = sha256_slice(&buf[0..224]);
+        buf[224..256].copy_from_slice(&hdr_sha);
         buf
     }
 
     fn decode(buf: &[u8; HEADER_LEN]) -> Result<Self, DiskIndexError> {
         if buf[0..8] != MAGIC {
+            // Distinguish legacy PVIDX001 cleanly from arbitrary corruption
+            if &buf[0..8] == b"PVIDX001" {
+                return Err(DiskIndexError::UnsupportedVersion(1));
+            }
             return Err(DiskIndexError::Corrupt("bad sidecar magic".into()));
-        }
-        let expected_cksum = u64::from_le_bytes(buf[120..128].try_into().unwrap());
-        let actual_cksum = fnv1a_64(&buf[0..120]);
-        if expected_cksum != actual_cksum {
-            return Err(DiskIndexError::Corrupt("header checksum mismatch".into()));
         }
         let format_version = u32::from_le_bytes(buf[8..12].try_into().unwrap());
         if format_version != FORMAT_VERSION {
             return Err(DiskIndexError::UnsupportedVersion(format_version));
         }
+        let expected_hdr_sha: [u8; 32] = buf[224..256].try_into().unwrap();
+        let actual_hdr_sha = sha256_slice(&buf[0..224]);
+        if expected_hdr_sha != actual_hdr_sha {
+            return Err(DiskIndexError::Corrupt("header SHA-256 mismatch".into()));
+        }
+        if buf[184..224].iter().any(|&b| b != 0) {
+            return Err(DiskIndexError::Corrupt(
+                "non-zero reserved header bytes".into(),
+            ));
+        }
         let mut source_sha256 = [0u8; 32];
         source_sha256.copy_from_slice(&buf[32..64]);
+        let mut payload_sha256 = [0u8; 32];
+        payload_sha256.copy_from_slice(&buf[128..160]);
         Ok(Self {
             format_version,
             max_position_plies: u16::from_le_bytes(buf[12..14].try_into().unwrap()),
@@ -257,16 +408,104 @@ impl IndexHeader {
             tree_offset: u64::from_le_bytes(buf[96..104].try_into().unwrap()),
             tree_count: u64::from_le_bytes(buf[104..112].try_into().unwrap()),
             custom_start_count: u64::from_le_bytes(buf[112..120].try_into().unwrap()),
+            config_fingerprint: u64::from_le_bytes(buf[120..128].try_into().unwrap()),
+            payload_sha256,
+            total_file_len: u64::from_le_bytes(buf[160..168].try_into().unwrap()),
+            max_record_bytes: u64::from_le_bytes(buf[168..176].try_into().unwrap()),
+            total_postings: u64::from_le_bytes(buf[176..184].try_into().unwrap()),
         })
+    }
+
+    fn validate_layout(
+        &self,
+        actual_file_len: u64,
+        max_allowed_record_bytes: u64,
+    ) -> Result<(), DiskIndexError> {
+        if self.records_offset != HEADER_LEN as u64 {
+            return Err(DiskIndexError::Corrupt(format!(
+                "invalid records_offset {}, expected {HEADER_LEN}",
+                self.records_offset
+            )));
+        }
+        let records_bytes = self
+            .record_count
+            .checked_mul(RECORD_STRIDE as u64)
+            .ok_or_else(|| DiskIndexError::Corrupt("record_count byte size overflow".into()))?;
+        let expected_postings_off = self
+            .records_offset
+            .checked_add(records_bytes)
+            .ok_or_else(|| DiskIndexError::Corrupt("postings_offset overflow".into()))?;
+        if self.postings_offset != expected_postings_off {
+            return Err(DiskIndexError::Corrupt(format!(
+                "postings_offset mismatch: header={}, expected={expected_postings_off}",
+                self.postings_offset
+            )));
+        }
+        if self.blocks_offset < self.postings_offset {
+            return Err(DiskIndexError::Corrupt(
+                "blocks_offset precedes postings_offset".into(),
+            ));
+        }
+        if (self.block_count == 0) != (self.blocks_offset == self.postings_offset) {
+            return Err(DiskIndexError::Corrupt(
+                "inconsistent block_count vs postings section length".into(),
+            ));
+        }
+        let block_dir_bytes = self
+            .block_count
+            .checked_mul(BLOCK_INDEX_STRIDE as u64)
+            .ok_or_else(|| DiskIndexError::Corrupt("block_count byte size overflow".into()))?;
+        let expected_tree_off = self
+            .blocks_offset
+            .checked_add(block_dir_bytes)
+            .ok_or_else(|| DiskIndexError::Corrupt("tree_offset overflow".into()))?;
+        if self.tree_offset != expected_tree_off {
+            return Err(DiskIndexError::Corrupt(format!(
+                "tree_offset mismatch: header={}, expected={expected_tree_off}",
+                self.tree_offset
+            )));
+        }
+        let tree_bytes = self
+            .tree_count
+            .checked_mul(TREE_ENTRY_STRIDE as u64)
+            .ok_or_else(|| DiskIndexError::Corrupt("tree_count byte size overflow".into()))?;
+        let expected_end = self
+            .tree_offset
+            .checked_add(tree_bytes)
+            .and_then(|v| v.checked_add(END_MAGIC.len() as u64))
+            .ok_or_else(|| DiskIndexError::Corrupt("total_file_len overflow".into()))?;
+        if self.total_file_len != expected_end || actual_file_len != expected_end {
+            return Err(DiskIndexError::Corrupt(format!(
+                "section layout mismatch: expected={expected_end}, header={}, file={actual_file_len}",
+                self.total_file_len
+            )));
+        }
+        if self.custom_start_count > self.record_count {
+            return Err(DiskIndexError::Corrupt(
+                "custom_start_count exceeds record_count".into(),
+            ));
+        }
+        if self.max_record_bytes > max_allowed_record_bytes {
+            return Err(DiskIndexError::Corrupt(format!(
+                "max_record_bytes {} exceeds budget {}",
+                self.max_record_bytes, max_allowed_record_bytes
+            )));
+        }
+        if self.max_record_bytes > self.source_len {
+            return Err(DiskIndexError::Corrupt(
+                "max_record_bytes exceeds source_len".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
-/// Fixed 64-byte compact record summary stored on disk per game.
+/// Fixed 80-byte compact record summary stored on disk per game.
 #[derive(Clone, Copy, Debug)]
 struct DiskRecordEntry {
     pgn_offset: u64,
     pgn_len: u32,
-    flags: u16,
+    flags: u32,
     mainline_plies: u16,
     year: u16,
     month: u8,
@@ -278,6 +517,7 @@ struct DiskRecordEntry {
     black_hash: u64,
     event_hash: u64,
     site_hash: u64,
+    pgn_slice_hash: u64,
 }
 
 impl DiskRecordEntry {
@@ -285,38 +525,93 @@ impl DiskRecordEntry {
         let mut b = [0u8; RECORD_STRIDE];
         b[0..8].copy_from_slice(&self.pgn_offset.to_le_bytes());
         b[8..12].copy_from_slice(&self.pgn_len.to_le_bytes());
-        b[12..14].copy_from_slice(&self.flags.to_le_bytes());
-        b[14..16].copy_from_slice(&self.mainline_plies.to_le_bytes());
-        b[16..18].copy_from_slice(&self.year.to_le_bytes());
-        b[18] = self.month;
-        b[19] = self.day;
-        b[20..24].copy_from_slice(&self.white_elo.to_le_bytes());
-        b[24..28].copy_from_slice(&self.black_elo.to_le_bytes());
-        b[28..32].copy_from_slice(&self.eco);
-        b[32..40].copy_from_slice(&self.white_hash.to_le_bytes());
-        b[40..48].copy_from_slice(&self.black_hash.to_le_bytes());
-        b[48..56].copy_from_slice(&self.event_hash.to_le_bytes());
-        b[56..64].copy_from_slice(&self.site_hash.to_le_bytes());
+        b[12..16].copy_from_slice(&self.flags.to_le_bytes());
+        b[16..18].copy_from_slice(&self.mainline_plies.to_le_bytes());
+        b[18..20].copy_from_slice(&self.year.to_le_bytes());
+        b[20] = self.month;
+        b[21] = self.day;
+        // b[22..24] reserved 0
+        b[24..28].copy_from_slice(&self.white_elo.to_le_bytes());
+        b[28..32].copy_from_slice(&self.black_elo.to_le_bytes());
+        b[32..36].copy_from_slice(&self.eco);
+        b[36..44].copy_from_slice(&self.white_hash.to_le_bytes());
+        b[44..52].copy_from_slice(&self.black_hash.to_le_bytes());
+        b[52..60].copy_from_slice(&self.event_hash.to_le_bytes());
+        b[60..68].copy_from_slice(&self.site_hash.to_le_bytes());
+        b[68..76].copy_from_slice(&self.pgn_slice_hash.to_le_bytes());
+        // b[76..80] reserved 0
         b
     }
 
     #[inline]
-    fn decode(b: &[u8]) -> Self {
+    fn decode_checked(
+        b: &[u8],
+        source_len: u64,
+        max_record_bytes: u64,
+    ) -> Result<Self, DiskIndexError> {
+        if b[22] != 0 || b[23] != 0 || b[76..80] != [0, 0, 0, 0] {
+            return Err(DiskIndexError::Corrupt(
+                "non-zero reserved bytes in DiskRecordEntry".into(),
+            ));
+        }
+        let pgn_offset = u64::from_le_bytes(b[0..8].try_into().unwrap());
+        let pgn_len = u32::from_le_bytes(b[8..12].try_into().unwrap());
+        if u64::from(pgn_len) > max_record_bytes {
+            return Err(DiskIndexError::Corrupt(format!(
+                "record pgn_len {pgn_len} exceeds max_record_bytes {max_record_bytes}"
+            )));
+        }
+        let end = pgn_offset.checked_add(u64::from(pgn_len)).ok_or_else(|| {
+            DiskIndexError::Corrupt("record pgn_offset + pgn_len overflow".into())
+        })?;
+        if end > source_len {
+            return Err(DiskIndexError::Corrupt(format!(
+                "record span [{pgn_offset}..{end}) exceeds source_len {source_len}"
+            )));
+        }
+        let eco: [u8; 4] = b[32..36].try_into().unwrap();
+        if eco[0] > 3 {
+            return Err(DiskIndexError::Corrupt(
+                "invalid ECO length in record entry".into(),
+            ));
+        }
+        Ok(Self {
+            pgn_offset,
+            pgn_len,
+            flags: u32::from_le_bytes(b[12..16].try_into().unwrap()),
+            mainline_plies: u16::from_le_bytes(b[16..18].try_into().unwrap()),
+            year: u16::from_le_bytes(b[18..20].try_into().unwrap()),
+            month: b[20],
+            day: b[21],
+            white_elo: u32::from_le_bytes(b[24..28].try_into().unwrap()),
+            black_elo: u32::from_le_bytes(b[28..32].try_into().unwrap()),
+            eco,
+            white_hash: u64::from_le_bytes(b[36..44].try_into().unwrap()),
+            black_hash: u64::from_le_bytes(b[44..52].try_into().unwrap()),
+            event_hash: u64::from_le_bytes(b[52..60].try_into().unwrap()),
+            site_hash: u64::from_le_bytes(b[60..68].try_into().unwrap()),
+            pgn_slice_hash: u64::from_le_bytes(b[68..76].try_into().unwrap()),
+        })
+    }
+
+    #[inline]
+    fn decode_unchecked(b: &[u8]) -> Self {
         Self {
             pgn_offset: u64::from_le_bytes(b[0..8].try_into().unwrap()),
             pgn_len: u32::from_le_bytes(b[8..12].try_into().unwrap()),
-            flags: u16::from_le_bytes(b[12..14].try_into().unwrap()),
-            mainline_plies: u16::from_le_bytes(b[14..16].try_into().unwrap()),
-            year: u16::from_le_bytes(b[16..18].try_into().unwrap()),
-            month: b[18],
-            day: b[19],
-            white_elo: u32::from_le_bytes(b[20..24].try_into().unwrap()),
-            black_elo: u32::from_le_bytes(b[24..28].try_into().unwrap()),
-            eco: b[28..32].try_into().unwrap(),
-            white_hash: u64::from_le_bytes(b[32..40].try_into().unwrap()),
-            black_hash: u64::from_le_bytes(b[40..48].try_into().unwrap()),
-            event_hash: u64::from_le_bytes(b[48..56].try_into().unwrap()),
-            site_hash: u64::from_le_bytes(b[56..64].try_into().unwrap()),
+            flags: u32::from_le_bytes(b[12..16].try_into().unwrap()),
+            mainline_plies: u16::from_le_bytes(b[16..18].try_into().unwrap()),
+            year: u16::from_le_bytes(b[18..20].try_into().unwrap()),
+            month: b[20],
+            day: b[21],
+            white_elo: u32::from_le_bytes(b[24..28].try_into().unwrap()),
+            black_elo: u32::from_le_bytes(b[28..32].try_into().unwrap()),
+            eco: b[32..36].try_into().unwrap(),
+            white_hash: u64::from_le_bytes(b[36..44].try_into().unwrap()),
+            black_hash: u64::from_le_bytes(b[44..52].try_into().unwrap()),
+            event_hash: u64::from_le_bytes(b[52..60].try_into().unwrap()),
+            site_hash: u64::from_le_bytes(b[60..68].try_into().unwrap()),
+            pgn_slice_hash: u64::from_le_bytes(b[68..76].try_into().unwrap()),
         }
     }
 
@@ -336,7 +631,7 @@ impl DiskRecordEntry {
     }
 }
 
-/// Zero-allocation `MetadataView` over a fixed 64-byte [`DiskRecordEntry`].
+/// Zero-allocation `MetadataView` over a fixed 80-byte [`DiskRecordEntry`].
 struct DiskEntryView(DiskRecordEntry);
 
 impl MetadataView for DiskEntryView {
@@ -429,90 +724,242 @@ fn sort_supported_by_entry(sort: Sort, entry: &DiskRecordEntry) -> bool {
         Sort::YearAscending | Sort::YearDescending | Sort::DateAscending | Sort::DateDescending => {
             (entry.flags & FLAG_DATE_EXACT) != 0
         }
-        Sort::WhiteEloDescending | Sort::BlackEloDescending | Sort::StrongestDescending => {
-            (entry.flags & FLAG_ELO_EXACT) != 0
+        Sort::WhiteEloDescending => (entry.flags & FLAG_WHITE_ELO_EXACT) != 0,
+        Sort::BlackEloDescending => (entry.flags & FLAG_BLACK_ELO_EXACT) != 0,
+        Sort::StrongestDescending => {
+            (entry.flags & (FLAG_WHITE_ELO_EXACT | FLAG_BLACK_ELO_EXACT))
+                == (FLAG_WHITE_ELO_EXACT | FLAG_BLACK_ELO_EXACT)
         }
         _ => false,
     }
 }
 
-/// Evaluate a query expression directly against a 64-byte [`DiskRecordEntry`] when every
-/// involved atom can be decided with 100% mathematical exactness. Returns `None` whenever
-/// authoritative `.pgn` bytes must be consulted.
-fn eval_entry_exact(expr: &Expr<RecordAtom>, entry: &DiskRecordEntry) -> Option<bool> {
-    match expr {
-        Expr::True => Some(true),
-        Expr::False => Some(false),
-        Expr::Not(inner) => eval_entry_exact(inner, entry).map(|v| !v),
-        Expr::All(parts) => {
-            let mut unknown = false;
-            for part in parts {
-                match eval_entry_exact(part, entry) {
-                    Some(false) => return Some(false),
-                    Some(true) => {}
-                    None => unknown = true,
-                }
-            }
-            if unknown { None } else { Some(true) }
+/// Pre-compiled, zero-allocation three-valued evaluator over an 80-byte [`DiskRecordEntry`].
+/// Compiles `Needle` / `CompiledDateRange` once per query instead of per record, preserving
+/// exact ChessDB three-valued logic (`Truth::Yes`, `Truth::No`, `Truth::Unknown`) and
+/// left-to-right error short-circuit ordering.
+enum CompiledEntryExpr {
+    True,
+    False,
+    Not(Box<CompiledEntryExpr>),
+    All(Vec<CompiledEntryExpr>),
+    Any(Vec<CompiledEntryExpr>),
+    EcoExactAscii([u8; 3], u8),
+    EcoText(Needle),
+    YearRange(Option<u32>, Option<u32>),
+    PliesRange(Option<u32>, Option<u32>),
+    Date(CompiledDateRange),
+    EloRange {
+        side: PlayerSide,
+        min: Option<u32>,
+        max: Option<u32>,
+    },
+    Score(u8),
+    Presence {
+        field: Field,
+        want_present: bool,
+    },
+    Fallback,
+}
+
+impl CompiledEntryExpr {
+    fn compile(expr: &Expr<RecordAtom>) -> Self {
+        match expr {
+            Expr::True => Self::True,
+            Expr::False => Self::False,
+            Expr::Not(inner) => Self::Not(Box::new(Self::compile(inner))),
+            Expr::All(parts) => Self::All(parts.iter().map(Self::compile).collect()),
+            Expr::Any(parts) => Self::Any(parts.iter().map(Self::compile).collect()),
+            Expr::Atom(RecordAtom::Metadata(meta)) => Self::compile_meta(meta),
+            _ => Self::Fallback,
         }
-        Expr::Any(parts) => {
-            let mut unknown = false;
-            for part in parts {
-                match eval_entry_exact(part, entry) {
-                    Some(true) => return Some(true),
-                    Some(false) => {}
-                    None => unknown = true,
-                }
-            }
-            if unknown { None } else { Some(false) }
-        }
-        Expr::Atom(RecordAtom::Metadata(meta)) => match meta {
+    }
+
+    fn compile_meta(meta: &MetadataAtom) -> Self {
+        match meta {
             MetadataAtom::Text {
                 field: TextField::Eco,
-                mode: chessdb::text::TextMatch::Exact,
+                mode,
                 value,
             } => {
-                if (entry.flags & FLAG_ECO_EXACT) == 0 {
-                    return None;
-                }
-                let want = value.trim();
-                let Some(got) = entry.eco_str() else {
-                    return Some(false);
+                let Some(needle) = Needle::new(value, *mode) else {
+                    return Self::Fallback;
                 };
-                Some(got.eq_ignore_ascii_case(want))
+                if *mode == TextMatch::Exact {
+                    let mut folded = String::new();
+                    chessdb::text::fold_into(value, &mut folded);
+                    let fb = folded.as_bytes();
+                    if fb.len() <= 3 && fb.is_ascii() {
+                        let mut arr = [0u8; 3];
+                        arr[..fb.len()].copy_from_slice(fb);
+                        return Self::EcoExactAscii(arr, fb.len() as u8);
+                    }
+                }
+                Self::EcoText(needle)
             }
             MetadataAtom::Number {
                 field: NumberField::Year,
                 min,
                 max,
-            } => {
-                if (entry.flags & FLAG_DATE_EXACT) == 0 {
-                    return None;
-                }
-                if entry.year == 0 {
-                    return Some(false);
-                }
-                let y = u32::from(entry.year);
-                Some(min.is_none_or(|lo| y >= lo) && max.is_none_or(|hi| y <= hi))
-            }
+            } => Self::YearRange(*min, *max),
             MetadataAtom::Number {
                 field: NumberField::MainlinePlies,
                 min,
                 max,
-            } => {
-                if entry.mainline_plies == u16::MAX {
-                    return None;
-                }
-                let pl = u32::from(entry.mainline_plies);
-                Some(min.is_none_or(|lo| pl >= lo) && max.is_none_or(|hi| pl <= hi))
-            }
+            } => Self::PliesRange(*min, *max),
+            MetadataAtom::Date(range) => match CompiledDateRange::new(*range) {
+                Ok(c) => Self::Date(c),
+                Err(_) => Self::Fallback,
+            },
             MetadataAtom::Rating {
                 side,
                 kind: RatingKind::ELO,
                 min,
                 max,
-            } => {
-                if (entry.flags & FLAG_ELO_EXACT) == 0 {
+            } => Self::EloRange {
+                side: *side,
+                min: *min,
+                max: *max,
+            },
+            MetadataAtom::Score(want) => {
+                let code = match want {
+                    Score::WhiteWin => 1u8,
+                    Score::BlackWin => 2u8,
+                    Score::Draw => 3u8,
+                    Score::Unfinished => 4u8,
+                    Score::BothLost => 5u8,
+                    _ => return Self::Fallback,
+                };
+                Self::Score(code)
+            }
+            MetadataAtom::Present(field) => Self::Presence {
+                field: *field,
+                want_present: true,
+            },
+            MetadataAtom::Missing(field) => Self::Presence {
+                field: *field,
+                want_present: false,
+            },
+            _ => Self::Fallback,
+        }
+    }
+
+    #[inline]
+    fn eval(&self, entry: &DiskRecordEntry, scratch: &mut String) -> Option<Truth> {
+        match self {
+            Self::True => Some(Truth::Yes),
+            Self::False => Some(Truth::No),
+            Self::Fallback => None,
+            Self::Not(inner) => inner.eval(entry, scratch).map(Truth::negate),
+            Self::All(parts) => {
+                let mut had_unknown = false;
+                let mut had_none = false;
+                for part in parts {
+                    match part.eval(entry, scratch) {
+                        Some(Truth::No) => {
+                            if !had_none {
+                                return Some(Truth::No);
+                            }
+                        }
+                        Some(Truth::Unknown) => had_unknown = true,
+                        Some(Truth::Yes) => {}
+                        None => had_none = true,
+                    }
+                }
+                if had_none {
+                    None
+                } else if had_unknown {
+                    Some(Truth::Unknown)
+                } else {
+                    Some(Truth::Yes)
+                }
+            }
+            Self::Any(parts) => {
+                let mut had_unknown = false;
+                let mut had_none = false;
+                for part in parts {
+                    match part.eval(entry, scratch) {
+                        Some(Truth::Yes) => {
+                            if !had_none {
+                                return Some(Truth::Yes);
+                            }
+                        }
+                        Some(Truth::Unknown) => had_unknown = true,
+                        Some(Truth::No) => {}
+                        None => had_none = true,
+                    }
+                }
+                if had_none {
+                    None
+                } else if had_unknown {
+                    Some(Truth::Unknown)
+                } else {
+                    Some(Truth::No)
+                }
+            }
+            Self::EcoExactAscii(want, wlen) => {
+                if (entry.flags & FLAG_ECO_EXACT) == 0 {
+                    return None;
+                }
+                let elen = entry.eco[0];
+                if elen == 0 {
+                    return Some(Truth::Unknown);
+                }
+                if elen != *wlen {
+                    return Some(Truth::No);
+                }
+                let got = &entry.eco[1..1 + elen as usize];
+                let eq = got
+                    .iter()
+                    .zip(&want[..*wlen as usize])
+                    .all(|(&a, &b)| a.to_ascii_lowercase() == b);
+                Some(Truth::known(eq))
+            }
+            Self::EcoText(needle) => {
+                if (entry.flags & FLAG_ECO_EXACT) == 0 {
+                    return None;
+                }
+                let Some(got) = entry.eco_str() else {
+                    return Some(Truth::Unknown);
+                };
+                scratch.clear();
+                chessdb::text::fold_into(got, scratch);
+                Some(Truth::known(needle.matches_folded(scratch)))
+            }
+            Self::YearRange(min, max) => {
+                if (entry.flags & FLAG_DATE_EXACT) == 0 {
+                    return None;
+                }
+                if entry.year == 0 {
+                    return Some(Truth::Unknown);
+                }
+                let y = u32::from(entry.year);
+                Some(Truth::known(
+                    min.is_none_or(|lo| y >= lo) && max.is_none_or(|hi| y <= hi),
+                ))
+            }
+            Self::PliesRange(min, max) => {
+                if entry.mainline_plies == u16::MAX || (entry.flags & FLAG_HAS_NON_EXACT) != 0 {
+                    return None;
+                }
+                let pl = u32::from(entry.mainline_plies);
+                Some(Truth::known(
+                    min.is_none_or(|lo| pl >= lo) && max.is_none_or(|hi| pl <= hi),
+                ))
+            }
+            Self::Date(compiled) => {
+                if (entry.flags & FLAG_DATE_EXACT) == 0 {
+                    return None;
+                }
+                let view = DiskEntryView(*entry);
+                compiled.evaluate(view.date()).ok()
+            }
+            Self::EloRange { side, min, max } => {
+                let exact_bit = match side {
+                    PlayerSide::White => FLAG_WHITE_ELO_EXACT,
+                    PlayerSide::Black => FLAG_BLACK_ELO_EXACT,
+                };
+                if (entry.flags & exact_bit) == 0 {
                     return None;
                 }
                 let elo = match side {
@@ -520,27 +967,184 @@ fn eval_entry_exact(expr: &Expr<RecordAtom>, entry: &DiskRecordEntry) -> Option<
                     PlayerSide::Black => entry.black_elo,
                 };
                 if elo == 0 {
-                    return Some(false);
+                    return Some(Truth::Unknown);
                 }
-                Some(min.is_none_or(|lo| elo >= lo) && max.is_none_or(|hi| elo <= hi))
+                Some(Truth::known(
+                    min.is_none_or(|lo| elo >= lo) && max.is_none_or(|hi| elo <= hi),
+                ))
             }
-            MetadataAtom::Score(want) => {
+            Self::Score(want_code) => {
                 if (entry.flags & FLAG_RESULT_EXACT) == 0 {
                     return None;
                 }
-                let want_code = match want {
-                    Score::WhiteWin => 1u8,
-                    Score::BlackWin => 2u8,
-                    Score::Draw => 3u8,
-                    Score::Unfinished => 4u8,
-                    Score::BothLost => 5u8,
-                    _ => return None,
-                };
-                Some(entry.result_code() == want_code)
+                if entry.result_code() == 0 {
+                    return Some(Truth::Unknown);
+                }
+                Some(Truth::known(entry.result_code() == *want_code))
             }
-            _ => None,
-        },
+            Self::Presence {
+                field,
+                want_present,
+            } => eval_presence_exact(*field, *want_present, entry),
+        }
+    }
+}
+
+fn eval_presence_exact(field: Field, want_present: bool, entry: &DiskRecordEntry) -> Option<Truth> {
+    match field {
+        Field::Text(TextField::Eco) if (entry.flags & FLAG_ECO_EXACT) != 0 => {
+            Some(Truth::known(entry.eco_str().is_some() == want_present))
+        }
+        Field::Number(NumberField::Year) | Field::Date if (entry.flags & FLAG_DATE_EXACT) != 0 => {
+            Some(Truth::known((entry.year > 0) == want_present))
+        }
+        Field::Number(NumberField::MainlinePlies) => Some(Truth::known(want_present)),
+        Field::Rating(PlayerSide::White, RatingKind::ELO)
+            if (entry.flags & FLAG_WHITE_ELO_EXACT) != 0 =>
+        {
+            Some(Truth::known((entry.white_elo > 0) == want_present))
+        }
+        Field::Rating(PlayerSide::Black, RatingKind::ELO)
+            if (entry.flags & FLAG_BLACK_ELO_EXACT) != 0 =>
+        {
+            Some(Truth::known((entry.black_elo > 0) == want_present))
+        }
+        Field::Score if (entry.flags & FLAG_RESULT_EXACT) != 0 => {
+            Some(Truth::known((entry.result_code() != 0) == want_present))
+        }
         _ => None,
+    }
+}
+
+/// Pre-compiled zero-allocation positive conjunct prefilter built once per query.
+struct CompiledPrefilter {
+    eligibility: Eligibility,
+    exact_checks: Vec<CompiledEntryExpr>,
+    white_hash: Option<u64>,
+    black_hash: Option<u64>,
+    event_hash: Option<u64>,
+    site_hash: Option<u64>,
+    need_comments: bool,
+    need_nags: bool,
+    need_any_ann: bool,
+}
+
+impl CompiledPrefilter {
+    fn compile(query: &Query, atoms: &[&RecordAtom]) -> Self {
+        let mut exact_checks = Vec::new();
+        let mut white_hash = None;
+        let mut black_hash = None;
+        let mut event_hash = None;
+        let mut site_hash = None;
+        let mut need_comments = false;
+        let mut need_nags = false;
+        let mut need_any_ann = false;
+
+        for atom in atoms {
+            match atom {
+                RecordAtom::Metadata(meta) => {
+                    let compiled = CompiledEntryExpr::compile_meta(meta);
+                    if !matches!(compiled, CompiledEntryExpr::Fallback) {
+                        exact_checks.push(compiled);
+                    } else if let MetadataAtom::Text {
+                        field,
+                        value,
+                        mode: TextMatch::Exact,
+                    } = meta
+                    {
+                        let h = str_text_prefilter_hash(value);
+                        match field {
+                            TextField::White => white_hash = Some(h),
+                            TextField::Black => black_hash = Some(h),
+                            TextField::Event => event_hash = Some(h),
+                            TextField::Site => site_hash = Some(h),
+                            _ => {}
+                        }
+                    }
+                }
+                RecordAtom::Annotation(ann) => match &ann.criterion {
+                    AnnotationCriterion::Text { .. }
+                    | AnnotationCriterion::WholeWord(_)
+                    | AnnotationCriterion::Kind(chessdb::annotation::Kind::Text) => {
+                        need_comments = true;
+                    }
+                    AnnotationCriterion::Kind(chessdb::annotation::Kind::Symbol)
+                    | AnnotationCriterion::Symbol(_) => {
+                        need_nags = true;
+                    }
+                    AnnotationCriterion::Any => {
+                        need_any_ann = true;
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        Self {
+            eligibility: query.eligibility(),
+            exact_checks,
+            white_hash,
+            black_hash,
+            event_hash,
+            site_hash,
+            need_comments,
+            need_nags,
+            need_any_ann,
+        }
+    }
+
+    #[inline]
+    fn accepts(&self, entry: &DiskRecordEntry, scratch: &mut String) -> bool {
+        if (entry.flags & FLAG_RECORD_KIND_EXACT) != 0 {
+            let kind = if (entry.flags & FLAG_IS_ANALYSIS) != 0 {
+                chessdb::record::records::RecordKind::Analysis
+            } else {
+                chessdb::record::records::RecordKind::Game
+            };
+            if !self.eligibility.accepts(kind) {
+                return false;
+            }
+        }
+        if (entry.flags & FLAG_HAS_NON_EXACT) != 0 {
+            return true;
+        }
+        if let Some(h) = self.white_hash
+            && entry.white_hash != h
+        {
+            return false;
+        }
+        if let Some(h) = self.black_hash
+            && entry.black_hash != h
+        {
+            return false;
+        }
+        if let Some(h) = self.event_hash
+            && entry.event_hash != h
+        {
+            return false;
+        }
+        if let Some(h) = self.site_hash
+            && entry.site_hash != h
+        {
+            return false;
+        }
+        if self.need_comments && (entry.flags & FLAG_HAS_COMMENTS) == 0 {
+            return false;
+        }
+        if self.need_nags && (entry.flags & FLAG_HAS_NAGS) == 0 {
+            return false;
+        }
+        if self.need_any_ann && (entry.flags & (FLAG_HAS_COMMENTS | FLAG_HAS_NAGS)) == 0 {
+            return false;
+        }
+        for chk in &self.exact_checks {
+            if let Some(t) = chk.eval(entry, scratch)
+                && t != Truth::Yes
+            {
+                return false;
+            }
+        }
+        true
     }
 }
 
@@ -594,33 +1198,87 @@ impl HotTreeEntry {
     }
 }
 
+/// Fast, deterministic 4-lane 64-bit hash (pure Rust, `#![forbid(unsafe_code)]`) used for
+/// per-chunk tamper seals, posting-block seals, and per-record `.pgn` slice seals.
+/// (End-to-end authentication of the header, full sidecar payload, and full `.pgn` source
+/// uses FIPS 180-4 SHA-256.)
 #[inline]
 fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x100000001b3);
+    const P1: u64 = 0x9e3779b185ebca87;
+    const P2: u64 = 0xc2b2ae3d27d4eb4f;
+    const P3: u64 = 0x165667b19e3779f9;
+    const P4: u64 = 0x85ebca77c2b2ae63;
+    const P5: u64 = 0x27d4eb2f165667c5;
+
+    let mut chunks = bytes.chunks_exact(32);
+    let mut v1 = P1.wrapping_add(P2);
+    let mut v2 = P2;
+    let mut v3 = 0u64;
+    let mut v4 = 0u64.wrapping_sub(P1);
+    for c in &mut chunks {
+        let w0 = u64::from_le_bytes(c[0..8].try_into().unwrap());
+        let w1 = u64::from_le_bytes(c[8..16].try_into().unwrap());
+        let w2 = u64::from_le_bytes(c[16..24].try_into().unwrap());
+        let w3 = u64::from_le_bytes(c[24..32].try_into().unwrap());
+        v1 = v1
+            .wrapping_add(w0.wrapping_mul(P2))
+            .rotate_left(31)
+            .wrapping_mul(P1);
+        v2 = v2
+            .wrapping_add(w1.wrapping_mul(P2))
+            .rotate_left(31)
+            .wrapping_mul(P1);
+        v3 = v3
+            .wrapping_add(w2.wrapping_mul(P2))
+            .rotate_left(31)
+            .wrapping_mul(P1);
+        v4 = v4
+            .wrapping_add(w3.wrapping_mul(P2))
+            .rotate_left(31)
+            .wrapping_mul(P1);
     }
-    h
+    let mut h = if bytes.len() >= 32 {
+        v1.rotate_left(1)
+            .wrapping_add(v2.rotate_left(7))
+            .wrapping_add(v3.rotate_left(12))
+            .wrapping_add(v4.rotate_left(18))
+    } else {
+        P5
+    };
+    h = h.wrapping_add(bytes.len() as u64);
+    let mut rem = chunks.remainder();
+    while rem.len() >= 8 {
+        let w = u64::from_le_bytes(rem[0..8].try_into().unwrap());
+        let k = w.wrapping_mul(P2).rotate_left(31).wrapping_mul(P1);
+        h ^= k;
+        h = h.rotate_left(27).wrapping_mul(P1).wrapping_add(P4);
+        rem = &rem[8..];
+    }
+    for &b in rem {
+        h ^= u64::from(b).wrapping_mul(P5);
+        h = h.rotate_left(11).wrapping_mul(P1);
+    }
+    h ^= h >> 33;
+    h = h.wrapping_mul(P2);
+    h ^= h >> 29;
+    h = h.wrapping_mul(P3);
+    h ^ (h >> 32)
 }
 
-/// Case-folded trimmed FNV-1a 64-bit hash used as a zero-false-negative exact/CI text prefilter.
+/// Folded FNV-1a 64-bit hash for STR text fields (`White`, `Black`, `Event`, `Site`) matching
+/// `record_map::str_text_opt` (`""` and `"?"` map to `0`, all other values folded verbatim).
 #[inline]
-fn text_prefilter_hash(s: &str) -> u64 {
-    let trimmed = s.trim();
-    if trimmed.is_empty() || trimmed == "?" {
+fn str_text_prefilter_hash(s: &str) -> u64 {
+    if s.is_empty() || s == "?" {
         return 0;
     }
-    let mut folded = String::with_capacity(trimmed.len());
-    chessdb::text::fold_into(trimmed, &mut folded);
+    let mut folded = String::with_capacity(s.len());
+    chessdb::text::fold_into(s, &mut folded);
     let h = fnv1a_64(folded.as_bytes());
     if h == 0 { 1 } else { h }
 }
 
 /// Deterministic 64-bit position key over piece bitboards, turn, variant, and castling state.
-///
-/// Omits en-passant intentionally so it never incurs `legal_en_passant()` per ply during
-/// build and produces a strict zero-false-negative superset for [`ExactPosition`] queries.
 #[inline]
 pub fn position_key_from_board(b: &Board) -> u64 {
     let mut h = 0x9e3779b97f4a7c15u64;
@@ -729,7 +1387,8 @@ struct Posting {
     move_word: u16,
 }
 
-/// Delta-varint compressed block writer (Bragd 0.3.1 4,096-entry block layout).
+/// Delta-varint compressed block writer with 16-byte authenticated block headers
+/// (`payload_len: u32`, `count: u32`, `block_hash: u64`).
 struct PostingBlockWriter<W: Write> {
     out: W,
     buf: Vec<Posting>,
@@ -782,14 +1441,14 @@ impl<W: Write> PostingBlockWriter<W> {
             prev_key = p.pos_key;
             prev_game = p.game_id;
         }
-        let header_bytes = [
-            (self.payload.len() as u32).to_le_bytes(),
-            (self.buf.len() as u32).to_le_bytes(),
-        ];
-        self.out.write_all(&header_bytes[0])?;
-        self.out.write_all(&header_bytes[1])?;
+        let block_hash = fnv1a_64(&self.payload);
+        let mut hdr = [0u8; POSTING_BLOCK_HEADER_LEN];
+        hdr[0..4].copy_from_slice(&(self.payload.len() as u32).to_le_bytes());
+        hdr[4..8].copy_from_slice(&(self.buf.len() as u32).to_le_bytes());
+        hdr[8..16].copy_from_slice(&block_hash.to_le_bytes());
+        self.out.write_all(&hdr)?;
         self.out.write_all(&self.payload)?;
-        self.bytes_written += 8 + self.payload.len() as u64;
+        self.bytes_written += (POSTING_BLOCK_HEADER_LEN + self.payload.len()) as u64;
         self.total_postings += self.buf.len() as u64;
         self.buf.clear();
         Ok(())
@@ -807,7 +1466,7 @@ impl<W: Write> PostingBlockWriter<W> {
     }
 }
 
-/// Streaming reader for a delta-varint compressed run file.
+/// Streaming reader for a delta-varint compressed temporary run file.
 struct RunReader {
     reader: BufReader<File>,
     block: Vec<Posting>,
@@ -832,7 +1491,7 @@ impl RunReader {
             self.idx += 1;
             return Ok(Some(p));
         }
-        let mut hdr = [0u8; 8];
+        let mut hdr = [0u8; POSTING_BLOCK_HEADER_LEN];
         match self.reader.read_exact(&mut hdr) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
@@ -840,8 +1499,19 @@ impl RunReader {
         }
         let payload_len = u32::from_le_bytes(hdr[0..4].try_into().unwrap()) as usize;
         let count = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
+        let expected_hash = u64::from_le_bytes(hdr[8..16].try_into().unwrap());
+        if count > BLOCK_ENTRIES || payload_len > MAX_POSTING_BLOCK_PAYLOAD {
+            return Err(DiskIndexError::Corrupt(
+                "run block exceeds posting block bounds".into(),
+            ));
+        }
         self.payload.resize(payload_len, 0);
         self.reader.read_exact(&mut self.payload)?;
+        if fnv1a_64(&self.payload) != expected_hash {
+            return Err(DiskIndexError::Corrupt(
+                "temporary run block checksum mismatch".into(),
+            ));
+        }
         decode_posting_block(&self.payload, count, &mut self.block)?;
         self.idx = 0;
         if self.block.is_empty() {
@@ -859,6 +1529,11 @@ fn decode_posting_block(
     count: usize,
     out: &mut Vec<Posting>,
 ) -> Result<(), DiskIndexError> {
+    if count > BLOCK_ENTRIES || payload.len() > MAX_POSTING_BLOCK_PAYLOAD {
+        return Err(DiskIndexError::Corrupt(
+            "posting block count or payload exceeds limit".into(),
+        ));
+    }
     out.clear();
     out.reserve(count);
     let mut pos = 0usize;
@@ -892,22 +1567,25 @@ fn decode_posting_block(
         prev_key = key;
         prev_game = game_id;
     }
+    if pos != payload.len() {
+        return Err(DiskIndexError::Corrupt(
+            "trailing unconsumed bytes in posting block".into(),
+        ));
+    }
     Ok(())
 }
 
-/// Incremental streaming SHA-256 wrapper so we compute exact source digest in the same single pass.
-struct Sha256Reader<R> {
-    inner: R,
+/// Pure-Rust incremental SHA-256 engine shared across build & verification passes.
+struct Sha256State {
     state: [u32; 8],
     buf: [u8; 64],
     buf_len: usize,
     total_len: u64,
 }
 
-impl<R: Read> Sha256Reader<R> {
-    fn new(inner: R) -> Self {
+impl Sha256State {
+    fn new() -> Self {
         Self {
-            inner,
             state: [
                 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
                 0x5be0cd19,
@@ -919,7 +1597,7 @@ impl<R: Read> Sha256Reader<R> {
     }
 
     fn update(&mut self, mut data: &[u8]) {
-        self.total_len += data.len() as u64;
+        self.total_len = self.total_len.wrapping_add(data.len() as u64);
         if self.buf_len > 0 {
             let take = (64 - self.buf_len).min(data.len());
             self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&data[..take]);
@@ -963,13 +1641,70 @@ impl<R: Read> Sha256Reader<R> {
     }
 }
 
+fn sha256_slice(data: &[u8]) -> [u8; 32] {
+    let mut s = Sha256State::new();
+    s.update(data);
+    s.finish().0
+}
+
+struct Sha256Reader<R> {
+    inner: R,
+    hasher: Sha256State,
+}
+
+impl<R: Read> Sha256Reader<R> {
+    fn new(inner: R) -> Self {
+        Self {
+            inner,
+            hasher: Sha256State::new(),
+        }
+    }
+
+    fn finish(self) -> ([u8; 32], u64) {
+        self.hasher.finish()
+    }
+}
+
 impl<R: Read> Read for Sha256Reader<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let n = self.inner.read(buf)?;
         if n > 0 {
-            self.update(&buf[..n]);
+            self.hasher.update(&buf[..n]);
         }
         Ok(n)
+    }
+}
+
+struct Sha256Writer<W> {
+    inner: W,
+    hasher: Sha256State,
+}
+
+impl<W: Write> Sha256Writer<W> {
+    fn new(inner: W) -> Self {
+        Self {
+            inner,
+            hasher: Sha256State::new(),
+        }
+    }
+
+    fn into_inner_and_sha(self) -> (W, [u8; 32], u64) {
+        let (sha, len) = self.hasher.finish();
+        (self.inner, sha, len)
+    }
+}
+
+impl<W: Write> Write for Sha256Writer<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        if n > 0 {
+            self.hasher.update(&buf[..n]);
+        }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
     }
 }
 
@@ -1033,34 +1768,59 @@ fn sha256_compress(state: &mut [u32; 8], chunk: &[u8]) {
     state[7] = state[7].wrapping_add(h);
 }
 
-fn sha256_file_streaming(path: &Path, cancel: &Cancel) -> Result<([u8; 32], u64), DiskIndexError> {
-    let f = File::open(path)?;
-    let mut r = Sha256Reader::new(BufReader::with_capacity(256 * 1024, f));
-    let mut buf = [0u8; 64 * 1024];
-    loop {
+fn sha256_pinned_file(
+    file: &File,
+    expected_len: u64,
+    cancel: &Cancel,
+) -> Result<[u8; 32], DiskIndexError> {
+    let mut hasher = Sha256State::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut off = 0u64;
+    while off < expected_len {
         if cancel.check().is_err() {
             return Err(DiskIndexError::Cancelled);
         }
-        let n = r.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
+        let take = ((expected_len - off) as usize).min(buf.len());
+        read_exact_at(file, off, &mut buf[..take])?;
+        hasher.update(&buf[..take]);
+        off += take as u64;
     }
-    Ok(r.finish())
+    Ok(hasher.finish().0)
 }
 
-/// Fast single-record visitor used during disk index build to extract the compact 64-byte
+fn unescape_tag_value(raw: &[u8]) -> Option<String> {
+    if !raw.contains(&b'\\') {
+        return std::str::from_utf8(raw).ok().map(ToOwned::to_owned);
+    }
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == b'\\' && i + 1 < raw.len() && (raw[i + 1] == b'\\' || raw[i + 1] == b'"') {
+            out.push(raw[i + 1]);
+            i += 2;
+        } else {
+            out.push(raw[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Fast single-record visitor used during disk index build to extract the compact 80-byte
 /// metadata summary + mainline position postings without allocating `Game` trees.
 struct RecordIndexer<'a> {
     game_id: u64,
     max_plies: usize,
+    parse_mode: ParseMode,
+    dup_policy: DuplicateTagPolicy,
+    variant_mode: VariantMode,
     null_move_policy: pgnvault_core::policy::NullMovePolicy,
     suffix_policy: SuffixPolicy,
     board: Board,
     board_ready: bool,
-    fen_buf: String,
-    variant_c960: Option<bool>,
-    flags: u16,
+    fen_buf: Option<String>,
+    variant_tag: Option<String>,
+    flags: u32,
     plies: u16,
     year: u16,
     month: u8,
@@ -1072,12 +1832,27 @@ struct RecordIndexer<'a> {
     black_hash: u64,
     event_hash: u64,
     site_hash: u64,
-    result_code: u8,
+    result_tag: Option<String>,
+    movetext_term: Option<GameTermination>,
+    seen_mask: u32,
     rav_depth: usize,
     postings: &'a mut Vec<Posting>,
     pending_key: Option<u64>,
     failed: bool,
 }
+
+const SEEN_WHITE: u32 = 1 << 0;
+const SEEN_BLACK: u32 = 1 << 1;
+const SEEN_EVENT: u32 = 1 << 2;
+const SEEN_SITE: u32 = 1 << 3;
+const SEEN_DATE: u32 = 1 << 4;
+const SEEN_WHITE_ELO: u32 = 1 << 5;
+const SEEN_BLACK_ELO: u32 = 1 << 6;
+const SEEN_ECO: u32 = 1 << 7;
+const SEEN_RESULT: u32 = 1 << 8;
+const SEEN_FEN: u32 = 1 << 9;
+const SEEN_VARIANT: u32 = 1 << 10;
+const SEEN_KIND: u32 = 1 << 11;
 
 impl<'a> RecordIndexer<'a> {
     fn new(
@@ -1089,13 +1864,21 @@ impl<'a> RecordIndexer<'a> {
         Self {
             game_id,
             max_plies,
+            parse_mode: config.parse_options.parse_mode,
+            dup_policy: config.parse_options.duplicate_tag_policy,
+            variant_mode: config.variant_mode,
             null_move_policy: config.null_move_policy,
             suffix_policy: config.suffix_policy,
             board: Board::startpos(),
             board_ready: false,
-            fen_buf: String::new(),
-            variant_c960: None,
-            flags: FLAG_ECO_EXACT | FLAG_ELO_EXACT | FLAG_RESULT_EXACT | FLAG_DATE_EXACT,
+            fen_buf: None,
+            variant_tag: None,
+            flags: FLAG_ECO_EXACT
+                | FLAG_WHITE_ELO_EXACT
+                | FLAG_BLACK_ELO_EXACT
+                | FLAG_RESULT_EXACT
+                | FLAG_DATE_EXACT
+                | FLAG_RECORD_KIND_EXACT,
             plies: 0,
             year: 0,
             month: 0,
@@ -1107,7 +1890,9 @@ impl<'a> RecordIndexer<'a> {
             black_hash: 0,
             event_hash: 0,
             site_hash: 0,
-            result_code: 0,
+            result_tag: None,
+            movetext_term: None,
+            seen_mask: 0,
             rav_depth: 0,
             postings,
             pending_key: None,
@@ -1115,37 +1900,67 @@ impl<'a> RecordIndexer<'a> {
         }
     }
 
+    fn mark_non_exact(&mut self, clear_exact_bit: u32) {
+        self.flags &= !clear_exact_bit;
+        self.flags |= FLAG_HAS_NON_EXACT;
+    }
+
+    /// Check duplicate tag policy for `bit`. Returns `false` if this tag should be ignored (`FirstWins`).
+    fn accept_tag(&mut self, bit: u32, clear_exact_bit: u32) -> bool {
+        if (self.seen_mask & bit) != 0 {
+            match self.dup_policy {
+                DuplicateTagPolicy::FirstWins => return false,
+                DuplicateTagPolicy::LastWins => return true,
+                DuplicateTagPolicy::ErrorOnDuplicate => {
+                    self.mark_non_exact(clear_exact_bit);
+                    return false;
+                }
+            }
+        }
+        self.seen_mask |= bit;
+        true
+    }
+
     fn ensure_board(&mut self) {
         if self.board_ready {
             return;
         }
         self.board_ready = true;
-        if !self.fen_buf.is_empty() {
+        if let Some(ref fen_str) = self.fen_buf {
             self.flags |= FLAG_CUSTOM_START;
-            let var = match self.variant_c960 {
-                Some(true) => Variant::Chess960,
-                Some(false) => Variant::Standard,
-                None => gigachess::fen::parse_fen(&self.fen_buf)
-                    .map(|b| {
-                        if b.is_chess960() {
-                            Variant::Chess960
-                        } else {
-                            Variant::Standard
-                        }
-                    })
-                    .unwrap_or(Variant::Standard),
+            let var = match self.variant_mode {
+                VariantMode::Standard => Variant::Standard,
+                VariantMode::Chess960 => Variant::Chess960,
+                VariantMode::AutoFromTag => {
+                    let tag_c960 = self.variant_tag.as_deref().is_some_and(|v| {
+                        let lo = v.to_ascii_lowercase();
+                        lo.contains("960") || lo.contains("fischer")
+                    });
+                    let fen_c960 = fen_str.split_whitespace().nth(2).is_some_and(|c| {
+                        c.bytes().any(|b| {
+                            matches!(b, b'A'..=b'H' | b'a'..=b'h')
+                                && !matches!(b, b'K' | b'Q' | b'k' | b'q')
+                        })
+                    });
+                    if tag_c960 || fen_c960 {
+                        Variant::Chess960
+                    } else {
+                        Variant::Standard
+                    }
+                }
             };
-            if let Ok(b) = gigachess::fen::parse_fen_with_variant(&self.fen_buf, var) {
+            if let Ok(b) = gigachess::fen::parse_fen_with_variant(fen_str, var) {
                 self.board = b;
             } else {
                 self.failed = true;
+                self.flags |= FLAG_HAS_NON_EXACT;
                 return;
             }
         }
         self.pending_key = Some(position_key_from_board(&self.board));
     }
 
-    fn finish(mut self, pgn_offset: u64, pgn_len: u32) -> DiskRecordEntry {
+    fn finish(mut self, pgn_offset: u64, pgn_len: u32, pgn_slice_hash: u64) -> DiskRecordEntry {
         if !self.failed
             && let Some(key) = self.pending_key.take()
             && (self.max_plies == 0 || (self.plies as usize) <= self.max_plies)
@@ -1156,10 +1971,25 @@ impl<'a> RecordIndexer<'a> {
                 move_word: END_MOVE_WORD,
             });
         }
+
+        // Resolve authoritative result matching `record_map::resolve_authoritative_result`
+        let result_code = resolve_result_code(
+            self.result_tag.as_deref(),
+            self.movetext_term,
+            self.parse_mode,
+        );
+        let final_code = match result_code {
+            Some(c) => c,
+            None => {
+                self.mark_non_exact(FLAG_RESULT_EXACT);
+                0
+            }
+        };
+
         DiskRecordEntry {
             pgn_offset,
             pgn_len,
-            flags: (self.flags & !0x07) | (u16::from(self.result_code) & 0x07),
+            flags: (self.flags & !0x07) | (u32::from(final_code) & 0x07),
             mainline_plies: self.plies,
             year: self.year,
             month: self.month,
@@ -1171,18 +2001,58 @@ impl<'a> RecordIndexer<'a> {
             black_hash: self.black_hash,
             event_hash: self.event_hash,
             site_hash: self.site_hash,
+            pgn_slice_hash,
         }
     }
 }
 
-fn parse_result_code(raw: &str) -> u8 {
-    match raw.trim() {
-        "1-0" => 1,
-        "0-1" => 2,
-        "1/2-1/2" => 3,
-        "*" => 4,
-        "0-0" => 5,
-        _ => 0,
+/// Returns `Some(0..=5)` when result is exact (0=Missing, 1=WhiteWin, 2=BlackWin, 3=Draw,
+/// 4=Unfinished, 5=BothLost), or `None` when undecodable/contradictory (must fall back).
+fn resolve_result_code(
+    raw_tag: Option<&str>,
+    movetext_term: Option<GameTermination>,
+    mode: ParseMode,
+) -> Option<u8> {
+    let term_code = movetext_term.map(|m| match m {
+        GameTermination::WhiteWins => 1u8,
+        GameTermination::BlackWins => 2u8,
+        GameTermination::Draw => 3u8,
+        GameTermination::Star => 4u8,
+    });
+    let tag_code = match raw_tag.map(str::trim).filter(|s| !s.is_empty()) {
+        None | Some("?") => Ok(0u8),
+        Some("1-0") => Ok(1u8),
+        Some("0-1") => Ok(2u8),
+        Some("1/2-1/2") => Ok(3u8),
+        Some("*") => Ok(4u8),
+        Some("0-0") => Ok(5u8),
+        Some(_) => Err(()),
+    };
+    match (tag_code, term_code) {
+        (Ok(0), None) => Some(0),
+        (Ok(0), Some(m)) => Some(m),
+        (Ok(t), None) => Some(t),
+        (Ok(t), Some(m)) => {
+            if t == m {
+                Some(t)
+            } else if t == 5 && m == 4 {
+                Some(5)
+            } else if mode == ParseMode::Strict {
+                None
+            } else if m != 4 {
+                Some(m)
+            } else {
+                Some(t)
+            }
+        }
+        (Err(()), Some(m)) => {
+            if mode == ParseMode::Strict {
+                None
+            } else {
+                Some(m)
+            }
+        }
+        (Err(()), None) => None,
     }
 }
 
@@ -1195,6 +2065,7 @@ fn parse_date_compact(raw: &str) -> (u16, u8, u8) {
     let year = parts
         .next()
         .and_then(|s| s.parse::<u16>().ok())
+        .filter(|&y| y > 0)
         .unwrap_or(0);
     if year == 0 {
         return (0, 0, 0);
@@ -1213,106 +2084,128 @@ fn parse_date_compact(raw: &str) -> (u16, u8, u8) {
     } else {
         0
     };
-    (year, month, day)
+    let cand = PartialDate {
+        year,
+        month: (month > 0).then_some(month),
+        day: (day > 0).then_some(day),
+    };
+    if cand.valid() {
+        (year, month, day)
+    } else {
+        (0, 0, 0)
+    }
 }
 
 impl PgnVisitor for RecordIndexer<'_> {
     fn tag(&mut self, name: &[u8], raw_value: &[u8]) -> std::ops::ControlFlow<()> {
-        let Ok(val) = std::str::from_utf8(raw_value) else {
+        let Some(val) = unescape_tag_value(raw_value) else {
+            self.flags |= FLAG_HAS_NON_EXACT;
             return std::ops::ControlFlow::Continue(());
         };
         match name {
-            b"White" => self.white_hash = text_prefilter_hash(val),
-            b"Black" => self.black_hash = text_prefilter_hash(val),
-            b"Event" => self.event_hash = text_prefilter_hash(val),
-            b"Site" => self.site_hash = text_prefilter_hash(val),
+            b"White" => {
+                if self.accept_tag(SEEN_WHITE, 0) {
+                    self.white_hash = str_text_prefilter_hash(&val);
+                }
+            }
+            b"Black" => {
+                if self.accept_tag(SEEN_BLACK, 0) {
+                    self.black_hash = str_text_prefilter_hash(&val);
+                }
+            }
+            b"Event" => {
+                if self.accept_tag(SEEN_EVENT, 0) {
+                    self.event_hash = str_text_prefilter_hash(&val);
+                }
+            }
+            b"Site" => {
+                if self.accept_tag(SEEN_SITE, 0) {
+                    self.site_hash = str_text_prefilter_hash(&val);
+                }
+            }
             b"Date" => {
-                let (y, m, d) = parse_date_compact(val);
-                if y > 0 {
-                    let cand = PartialDate {
-                        year: y,
-                        month: (m > 0).then_some(m),
-                        day: (d > 0).then_some(d),
-                    };
-                    if cand.valid() {
-                        self.year = y;
-                        self.month = m;
-                        self.day = d;
-                    } else {
-                        self.year = 0;
-                        self.month = 0;
-                        self.day = 0;
-                        self.flags &= !FLAG_DATE_EXACT;
-                    }
-                } else {
-                    self.year = 0;
-                    self.month = 0;
-                    self.day = 0;
+                if self.accept_tag(SEEN_DATE, FLAG_DATE_EXACT) {
+                    let (y, m, d) = parse_date_compact(&val);
+                    self.year = y;
+                    self.month = m;
+                    self.day = d;
                 }
             }
             b"WhiteElo" => {
-                let t = val.trim();
-                if t.is_empty() || t == "?" || t == "-" || t == "0" {
-                    self.white_elo = 0;
-                } else if let Ok(v) = t.parse::<u32>() {
-                    self.white_elo = v;
-                } else {
-                    self.white_elo = 0;
-                    self.flags &= !FLAG_ELO_EXACT;
+                if self.accept_tag(SEEN_WHITE_ELO, FLAG_WHITE_ELO_EXACT) {
+                    let t = val.trim();
+                    if t.is_empty() || t == "?" || t == "-" || t == "0" {
+                        self.white_elo = 0;
+                    } else if let Ok(v) = t.parse::<u32>()
+                        && v > 0
+                    {
+                        self.white_elo = v;
+                    } else {
+                        self.white_elo = 0;
+                        self.mark_non_exact(FLAG_WHITE_ELO_EXACT);
+                    }
                 }
             }
             b"BlackElo" => {
-                let t = val.trim();
-                if t.is_empty() || t == "?" || t == "-" || t == "0" {
-                    self.black_elo = 0;
-                } else if let Ok(v) = t.parse::<u32>() {
-                    self.black_elo = v;
-                } else {
-                    self.black_elo = 0;
-                    self.flags &= !FLAG_ELO_EXACT;
+                if self.accept_tag(SEEN_BLACK_ELO, FLAG_BLACK_ELO_EXACT) {
+                    let t = val.trim();
+                    if t.is_empty() || t == "?" || t == "-" || t == "0" {
+                        self.black_elo = 0;
+                    } else if let Ok(v) = t.parse::<u32>()
+                        && v > 0
+                    {
+                        self.black_elo = v;
+                    } else {
+                        self.black_elo = 0;
+                        self.mark_non_exact(FLAG_BLACK_ELO_EXACT);
+                    }
                 }
             }
             b"ECO" => {
-                let t = val.trim().as_bytes();
-                if t.is_empty() || t == b"?" {
-                    self.eco = [0; 4];
-                    self.flags &= !FLAG_HAS_ECO;
-                    self.flags |= FLAG_ECO_EXACT;
-                } else if t.len() <= 3 && t.is_ascii() {
-                    self.eco = [0; 4];
-                    self.eco[0] = t.len() as u8;
-                    self.eco[1..1 + t.len()].copy_from_slice(t);
-                    self.flags |= FLAG_HAS_ECO | FLAG_ECO_EXACT;
-                } else {
-                    let n = t.len().min(3);
-                    self.eco = [0; 4];
-                    self.eco[0] = n as u8;
-                    self.eco[1..1 + n].copy_from_slice(&t[..n]);
-                    self.flags |= FLAG_HAS_ECO;
-                    self.flags &= !FLAG_ECO_EXACT;
+                if self.accept_tag(SEEN_ECO, FLAG_ECO_EXACT) {
+                    // Matches `record_map::non_empty_opt`: empty string is Missing;
+                    // verbatim ASCII up to 3 bytes (including `"?"`) is stored exact;
+                    // longer or non-ASCII ECO clears FLAG_ECO_EXACT for authoritative fallback.
+                    let b = val.as_bytes();
+                    if b.is_empty() {
+                        self.eco = [0; 4];
+                        self.flags &= !FLAG_HAS_ECO;
+                    } else if b.len() <= 3 && b.is_ascii() {
+                        self.eco = [0; 4];
+                        self.eco[0] = b.len() as u8;
+                        self.eco[1..1 + b.len()].copy_from_slice(b);
+                        self.flags |= FLAG_HAS_ECO;
+                    } else {
+                        self.eco = [0; 4];
+                        self.flags |= FLAG_HAS_ECO;
+                        self.mark_non_exact(FLAG_ECO_EXACT);
+                    }
                 }
             }
             b"Result" => {
-                let t = val.trim();
-                let c = parse_result_code(t);
-                if c != 0 {
-                    self.result_code = c;
-                } else if !t.is_empty() && t != "?" {
-                    self.flags &= !FLAG_RESULT_EXACT;
+                if self.accept_tag(SEEN_RESULT, FLAG_RESULT_EXACT) {
+                    self.result_tag = Some(val);
                 }
             }
             b"FEN" => {
-                self.fen_buf.clear();
-                self.fen_buf.push_str(val);
+                if self.accept_tag(SEEN_FEN, 0) {
+                    self.fen_buf = Some(val);
+                }
             }
             b"Variant" => {
-                self.variant_c960 = Some(matches!(
-                    val.trim(),
-                    "Chess960" | "Fischerandom" | "Fischer Random"
-                ));
+                if self.accept_tag(SEEN_VARIANT, 0) {
+                    self.variant_tag = Some(val);
+                }
             }
-            b"PgnVaultRecordKind" if val.trim() == "Analysis" => {
-                self.flags |= FLAG_IS_ANALYSIS;
+            b"PgnVaultRecordKind" if self.accept_tag(SEEN_KIND, FLAG_RECORD_KIND_EXACT) => {
+                let t = val.trim();
+                if t.eq_ignore_ascii_case("analysis") {
+                    self.flags |= FLAG_IS_ANALYSIS;
+                } else if t.eq_ignore_ascii_case("game") {
+                    self.flags &= !FLAG_IS_ANALYSIS;
+                } else {
+                    self.mark_non_exact(FLAG_RECORD_KIND_EXACT);
+                }
             }
             _ => {}
         }
@@ -1359,6 +2252,7 @@ impl PgnVisitor for RecordIndexer<'_> {
             }
             Err(_) => {
                 self.failed = true;
+                self.flags |= FLAG_HAS_NON_EXACT;
                 self.pending_key = None;
             }
         }
@@ -1391,15 +2285,8 @@ impl PgnVisitor for RecordIndexer<'_> {
     }
 
     fn end_game(&mut self, _id: RecordId, status: RecordStatus) -> std::ops::ControlFlow<()> {
-        if self.result_code == 0
-            && let RecordStatus::Terminated(m) | RecordStatus::RecoveredWithErrors(Some(m)) = status
-        {
-            self.result_code = match m {
-                pgnvault_core::policy::GameTermination::WhiteWins => 1,
-                pgnvault_core::policy::GameTermination::BlackWins => 2,
-                pgnvault_core::policy::GameTermination::Draw => 3,
-                pgnvault_core::policy::GameTermination::Star => 4,
-            };
+        if let RecordStatus::Terminated(m) | RecordStatus::RecoveredWithErrors(Some(m)) = status {
+            self.movetext_term = Some(m);
         }
         std::ops::ControlFlow::Continue(())
     }
@@ -1407,7 +2294,6 @@ impl PgnVisitor for RecordIndexer<'_> {
 
 fn spill_compressed_run(postings: &mut Vec<Posting>, run_path: &Path) -> io::Result<u64> {
     postings.sort_unstable();
-    // Deduplicate repeated visits to the exact same position within the same game (keep first move).
     postings.dedup_by(|b, a| a.pos_key == b.pos_key && a.game_id == b.game_id);
     let f = File::create(run_path)?;
     let mut bw = PostingBlockWriter::new(BufWriter::with_capacity(128 * 1024, f));
@@ -1419,8 +2305,8 @@ fn spill_compressed_run(postings: &mut Vec<Posting>, run_path: &Path) -> io::Res
     Ok(bytes_written)
 }
 
-/// Build a disposable, authenticated disk-backed sidecar index (`PVIDX001`) directly
-/// from an original immutable `.pgn` file using bounded memory and bounded scratch disk.
+/// Build a disposable, end-to-end SHA-256-authenticated disk-backed sidecar index (`PVIDX002`)
+/// directly from an original immutable `.pgn` file using bounded memory and bounded scratch disk.
 pub fn build_disk_index(
     pgn_path: &Path,
     sidecar_path: &Path,
@@ -1465,6 +2351,11 @@ fn build_disk_index_inner(
     let mut rec_writer = BufWriter::with_capacity(256 * 1024, File::create(&records_tmp)?);
 
     let chunk_limit = config.chunk_postings_limit.max(65_536);
+    let max_rec_budget = config
+        .replay_config
+        .parse_options
+        .budget
+        .max_working_memory_bytes as u64;
     let mut postings_buf: Vec<Posting> = Vec::with_capacity(chunk_limit.min(512_000));
     let mut run_paths: Vec<PathBuf> = Vec::new();
     let mut run_scratch_bytes = 0u64;
@@ -1472,10 +2363,11 @@ fn build_disk_index_inner(
 
     let mut record_count = 0u64;
     let mut custom_start_count = 0u64;
+    let mut max_record_bytes = 0u64;
     let mut parse_err: Option<DiskIndexError> = None;
 
     let mut scan_opts = config.replay_config.parse_options.clone();
-    scan_opts.parse_mode = pgnvault_core::policy::ParseMode::Tolerant;
+    scan_opts.parse_mode = ParseMode::Tolerant;
 
     let _report = scan_partition_reader_with_observer(
         &mut sha_reader,
@@ -1487,6 +2379,14 @@ fn build_disk_index_inner(
             }
             let off = span.trimmed_range.start;
             let len = rec_slice.len();
+            if len as u64 > max_rec_budget || len > u32::MAX as usize {
+                parse_err = Some(DiskIndexError::Corrupt(format!(
+                    "record {record_count} length {len} exceeds max_record_bytes budget {max_rec_budget}"
+                )));
+                return std::ops::ControlFlow::Break(());
+            }
+            let slice_hash = fnv1a_64(rec_slice);
+            max_record_bytes = max_record_bytes.max(len as u64);
 
             let gid = record_count;
             let mut indexer = RecordIndexer::new(
@@ -1496,7 +2396,7 @@ fn build_disk_index_inner(
                 &mut postings_buf,
             );
             let _ = visit_pgn_bytes(rec_slice, &scan_opts, &mut indexer);
-            let entry = indexer.finish(off, len as u32);
+            let entry = indexer.finish(off, len as u32, slice_hash);
             if (entry.flags & FLAG_CUSTOM_START) != 0 {
                 custom_start_count += 1;
             }
@@ -1530,40 +2430,34 @@ fn build_disk_index_inner(
     rec_writer.flush()?;
     drop(rec_writer);
 
-    // Drain any remaining source bytes (trailing whitespace/BOM/comments) into SHA-256
     let mut drain = [0u8; 16 * 1024];
     while sha_reader.read(&mut drain)? > 0 {}
     let (source_sha256, source_len) = sha_reader.finish();
 
-    // Flush final in-memory postings run if non-empty and we already spilled, OR keep in-memory
-    // directly for fast single-run write when dataset fits in one chunk!
     let mut peak_scratch_bytes = rec_scratch_bytes + run_scratch_bytes;
     let runs_merged;
 
-    // Write the final single sidecar file atomically in one sequential pass (Coxswain pattern):
-    // [128B placeholder header] -> [records] -> [postings (streamed from k-way merge)] -> [blocks] -> [hot tree] -> [END_MAGIC]
-    let tmp_out = sidecar_path.with_extension("pvidx.tmp");
-    let out_file = File::create(&tmp_out)?;
-    let mut out = BufWriter::with_capacity(256 * 1024, out_file);
-    out.write_all(&[0u8; HEADER_LEN])?;
+    let pid = std::process::id();
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_out = sidecar_path.with_extension(format!("pvidx.tmp.{pid}.{nonce}"));
+    let mut raw_out = File::create(&tmp_out)?;
+    raw_out.write_all(&[0u8; HEADER_LEN])?;
+
+    // Stream ALL payload bytes [HEADER_LEN..EOF] through Sha256Writer in one sequential pass.
+    let mut payload_writer = Sha256Writer::new(BufWriter::with_capacity(256 * 1024, raw_out));
 
     let records_offset = HEADER_LEN as u64;
-    {
-        let mut rf = BufReader::with_capacity(256 * 1024, File::open(&records_tmp)?);
-        io::copy(&mut rf, &mut out)?;
-    }
-
-    // Read lightweight per-game (result_code, year, max_elo) only if hot tree is enabled?
-    // Even better: stream records.bin via Seek only for hot-tree accumulation? No: at 10M games,
-    // 10M * 8 B = 80 MB if packed into u64 `(result:3 | year:14 | avg_elo:14)`. That's tiny (80 MB at 10M, 8 MB at 1M)
-    // and allows O(1) hot opening tree aggregation during the single merge pass!
     let mut compact_stats: Vec<u32> = Vec::with_capacity(record_count as usize);
     {
         let mut rf = BufReader::with_capacity(256 * 1024, File::open(&records_tmp)?);
         let mut rbuf = [0u8; RECORD_STRIDE];
         for _ in 0..record_count {
             rf.read_exact(&mut rbuf)?;
-            let e = DiskRecordEntry::decode(&rbuf);
+            payload_writer.write_all(&rbuf)?;
+            let e = DiskRecordEntry::decode_unchecked(&rbuf);
             let elo = match (e.white_elo > 0, e.black_elo > 0) {
                 (true, true) => ((e.white_elo + e.black_elo) / 2).min(8191),
                 (true, false) => e.white_elo.min(8191),
@@ -1575,20 +2469,17 @@ fn build_disk_index_inner(
             compact_stats.push(packed);
         }
     }
-    // Done with records_tmp; delete immediately to minimize peak scratch disk!
     let _ = fs::remove_file(&records_tmp);
 
     let postings_offset = records_offset + record_count * RECORD_STRIDE as u64;
     let hot_thresh = config.hot_tree_threshold.max(1) as u32;
     let mut hot_tree: Vec<HotTreeEntry> = Vec::new();
 
-    // Helper to flush one position key's group into hot_tree if games >= hot_thresh
     let flush_pos_group =
         |pos_key: u64, group: &[(u64, u16)], stats: &[u32], hot_tree: &mut Vec<HotTreeEntry>| {
             if (group.len() as u32) < hot_thresh {
                 return;
             }
-            // Aggregate per move_word (group is small-cardinality moves)
             let mut by_move: Vec<(u16, HotTreeEntry)> = Vec::new();
             let mut total = HotTreeEntry {
                 pos_key,
@@ -1668,7 +2559,7 @@ fn build_disk_index_inner(
             hot_tree.push(total);
         };
 
-    let mut bw = PostingBlockWriter::new(out);
+    let mut bw = PostingBlockWriter::new(payload_writer);
     let mut cur_key: Option<u64> = None;
     let mut cur_group: Vec<(u64, u16)> = Vec::new();
     let mut last_emitted: Option<(u64, u64)> = None;
@@ -1742,22 +2633,24 @@ fn build_disk_index_inner(
         flush_pos_group(k, &cur_group, &compact_stats, &mut hot_tree);
     }
 
-    let (mut out, blocks, postings_bytes, total_postings) = bw.finish()?;
+    let (mut payload_writer, blocks, postings_bytes, total_postings) = bw.finish()?;
     let blocks_offset = postings_offset + postings_bytes;
     for &(first_key, rel_off) in &blocks {
-        out.write_all(&first_key.to_le_bytes())?;
-        out.write_all(&rel_off.to_le_bytes())?;
+        payload_writer.write_all(&first_key.to_le_bytes())?;
+        payload_writer.write_all(&rel_off.to_le_bytes())?;
     }
     let tree_offset = blocks_offset + (blocks.len() as u64) * (BLOCK_INDEX_STRIDE as u64);
     for e in &hot_tree {
-        out.write_all(&e.encode())?;
+        payload_writer.write_all(&e.encode())?;
     }
-    out.write_all(&END_MAGIC)?;
-    out.flush()?;
+    payload_writer.write_all(&END_MAGIC)?;
+    payload_writer.flush()?;
 
-    let mut raw_file = out
+    let (buf_writer, payload_sha256, payload_len) = payload_writer.into_inner_and_sha();
+    let mut raw_file = buf_writer
         .into_inner()
         .map_err(|e| DiskIndexError::Io(e.to_string()))?;
+    let total_file_len = HEADER_LEN as u64 + payload_len;
     let header = IndexHeader {
         format_version: FORMAT_VERSION,
         max_position_plies: config.max_position_plies,
@@ -1772,14 +2665,28 @@ fn build_disk_index_inner(
         tree_offset,
         tree_count: hot_tree.len() as u64,
         custom_start_count,
+        config_fingerprint: replay_config_fingerprint(&config.replay_config),
+        payload_sha256,
+        total_file_len,
+        max_record_bytes,
+        total_postings,
     };
     raw_file.seek(SeekFrom::Start(0))?;
     raw_file.write_all(&header.encode())?;
     raw_file.sync_all()?;
     let index_bytes = raw_file.metadata()?.len();
+    debug_assert_eq!(index_bytes, total_file_len);
     drop(raw_file);
 
-    fs::rename(&tmp_out, sidecar_path)?;
+    // Atomic replacement (on Windows, remove existing destination first if present)
+    #[cfg(windows)]
+    if sidecar_path.exists() {
+        let _ = fs::remove_file(sidecar_path);
+    }
+    fs::rename(&tmp_out, sidecar_path).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp_out);
+    })?;
+    sync_parent_dir(sidecar_path);
 
     Ok(DiskIndexBuildStats {
         records: record_count,
@@ -1791,77 +2698,318 @@ fn build_disk_index_inner(
         index_bytes,
         source_bytes: source_len,
         source_sha256,
+        payload_sha256,
     })
 }
 
-/// Bounded-memory, disk-indexed ChessDB database backed by an original immutable `.pgn`
-/// file and a disposable, cryptographically verified `PVIDX001` sidecar index.
+/// Verified per-section in-memory integrity seals built during `open()`'s single-pass SHA-256
+/// verification. Consumes < 50 KiB RAM at 1M games and prevents post-open in-place tampering.
+#[derive(Debug)]
+struct SidecarIntegritySeals {
+    record_chunk_hashes: Vec<u64>,
+    posting_block_hashes: Vec<u64>,
+    block_dir_chunk_hashes: Vec<u64>,
+    tree_chunk_hashes: Vec<u64>,
+}
+
+/// Single-pass end-to-end verification of the entire sidecar payload `[HEADER_LEN..EOF]`:
+/// verifies SHA-256 over every byte, trailing `END_MAGIC`, every record offset/len/budget,
+/// every posting block header/checksum/bounds, every block directory entry, and monotonic keys.
+fn verify_sidecar_payload_and_build_seals(
+    sf: &File,
+    header: &IndexHeader,
+    cancel: &Cancel,
+) -> Result<SidecarIntegritySeals, DiskIndexError> {
+    let mut sha = Sha256State::new();
+
+    // 1. Records section: validate every DiskRecordEntry and hash each RECORD_CHUNK_LEN chunk
+    let rec_chunks = (header.record_count as usize).div_ceil(RECORD_CHUNK_LEN);
+    let mut record_chunk_hashes = Vec::with_capacity(rec_chunks);
+    let mut rec_buf = vec![0u8; RECORD_CHUNK_LEN * RECORD_STRIDE];
+    let mut off = header.records_offset;
+    let mut remaining_recs = header.record_count;
+    while remaining_recs > 0 {
+        if cancel.check().is_err() {
+            return Err(DiskIndexError::Cancelled);
+        }
+        let take = (remaining_recs as usize).min(RECORD_CHUNK_LEN);
+        let bytes = take * RECORD_STRIDE;
+        let slice = &mut rec_buf[..bytes];
+        read_exact_at(sf, off, slice)?;
+        sha.update(slice);
+        record_chunk_hashes.push(fnv1a_64(slice));
+        for i in 0..take {
+            let _ = DiskRecordEntry::decode_checked(
+                &slice[i * RECORD_STRIDE..(i + 1) * RECORD_STRIDE],
+                header.source_len,
+                header.max_record_bytes,
+            )?;
+        }
+        off += bytes as u64;
+        remaining_recs -= take as u64;
+    }
+    debug_assert_eq!(off, header.postings_offset);
+
+    // 2. Postings section: validate every block header, payload bounds, checksum, and block count
+    let mut posting_block_hashes = Vec::with_capacity(header.block_count as usize);
+    let mut expected_block_rel_offs = Vec::with_capacity(header.block_count as usize);
+    let mut payload_buf = Vec::new();
+    let mut blk_hdr = [0u8; POSTING_BLOCK_HEADER_LEN];
+    let mut total_postings_seen = 0u64;
+    for _ in 0..header.block_count {
+        if cancel.check().is_err() {
+            return Err(DiskIndexError::Cancelled);
+        }
+        if off
+            .checked_add(POSTING_BLOCK_HEADER_LEN as u64)
+            .is_none_or(|e| e > header.blocks_offset)
+        {
+            return Err(DiskIndexError::Corrupt(
+                "posting block header overflows postings section".into(),
+            ));
+        }
+        expected_block_rel_offs.push(off - header.postings_offset);
+        read_exact_at(sf, off, &mut blk_hdr)?;
+        sha.update(&blk_hdr);
+        let payload_len = u32::from_le_bytes(blk_hdr[0..4].try_into().unwrap()) as usize;
+        let count = u32::from_le_bytes(blk_hdr[4..8].try_into().unwrap()) as usize;
+        let block_hash = u64::from_le_bytes(blk_hdr[8..16].try_into().unwrap());
+        if count == 0 || count > BLOCK_ENTRIES || payload_len > MAX_POSTING_BLOCK_PAYLOAD {
+            return Err(DiskIndexError::Corrupt(format!(
+                "invalid posting block bounds (count={count}, payload_len={payload_len})"
+            )));
+        }
+        off += POSTING_BLOCK_HEADER_LEN as u64;
+        if off
+            .checked_add(payload_len as u64)
+            .is_none_or(|e| e > header.blocks_offset)
+        {
+            return Err(DiskIndexError::Corrupt(
+                "posting block payload overflows postings section".into(),
+            ));
+        }
+        payload_buf.resize(payload_len, 0);
+        read_exact_at(sf, off, &mut payload_buf)?;
+        sha.update(&payload_buf);
+        if fnv1a_64(&payload_buf) != block_hash {
+            return Err(DiskIndexError::Corrupt(
+                "posting block checksum mismatch during open".into(),
+            ));
+        }
+        posting_block_hashes.push(block_hash);
+        total_postings_seen = total_postings_seen.saturating_add(count as u64);
+        off += payload_len as u64;
+    }
+    if off != header.blocks_offset {
+        return Err(DiskIndexError::Corrupt(format!(
+            "postings section end {off} does not match blocks_offset {}",
+            header.blocks_offset
+        )));
+    }
+    if total_postings_seen != header.total_postings {
+        return Err(DiskIndexError::Corrupt(format!(
+            "total_postings mismatch: scanned={total_postings_seen}, header={}",
+            header.total_postings
+        )));
+    }
+
+    // 3. Block directory section: validate monotonic first_key and exact rel_off match
+    let bd_chunks = (header.block_count as usize).div_ceil(BLOCK_DIR_CHUNK_LEN);
+    let mut block_dir_chunk_hashes = Vec::with_capacity(bd_chunks);
+    let mut bd_buf = vec![0u8; BLOCK_DIR_CHUNK_LEN * BLOCK_INDEX_STRIDE];
+    let mut blk_idx = 0usize;
+    let mut prev_first_key = 0u64;
+    let mut remaining_blks = header.block_count;
+    while remaining_blks > 0 {
+        if cancel.check().is_err() {
+            return Err(DiskIndexError::Cancelled);
+        }
+        let take = (remaining_blks as usize).min(BLOCK_DIR_CHUNK_LEN);
+        let bytes = take * BLOCK_INDEX_STRIDE;
+        let slice = &mut bd_buf[..bytes];
+        read_exact_at(sf, off, slice)?;
+        sha.update(slice);
+        block_dir_chunk_hashes.push(fnv1a_64(slice));
+        for i in 0..take {
+            let e = &slice[i * BLOCK_INDEX_STRIDE..(i + 1) * BLOCK_INDEX_STRIDE];
+            let fk = u64::from_le_bytes(e[0..8].try_into().unwrap());
+            let rel_off = u64::from_le_bytes(e[8..16].try_into().unwrap());
+            if blk_idx > 0 && fk < prev_first_key {
+                return Err(DiskIndexError::Corrupt(
+                    "block directory first_key not non-decreasing".into(),
+                ));
+            }
+            if rel_off != expected_block_rel_offs[blk_idx] {
+                return Err(DiskIndexError::Corrupt(format!(
+                    "block directory rel_off mismatch at block {blk_idx}"
+                )));
+            }
+            prev_first_key = fk;
+            blk_idx += 1;
+        }
+        off += bytes as u64;
+        remaining_blks -= take as u64;
+    }
+    debug_assert_eq!(off, header.tree_offset);
+
+    // 4. Hot opening tree section: validate monotonic pos_key and hash chunks
+    let tree_chunks = (header.tree_count as usize).div_ceil(TREE_CHUNK_LEN);
+    let mut tree_chunk_hashes = Vec::with_capacity(tree_chunks);
+    let mut tree_buf = vec![0u8; TREE_CHUNK_LEN * TREE_ENTRY_STRIDE];
+    let mut prev_tree_key = 0u64;
+    let mut tree_idx = 0u64;
+    let mut remaining_tree = header.tree_count;
+    while remaining_tree > 0 {
+        if cancel.check().is_err() {
+            return Err(DiskIndexError::Cancelled);
+        }
+        let take = (remaining_tree as usize).min(TREE_CHUNK_LEN);
+        let bytes = take * TREE_ENTRY_STRIDE;
+        let slice = &mut tree_buf[..bytes];
+        read_exact_at(sf, off, slice)?;
+        sha.update(slice);
+        tree_chunk_hashes.push(fnv1a_64(slice));
+        for i in 0..take {
+            let k = u64::from_le_bytes(
+                slice[i * TREE_ENTRY_STRIDE..i * TREE_ENTRY_STRIDE + 8]
+                    .try_into()
+                    .unwrap(),
+            );
+            if tree_idx > 0 && k < prev_tree_key {
+                return Err(DiskIndexError::Corrupt(
+                    "hot opening tree keys not non-decreasing".into(),
+                ));
+            }
+            prev_tree_key = k;
+            tree_idx += 1;
+        }
+        off += bytes as u64;
+        remaining_tree -= take as u64;
+    }
+
+    // 5. Trailing END_MAGIC sentinel & full payload SHA-256 verification
+    let mut end_buf = [0u8; 8];
+    read_exact_at(sf, off, &mut end_buf)?;
+    sha.update(&end_buf);
+    if end_buf != END_MAGIC {
+        return Err(DiskIndexError::Corrupt(
+            "missing trailing END_MAGIC sentinel".into(),
+        ));
+    }
+    let (actual_payload_sha, _) = sha.finish();
+    if actual_payload_sha != header.payload_sha256 {
+        return Err(DiskIndexError::Corrupt(
+            "sidecar payload SHA-256 mismatch".into(),
+        ));
+    }
+
+    Ok(SidecarIntegritySeals {
+        record_chunk_hashes,
+        posting_block_hashes,
+        block_dir_chunk_hashes,
+        tree_chunk_hashes,
+    })
+}
+
+/// Bounded-memory, disk-indexed ChessDB database backed by pinned open descriptors to an
+/// immutable `.pgn` file and a cryptographically verified `PVIDX002` sidecar index.
 #[derive(Clone, Debug)]
 pub struct DiskIndexedPgnDatabase {
     pgn_path: PathBuf,
     sidecar_path: PathBuf,
+    pgn_file: Arc<File>,
+    sidecar_file: Arc<File>,
     header: IndexHeader,
+    seals: Arc<SidecarIntegritySeals>,
     snapshot: Snapshot,
     replay_config: ReplayConfig,
 }
 
 impl DiskIndexedPgnDatabase {
-    /// Open an existing `.pgn` + sidecar pair with strict source SHA-256 & integrity verification.
-    /// Fails closed on missing, stale, truncated, or corrupted sidecars (no silent fallback).
+    /// Open an existing `.pgn` + sidecar pair with strict end-to-end payload SHA-256,
+    /// structural layout, `ReplayConfig` fingerprint, and source `.pgn` SHA-256 verification.
+    ///
+    /// Pins both open file descriptors so validated sessions never reopen by path (eliminating
+    /// TOCTOU and silent switching to modified/replaced files). Fails closed on missing,
+    /// stale, incompatible, truncated, or corrupted sidecars.
     pub fn open(
         pgn_path: impl AsRef<Path>,
         sidecar_path: impl AsRef<Path>,
         replay_config: ReplayConfig,
         cancel: &Cancel,
     ) -> Result<Self, DiskIndexError> {
+        if cancel.check().is_err() {
+            return Err(DiskIndexError::Cancelled);
+        }
         let pgn_path = pgn_path.as_ref().to_path_buf();
         let sidecar_path = sidecar_path.as_ref().to_path_buf();
-        if !sidecar_path.exists() {
-            return Err(DiskIndexError::Missing);
-        }
-        let mut sf = File::open(&sidecar_path)?;
-        let file_len = sf.metadata()?.len();
+
+        let sidecar_file = match File::open(&sidecar_path) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(DiskIndexError::Missing),
+            Err(e) => return Err(e.into()),
+        };
+        let file_len = sidecar_file.metadata()?.len();
         if file_len < (HEADER_LEN + END_MAGIC.len()) as u64 {
+            // Check legacy PVIDX001 prefix if at least 8 bytes exist
+            if file_len >= 8 {
+                let mut m = [0u8; 8];
+                read_exact_at(&sidecar_file, 0, &mut m)?;
+                if &m == b"PVIDX001" {
+                    return Err(DiskIndexError::UnsupportedVersion(1));
+                }
+            }
             return Err(DiskIndexError::Corrupt(
                 "sidecar shorter than header+footer".into(),
             ));
         }
+
         let mut hbuf = [0u8; HEADER_LEN];
-        sf.read_exact(&mut hbuf)?;
+        read_exact_at(&sidecar_file, 0, &mut hbuf)?;
         let header = IndexHeader::decode(&hbuf)?;
 
-        let mut end_buf = [0u8; 8];
-        sf.seek(SeekFrom::End(-8))?;
-        sf.read_exact(&mut end_buf)?;
-        if end_buf != END_MAGIC {
-            return Err(DiskIndexError::Corrupt(
-                "missing trailing END_MAGIC sentinel".into(),
-            ));
-        }
-        let expected_min_end = header
-            .tree_offset
-            .checked_add(header.tree_count.saturating_mul(TREE_ENTRY_STRIDE as u64))
-            .and_then(|v| v.checked_add(8))
-            .ok_or_else(|| DiskIndexError::Corrupt("section offset overflow".into()))?;
-        if expected_min_end != file_len {
-            return Err(DiskIndexError::Corrupt(format!(
-                "section layout mismatch: expected {expected_min_end} bytes, found {file_len}"
-            )));
+        let expected_cfg_fp = replay_config_fingerprint(&replay_config);
+        if header.config_fingerprint != expected_cfg_fp {
+            return Err(DiskIndexError::ConfigMismatch);
         }
 
-        // Verify source PGN length first, then full streaming SHA-256 digest
-        let actual_len = fs::metadata(&pgn_path)?.len();
+        header.validate_layout(
+            file_len,
+            replay_config.parse_options.budget.max_working_memory_bytes as u64,
+        )?;
+
+        // Open and verify source PGN on its pinned handle (zero TOCTOU)
+        let pgn_file = File::open(&pgn_path)?;
+        let actual_len = pgn_file.metadata()?.len();
         if actual_len != header.source_len {
             return Err(DiskIndexError::StaleSource {
                 expected_len: header.source_len,
                 actual_len,
             });
         }
-        let (actual_sha, _) = sha256_file_streaming(&pgn_path, cancel)?;
+
+        // Verify entire sidecar payload end-to-end (SHA-256 + bounds + per-chunk seals)
+        let seals = verify_sidecar_payload_and_build_seals(&sidecar_file, &header, cancel)?;
+
+        // Verify entire source PGN end-to-end on the pinned handle
+        let actual_sha = sha256_pinned_file(&pgn_file, actual_len, cancel)?;
         if actual_sha != header.source_sha256 {
             return Err(DiskIndexError::StaleSource {
                 expected_len: header.source_len,
                 actual_len,
+            });
+        }
+
+        // Re-check file lengths on pinned handles to catch concurrent in-place truncation during open
+        if sidecar_file.metadata()?.len() != header.total_file_len {
+            return Err(DiskIndexError::Corrupt(
+                "sidecar file length changed during open".into(),
+            ));
+        }
+        if pgn_file.metadata()?.len() != header.source_len {
+            return Err(DiskIndexError::StaleSource {
+                expected_len: header.source_len,
+                actual_len: pgn_file.metadata()?.len(),
             });
         }
 
@@ -1875,13 +3023,17 @@ impl DiskIndexedPgnDatabase {
         Ok(Self {
             pgn_path,
             sidecar_path,
+            pgn_file: Arc::new(pgn_file),
+            sidecar_file: Arc::new(sidecar_file),
             header,
+            seals: Arc::new(seals),
             snapshot,
             replay_config,
         })
     }
 
-    /// Open a verified sidecar index, or explicitly rebuild it atomically when missing/stale/corrupt.
+    /// Open a verified sidecar index, or explicitly rebuild it atomically when missing, stale,
+    /// config-mismatched, legacy-versioned, or corrupted.
     pub fn open_or_build(
         pgn_path: impl AsRef<Path>,
         sidecar_path: impl AsRef<Path>,
@@ -1895,6 +3047,7 @@ impl DiskIndexedPgnDatabase {
             Err(
                 DiskIndexError::Missing
                 | DiskIndexError::StaleSource { .. }
+                | DiskIndexError::ConfigMismatch
                 | DiskIndexError::Corrupt(_)
                 | DiskIndexError::UnsupportedVersion(_),
             ) => {
@@ -1935,28 +3088,83 @@ impl DiskIndexedPgnDatabase {
         self.header.source_sha256
     }
 
-    /// Look up pre-aggregated hot opening tree rows directly from the sidecar for `target`.
-    /// Returns `None` if `target` is below `hot_tree_threshold`.
+    pub fn payload_sha256(&self) -> [u8; 32] {
+        self.header.payload_sha256
+    }
+
+    fn verify_pinned_lengths(&self) -> Result<(), DiskIndexError> {
+        let sc_len = self.sidecar_file.metadata()?.len();
+        if sc_len != self.header.total_file_len {
+            return Err(DiskIndexError::Corrupt(format!(
+                "pinned sidecar length changed (expected {}, got {sc_len})",
+                self.header.total_file_len
+            )));
+        }
+        let pgn_len = self.pgn_file.metadata()?.len();
+        if pgn_len != self.header.source_len {
+            return Err(DiskIndexError::StaleSource {
+                expected_len: self.header.source_len,
+                actual_len: pgn_len,
+            });
+        }
+        Ok(())
+    }
+
+    fn read_verified_tree_chunk(&self, chunk_idx: usize) -> Result<Vec<u8>, DiskIndexError> {
+        let start = (chunk_idx * TREE_CHUNK_LEN) as u64;
+        let take = ((self.header.tree_count - start) as usize).min(TREE_CHUNK_LEN);
+        let bytes = take * TREE_ENTRY_STRIDE;
+        let mut buf = vec![0u8; bytes];
+        read_exact_at(
+            &self.sidecar_file,
+            self.header.tree_offset + start * TREE_ENTRY_STRIDE as u64,
+            &mut buf,
+        )?;
+        let expected = *self
+            .seals
+            .tree_chunk_hashes
+            .get(chunk_idx)
+            .ok_or_else(|| DiskIndexError::Corrupt("tree chunk index out of range".into()))?;
+        if fnv1a_64(&buf) != expected {
+            return Err(DiskIndexError::Corrupt(format!(
+                "hot opening tree chunk {chunk_idx} mutated after open"
+            )));
+        }
+        Ok(buf)
+    }
+
+    /// Look up pre-aggregated hot opening tree rows directly from the pinned, verified sidecar
+    /// handle for `target`. Never re-opens by path and verifies chunk tamper seals.
     pub fn lookup_hot_tree(
         &self,
         target: &ExactPosition,
     ) -> Result<Option<Vec<HotTreeEntry>>, DiskIndexError> {
+        self.verify_pinned_lengths()?;
         if self.header.tree_count == 0 {
             return Ok(None);
         }
         let key = position_key_from_exact(target);
-        let mut sf = File::open(&self.sidecar_path)?;
         let mut lo = 0u64;
         let mut hi = self.header.tree_count;
-        let mut buf = [0u8; TREE_ENTRY_STRIDE];
+        let mut cached_chunk_idx: Option<usize> = None;
+        let mut cached_chunk: Vec<u8> = Vec::new();
+
+        let mut get_entry = |idx: u64| -> Result<HotTreeEntry, DiskIndexError> {
+            let cidx = (idx as usize) / TREE_CHUNK_LEN;
+            if cached_chunk_idx != Some(cidx) {
+                cached_chunk = self.read_verified_tree_chunk(cidx)?;
+                cached_chunk_idx = Some(cidx);
+            }
+            let local = (idx as usize) % TREE_CHUNK_LEN;
+            Ok(HotTreeEntry::decode(
+                &cached_chunk[local * TREE_ENTRY_STRIDE..(local + 1) * TREE_ENTRY_STRIDE],
+            ))
+        };
+
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            sf.seek(SeekFrom::Start(
-                self.header.tree_offset + mid * TREE_ENTRY_STRIDE as u64,
-            ))?;
-            sf.read_exact(&mut buf)?;
-            let k = u64::from_le_bytes(buf[0..8].try_into().unwrap());
-            if k < key {
+            let e = get_entry(mid)?;
+            if e.pos_key < key {
                 lo = mid + 1;
             } else {
                 hi = mid;
@@ -1965,14 +3173,10 @@ impl DiskIndexedPgnDatabase {
         if lo >= self.header.tree_count {
             return Ok(None);
         }
-        sf.seek(SeekFrom::Start(
-            self.header.tree_offset + lo * TREE_ENTRY_STRIDE as u64,
-        ))?;
         let mut rows = Vec::new();
         let mut idx = lo;
         while idx < self.header.tree_count {
-            sf.read_exact(&mut buf)?;
-            let e = HotTreeEntry::decode(&buf);
+            let e = get_entry(idx)?;
             if e.pos_key != key {
                 break;
             }
@@ -1987,13 +3191,13 @@ impl DiskIndexedPgnDatabase {
     }
 }
 
-/// Active read session over a [`DiskIndexedPgnDatabase`]. Holds only file handles and
-/// small reusable I/O buffers (bounded O(1) RAM regardless of 1M or 10M database size).
+/// Active read session over a [`DiskIndexedPgnDatabase`]. Uses the database's pinned `Arc<File>`
+/// handles via positional I/O with a single 80 KiB verified record-chunk cache (bounded O(1) RAM).
 pub struct DiskIndexedPgnSession<'a> {
     db: &'a DiskIndexedPgnDatabase,
     cancel: &'a Cancel,
-    pgn_file: std::cell::RefCell<File>,
-    sidecar_file: std::cell::RefCell<File>,
+    rec_chunk_cache: RefCell<Option<(usize, Vec<u8>)>>,
+    bd_chunk_cache: RefCell<Option<(usize, Vec<u8>)>>,
 }
 
 impl<'a> DiskIndexedPgnSession<'a> {
@@ -2003,19 +3207,98 @@ impl<'a> DiskIndexedPgnSession<'a> {
         Ok(())
     }
 
+    fn read_verified_record_chunk(
+        &self,
+        chunk_idx: usize,
+        dst: &mut Vec<u8>,
+    ) -> Result<usize, Error> {
+        let start_gid = (chunk_idx * RECORD_CHUNK_LEN) as u64;
+        let take = ((self.db.header.record_count - start_gid) as usize).min(RECORD_CHUNK_LEN);
+        let bytes = take * RECORD_STRIDE;
+        dst.resize(bytes, 0);
+        read_exact_at(
+            &self.db.sidecar_file,
+            self.db.header.records_offset + start_gid * RECORD_STRIDE as u64,
+            &mut dst[..bytes],
+        )
+        .map_err(Error::from)?;
+        let expected = *self
+            .db
+            .seals
+            .record_chunk_hashes
+            .get(chunk_idx)
+            .ok_or_else(|| Error::Corrupt("record chunk index out of range".into()))?;
+        if fnv1a_64(&dst[..bytes]) != expected {
+            return Err(Error::Corrupt(format!(
+                "sidecar record chunk {chunk_idx} mutated after open"
+            )));
+        }
+        Ok(take)
+    }
+
     fn read_disk_record_entry(&self, gid: u64) -> Result<DiskRecordEntry, Error> {
         if gid >= self.db.header.record_count {
             return Err(Error::NotFound);
         }
-        let mut sf = self.sidecar_file.borrow_mut();
-        sf.seek(SeekFrom::Start(
-            self.db.header.records_offset + gid * RECORD_STRIDE as u64,
-        ))
-        .map_err(|e| Error::Io(e.to_string()))?;
-        let mut buf = [0u8; RECORD_STRIDE];
-        sf.read_exact(&mut buf)
-            .map_err(|e| Error::Io(e.to_string()))?;
-        Ok(DiskRecordEntry::decode(&buf))
+        let cidx = (gid as usize) / RECORD_CHUNK_LEN;
+        let local = (gid as usize) % RECORD_CHUNK_LEN;
+        let mut cache = self.rec_chunk_cache.borrow_mut();
+        let needs_load = cache.as_ref().is_none_or(|(idx, _)| *idx != cidx);
+        if needs_load {
+            let mut buf = cache
+                .take()
+                .map(|(_, b)| b)
+                .unwrap_or_else(|| Vec::with_capacity(RECORD_CHUNK_LEN * RECORD_STRIDE));
+            self.read_verified_record_chunk(cidx, &mut buf)?;
+            *cache = Some((cidx, buf));
+        }
+        let buf = &cache.as_ref().unwrap().1;
+        DiskRecordEntry::decode_checked(
+            &buf[local * RECORD_STRIDE..(local + 1) * RECORD_STRIDE],
+            self.db.header.source_len,
+            self.db.header.max_record_bytes,
+        )
+        .map_err(Error::from)
+    }
+
+    fn read_verified_block_dir_entry(&self, blk_idx: u64) -> Result<(u64, u64), Error> {
+        let cidx = (blk_idx as usize) / BLOCK_DIR_CHUNK_LEN;
+        let local = (blk_idx as usize) % BLOCK_DIR_CHUNK_LEN;
+        let mut cache = self.bd_chunk_cache.borrow_mut();
+        let needs_load = cache.as_ref().is_none_or(|(idx, _)| *idx != cidx);
+        if needs_load {
+            let start = (cidx * BLOCK_DIR_CHUNK_LEN) as u64;
+            let take = ((self.db.header.block_count - start) as usize).min(BLOCK_DIR_CHUNK_LEN);
+            let bytes = take * BLOCK_INDEX_STRIDE;
+            let mut buf = cache
+                .take()
+                .map(|(_, b)| b)
+                .unwrap_or_else(|| Vec::with_capacity(BLOCK_DIR_CHUNK_LEN * BLOCK_INDEX_STRIDE));
+            buf.resize(bytes, 0);
+            read_exact_at(
+                &self.db.sidecar_file,
+                self.db.header.blocks_offset + start * BLOCK_INDEX_STRIDE as u64,
+                &mut buf[..bytes],
+            )
+            .map_err(Error::from)?;
+            let expected = *self
+                .db
+                .seals
+                .block_dir_chunk_hashes
+                .get(cidx)
+                .ok_or_else(|| Error::Corrupt("block directory chunk index out of range".into()))?;
+            if fnv1a_64(&buf[..bytes]) != expected {
+                return Err(Error::Corrupt(format!(
+                    "sidecar block directory chunk {cidx} mutated after open"
+                )));
+            }
+            *cache = Some((cidx, buf));
+        }
+        let buf = &cache.as_ref().unwrap().1;
+        let e = &buf[local * BLOCK_INDEX_STRIDE..(local + 1) * BLOCK_INDEX_STRIDE];
+        let fk = u64::from_le_bytes(e[0..8].try_into().unwrap());
+        let rel_off = u64::from_le_bytes(e[8..16].try_into().unwrap());
+        Ok((fk, rel_off))
     }
 
     fn load_indexed_record(
@@ -2033,12 +3316,24 @@ impl<'a> DiskIndexedPgnSession<'a> {
         entry: &DiskRecordEntry,
         materialize_line: bool,
     ) -> Result<IndexedPgnRecord, Error> {
-        let mut pf = self.pgn_file.borrow_mut();
-        pf.seek(SeekFrom::Start(entry.pgn_offset))
-            .map_err(|e| Error::Io(e.to_string()))?;
-        let mut raw = vec![0u8; entry.pgn_len as usize];
-        pf.read_exact(&mut raw)
-            .map_err(|e| Error::Io(e.to_string()))?;
+        let len = entry.pgn_len as usize;
+        if len as u64 > self.db.header.max_record_bytes
+            || entry
+                .pgn_offset
+                .checked_add(len as u64)
+                .is_none_or(|e| e > self.db.header.source_len)
+        {
+            return Err(Error::Corrupt(
+                "record PGN span exceeds verified bounds".into(),
+            ));
+        }
+        let mut raw = vec![0u8; len];
+        read_exact_at(&self.db.pgn_file, entry.pgn_offset, &mut raw).map_err(Error::from)?;
+        if fnv1a_64(&raw) != entry.pgn_slice_hash {
+            return Err(Error::Corrupt(format!(
+                "source PGN slice for record {gid} modified after open"
+            )));
+        }
         let span = RecordSpan {
             id: RecordId(gid),
             trimmed_range: pgnvault_core::policy::ByteSpan::new(
@@ -2046,7 +3341,7 @@ impl<'a> DiskIndexedPgnSession<'a> {
                 entry.pgn_offset + u64::from(entry.pgn_len),
             ),
             preceding_gap: pgnvault_core::policy::ByteSpan::new(entry.pgn_offset, entry.pgn_offset),
-            status: RecordStatus::Terminated(pgnvault_core::policy::GameTermination::Star),
+            status: RecordStatus::Terminated(GameTermination::Star),
             coverage: CoverageLevel::StructuralOnly,
         };
         if materialize_line {
@@ -2056,8 +3351,8 @@ impl<'a> DiskIndexedPgnSession<'a> {
         }
     }
 
-    /// Binary-search the sidecar's block directory and decode only the delta-varint posting
-    /// blocks containing `key`, returning sorted `(game_id, move_word)` pairs.
+    /// Binary-search the sidecar's verified block directory and decode only the authenticated
+    /// delta-varint posting blocks containing `key`, returning sorted `(game_id, move_word)` pairs.
     fn lookup_position_postings(
         &self,
         key: u64,
@@ -2067,21 +3362,12 @@ impl<'a> DiskIndexedPgnSession<'a> {
         if block_count == 0 {
             return Ok(Vec::new());
         }
-        let mut sf = self.sidecar_file.borrow_mut();
 
-        // Binary search last block whose first_key <= key (starting block may precede it by 1)
         let mut lo = 0u64;
         let mut hi = block_count;
-        let mut bbuf = [0u8; BLOCK_INDEX_STRIDE];
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            sf.seek(SeekFrom::Start(
-                self.db.header.blocks_offset + mid * BLOCK_INDEX_STRIDE as u64,
-            ))
-            .map_err(|e| Error::Io(e.to_string()))?;
-            sf.read_exact(&mut bbuf)
-                .map_err(|e| Error::Io(e.to_string()))?;
-            let fk = u64::from_le_bytes(bbuf[0..8].try_into().unwrap());
+            let (fk, _) = self.read_verified_block_dir_entry(mid)?;
             if fk < key {
                 lo = mid + 1;
             } else {
@@ -2089,33 +3375,60 @@ impl<'a> DiskIndexedPgnSession<'a> {
             }
         }
         let start_block = lo.saturating_sub(1);
-        sf.seek(SeekFrom::Start(
-            self.db.header.blocks_offset + start_block * BLOCK_INDEX_STRIDE as u64,
-        ))
-        .map_err(|e| Error::Io(e.to_string()))?;
-        sf.read_exact(&mut bbuf)
-            .map_err(|e| Error::Io(e.to_string()))?;
-        let first_rel_off = u64::from_le_bytes(bbuf[8..16].try_into().unwrap());
-
-        sf.seek(SeekFrom::Start(
-            self.db.header.postings_offset + first_rel_off,
-        ))
-        .map_err(|e| Error::Io(e.to_string()))?;
+        let (_, first_rel_off) = self.read_verified_block_dir_entry(start_block)?;
+        let mut cur_off = self
+            .db
+            .header
+            .postings_offset
+            .checked_add(first_rel_off)
+            .ok_or_else(|| Error::Corrupt("posting offset overflow".into()))?;
 
         let mut out = Vec::new();
         let mut block_vec = Vec::with_capacity(BLOCK_ENTRIES);
         let mut payload = Vec::new();
-        let mut hdr = [0u8; 8];
+        let mut hdr = [0u8; POSTING_BLOCK_HEADER_LEN];
 
-        for _ in start_block..block_count {
+        for blk_idx in start_block..block_count {
             self.check_cancel(q_cancel)?;
-            sf.read_exact(&mut hdr)
-                .map_err(|e| Error::Io(e.to_string()))?;
+            if cur_off
+                .checked_add(POSTING_BLOCK_HEADER_LEN as u64)
+                .is_none_or(|e| e > self.db.header.blocks_offset)
+            {
+                return Err(Error::Corrupt(
+                    "posting block header overflows postings section".into(),
+                ));
+            }
+            read_exact_at(&self.db.sidecar_file, cur_off, &mut hdr).map_err(Error::from)?;
+            cur_off += POSTING_BLOCK_HEADER_LEN as u64;
             let payload_len = u32::from_le_bytes(hdr[0..4].try_into().unwrap()) as usize;
             let count = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
+            let block_hash = u64::from_le_bytes(hdr[8..16].try_into().unwrap());
+            let expected_seal = *self
+                .db
+                .seals
+                .posting_block_hashes
+                .get(blk_idx as usize)
+                .ok_or_else(|| Error::Corrupt("posting block index out of range".into()))?;
+            if block_hash != expected_seal
+                || count == 0
+                || count > BLOCK_ENTRIES
+                || payload_len > MAX_POSTING_BLOCK_PAYLOAD
+                || cur_off
+                    .checked_add(payload_len as u64)
+                    .is_none_or(|e| e > self.db.header.blocks_offset)
+            {
+                return Err(Error::Corrupt(format!(
+                    "posting block {blk_idx} header or bounds corrupted after open"
+                )));
+            }
             payload.resize(payload_len, 0);
-            sf.read_exact(&mut payload)
-                .map_err(|e| Error::Io(e.to_string()))?;
+            read_exact_at(&self.db.sidecar_file, cur_off, &mut payload).map_err(Error::from)?;
+            cur_off += payload_len as u64;
+            if fnv1a_64(&payload) != expected_seal {
+                return Err(Error::Corrupt(format!(
+                    "posting block {blk_idx} payload mutated after open"
+                )));
+            }
             decode_posting_block(&payload, count, &mut block_vec).map_err(Error::from)?;
             if block_vec.is_empty() {
                 break;
@@ -2136,173 +3449,6 @@ impl<'a> DiskIndexedPgnSession<'a> {
         Ok(out)
     }
 
-    /// Evaluate zero-false-negative prefilter over a 64-byte [`DiskRecordEntry`] against top-level
-    /// conjunctive atoms. Returns `false` ONLY when the record is provably non-matching.
-    fn prefilter_entry(
-        &self,
-        entry: &DiskRecordEntry,
-        query: &Query,
-        atoms: &[&RecordAtom],
-    ) -> bool {
-        let is_analysis = (entry.flags & FLAG_IS_ANALYSIS) != 0;
-        let kind = if is_analysis {
-            chessdb::record::records::RecordKind::Analysis
-        } else {
-            chessdb::record::records::RecordKind::Game
-        };
-        if !query.eligibility().accepts(kind) {
-            return false;
-        }
-        for atom in atoms {
-            match atom {
-                RecordAtom::Metadata(meta) => match meta {
-                    MetadataAtom::Text {
-                        field,
-                        value,
-                        mode: chessdb::text::TextMatch::Exact,
-                    } => match field {
-                        TextField::White => {
-                            if entry.white_hash != text_prefilter_hash(value) {
-                                return false;
-                            }
-                        }
-                        TextField::Black => {
-                            if entry.black_hash != text_prefilter_hash(value) {
-                                return false;
-                            }
-                        }
-                        TextField::Event => {
-                            if entry.event_hash != text_prefilter_hash(value) {
-                                return false;
-                            }
-                        }
-                        TextField::Site => {
-                            if entry.site_hash != text_prefilter_hash(value) {
-                                return false;
-                            }
-                        }
-                        TextField::Eco if (entry.flags & FLAG_ECO_EXACT) != 0 => {
-                            let want_eco = value.trim();
-                            if let Some(got) = entry.eco_str() {
-                                if !got.eq_ignore_ascii_case(want_eco) {
-                                    return false;
-                                }
-                            } else if !want_eco.is_empty() && want_eco != "?" {
-                                return false;
-                            }
-                        }
-                        _ => {}
-                    },
-                    MetadataAtom::Number {
-                        field: NumberField::Year,
-                        min,
-                        max,
-                    } => {
-                        if entry.year == 0 {
-                            return false;
-                        }
-                        if let Some(lo) = min
-                            && u32::from(entry.year) < *lo
-                        {
-                            return false;
-                        }
-                        if let Some(hi) = max
-                            && u32::from(entry.year) > *hi
-                        {
-                            return false;
-                        }
-                    }
-                    MetadataAtom::Number {
-                        field: NumberField::MainlinePlies,
-                        min,
-                        max,
-                    } => {
-                        if let Some(lo) = min
-                            && u32::from(entry.mainline_plies) < *lo
-                        {
-                            return false;
-                        }
-                        if let Some(hi) = max
-                            && entry.mainline_plies < u16::MAX
-                            && u32::from(entry.mainline_plies) > *hi
-                        {
-                            return false;
-                        }
-                    }
-                    MetadataAtom::Rating {
-                        side,
-                        kind: RatingKind::ELO,
-                        min,
-                        max,
-                    } => {
-                        let elo = match side {
-                            PlayerSide::White => entry.white_elo,
-                            PlayerSide::Black => entry.black_elo,
-                        };
-                        if elo == 0 {
-                            return false;
-                        }
-                        if let Some(lo) = min
-                            && elo < *lo
-                        {
-                            return false;
-                        }
-                        if let Some(hi) = max
-                            && elo > *hi
-                        {
-                            return false;
-                        }
-                    }
-                    MetadataAtom::Score(want_score) => {
-                        let want_code = match want_score {
-                            Score::WhiteWin => 1u8,
-                            Score::BlackWin => 2u8,
-                            Score::Draw => 3u8,
-                            Score::Unfinished => 4u8,
-                            Score::BothLost => 5u8,
-                            _ => 0u8,
-                        };
-                        if want_code != 0
-                            && entry.result_code() != 0
-                            && entry.result_code() != want_code
-                        {
-                            return false;
-                        }
-                    }
-                    _ => {}
-                },
-                RecordAtom::Annotation(ann) => match &ann.criterion {
-                    AnnotationCriterion::Text { .. } | AnnotationCriterion::WholeWord(_)
-                        if (entry.flags & FLAG_HAS_COMMENTS) == 0 =>
-                    {
-                        return false;
-                    }
-                    AnnotationCriterion::Kind(AnnotationKind::Text)
-                        if (entry.flags & FLAG_HAS_COMMENTS) == 0 =>
-                    {
-                        return false;
-                    }
-                    AnnotationCriterion::Kind(AnnotationKind::Symbol)
-                    | AnnotationCriterion::Symbol(_)
-                        if (entry.flags & FLAG_HAS_NAGS) == 0 =>
-                    {
-                        return false;
-                    }
-                    AnnotationCriterion::Any
-                        if (entry.flags & (FLAG_HAS_COMMENTS | FLAG_HAS_NAGS)) == 0 =>
-                    {
-                        return false;
-                    }
-                    _ => {}
-                },
-                _ => {}
-            }
-        }
-        true
-    }
-
-    /// Extract candidate game IDs from position postings when an `ExactPosition` clause
-    /// in `query` is guaranteed complete under the sidecar's `max_position_plies` depth.
     fn exact_position_candidates(
         &self,
         atoms: &[&RecordAtom],
@@ -2318,7 +3464,6 @@ impl<'a> DiskIndexedPgnSession<'a> {
                 let key = position_key_from_exact(pos);
                 let postings = self.lookup_position_postings(key, q_cancel)?;
                 let mut ids: Vec<u64> = postings.into_iter().map(|(g, _)| g).collect();
-                // Check if postings alone are complete for this window:
                 let window_covered_full = max_p == 0;
                 let window_covered_standard =
                     max_p > 0 && u32::from(ps.window.last()).saturating_mul(2) <= u32::from(max_p);
@@ -2372,28 +3517,14 @@ impl<'a> DiskIndexedPgnSession<'a> {
         custom_only: bool,
         q_cancel: Cancellation<'_>,
     ) -> Result<(), Error> {
-        let total = self.db.header.record_count;
-        let mut sf = self.sidecar_file.borrow_mut();
-        sf.seek(SeekFrom::Start(self.db.header.records_offset))
-            .map_err(|e| Error::Io(e.to_string()))?;
-        let chunk_recs = 1024usize;
-        let mut buf = vec![0u8; chunk_recs * RECORD_STRIDE];
-        let mut gid = 0u64;
-        while gid < total {
-            self.check_cancel(q_cancel)?;
-            let take = ((total - gid) as usize).min(chunk_recs);
-            let slice = &mut buf[..take * RECORD_STRIDE];
-            sf.read_exact(slice).map_err(|e| Error::Io(e.to_string()))?;
-            for i in 0..take {
-                let e = DiskRecordEntry::decode(&slice[i * RECORD_STRIDE..(i + 1) * RECORD_STRIDE]);
-                let is_custom = (e.flags & FLAG_CUSTOM_START) != 0;
-                if is_custom || (!custom_only && e.mainline_plies > max_p) {
-                    out.push(gid + i as u64);
-                }
+        self.stream_record_entries(0, q_cancel, |gid, entry| {
+            let is_custom = (entry.flags & FLAG_CUSTOM_START) != 0;
+            let is_non_exact = (entry.flags & FLAG_HAS_NON_EXACT) != 0;
+            if is_custom || is_non_exact || (!custom_only && entry.mainline_plies > max_p) {
+                out.push(gid);
             }
-            gid += take as u64;
-        }
-        Ok(())
+            Ok(false)
+        })
     }
 
     fn stream_record_entries<F>(
@@ -2409,28 +3540,29 @@ impl<'a> DiskIndexedPgnSession<'a> {
         if start_gid >= total {
             return Ok(());
         }
-        let chunk_recs = 1024usize;
-        let mut buf = vec![0u8; chunk_recs * RECORD_STRIDE];
-        let mut gid = start_gid;
-        while gid < total {
-            self.check_cancel(q_cancel)?;
-            let take = ((total - gid) as usize).min(chunk_recs);
-            {
-                let mut sf = self.sidecar_file.borrow_mut();
-                sf.seek(SeekFrom::Start(
-                    self.db.header.records_offset + gid * RECORD_STRIDE as u64,
-                ))
-                .map_err(|e| Error::Io(e.to_string()))?;
-                sf.read_exact(&mut buf[..take * RECORD_STRIDE])
-                    .map_err(|e| Error::Io(e.to_string()))?;
+        let mut chunk_buf = Vec::with_capacity(RECORD_CHUNK_LEN * RECORD_STRIDE);
+        let mut chunk_idx = (start_gid as usize) / RECORD_CHUNK_LEN;
+        let mut local_start = (start_gid as usize) % RECORD_CHUNK_LEN;
+        loop {
+            let chunk_base = (chunk_idx * RECORD_CHUNK_LEN) as u64;
+            if chunk_base >= total {
+                break;
             }
-            for i in 0..take {
-                let e = DiskRecordEntry::decode(&buf[i * RECORD_STRIDE..(i + 1) * RECORD_STRIDE]);
-                if f(gid + i as u64, &e)? {
+            self.check_cancel(q_cancel)?;
+            let take = self.read_verified_record_chunk(chunk_idx, &mut chunk_buf)?;
+            for i in local_start..take {
+                let entry = DiskRecordEntry::decode_checked(
+                    &chunk_buf[i * RECORD_STRIDE..(i + 1) * RECORD_STRIDE],
+                    self.db.header.source_len,
+                    self.db.header.max_record_bytes,
+                )
+                .map_err(Error::from)?;
+                if f(chunk_base + i as u64, &entry)? {
                     return Ok(());
                 }
             }
-            gid += take as u64;
+            chunk_idx += 1;
+            local_start = 0;
         }
         Ok(())
     }
@@ -2533,13 +3665,12 @@ impl Database for DiskIndexedPgnDatabase {
         f: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        let pgn_file = File::open(&self.pgn_path).map_err(|e| Error::Io(e.to_string()))?;
-        let sidecar_file = File::open(&self.sidecar_path).map_err(|e| Error::Io(e.to_string()))?;
+        self.verify_pinned_lengths().map_err(Error::from)?;
         let session = DiskIndexedPgnSession {
             db: self,
             cancel,
-            pgn_file: std::cell::RefCell::new(pgn_file),
-            sidecar_file: std::cell::RefCell::new(sidecar_file),
+            rec_chunk_cache: RefCell::new(None),
+            bd_chunk_cache: RefCell::new(None),
         };
         f(&session)
     }
@@ -2590,17 +3721,25 @@ impl RecordBrowse for DiskIndexedPgnSession<'_> {
             .ordered_resume_after()
             .map_or(0, |a| a.0.saturating_add(1));
         self.stream_record_entries(start_gid, Cancellation::default(), |gid, entry| {
-            let is_analysis = (entry.flags & FLAG_IS_ANALYSIS) != 0;
-            let kind = if is_analysis {
-                chessdb::record::records::RecordKind::Analysis
+            if (entry.flags & FLAG_RECORD_KIND_EXACT) == 0 {
+                let rec = self.load_indexed_record_from_entry(gid, entry, false)?;
+                if !scope.accepts(rec.playable.attributes.kind) {
+                    return Ok(false);
+                }
+                collector.push(rec.id, &rec).map_err(Error::from)?;
             } else {
-                chessdb::record::records::RecordKind::Game
-            };
-            if !scope.accepts(kind) {
-                return Ok(false);
+                let is_analysis = (entry.flags & FLAG_IS_ANALYSIS) != 0;
+                let kind = if is_analysis {
+                    chessdb::record::records::RecordKind::Analysis
+                } else {
+                    chessdb::record::records::RecordKind::Game
+                };
+                if !scope.accepts(kind) {
+                    return Ok(false);
+                }
+                let view = DiskEntryView(*entry);
+                collector.push(GameId(gid), &view).map_err(Error::from)?;
             }
-            let view = DiskEntryView(*entry);
-            collector.push(GameId(gid), &view).map_err(Error::from)?;
             if collector.ordered_id_complete() {
                 return Ok(true);
             }
@@ -2650,6 +3789,8 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
 
         let mut atoms = Vec::new();
         collect_conjunctive_atoms(query.expression(), &mut atoms);
+        let prefilter = CompiledPrefilter::compile(query, &atoms);
+        let compiled_exact = CompiledEntryExpr::compile(query.expression());
         let pos_candidates = self.exact_position_candidates(&atoms, cancel)?;
 
         if let Some(ids) = pos_candidates {
@@ -2661,7 +3802,7 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
                     continue;
                 }
                 let entry = self.read_disk_record_entry(gid)?;
-                if !self.prefilter_entry(&entry, query, &atoms) {
+                if !prefilter.accepts(&entry, &mut scratch) {
                     continue;
                 }
                 let rec = self.load_indexed_record_from_entry(
@@ -2669,6 +3810,9 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
                     &entry,
                     state.needs_variations() && (entry.flags & FLAG_HAS_VARIATIONS) != 0,
                 )?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    continue;
+                }
                 let (truth, _) =
                     self.evaluate_record(&rec, &plan, &mut state, &mut scratch, cancel)?;
                 if truth == Truth::Yes {
@@ -2683,27 +3827,40 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
                 .ordered_resume_after()
                 .map_or(0, |a| a.0.saturating_add(1));
             self.stream_record_entries(start_gid, cancel, |gid, entry| {
-                if !self.prefilter_entry(entry, query, &atoms) {
-                    return Ok(false);
-                }
-                if let Some(exact_match) = eval_entry_exact(query.expression(), entry) {
-                    if !exact_match {
+                if (entry.flags & FLAG_RECORD_KIND_EXACT) != 0 {
+                    let kind = if (entry.flags & FLAG_IS_ANALYSIS) != 0 {
+                        chessdb::record::records::RecordKind::Analysis
+                    } else {
+                        chessdb::record::records::RecordKind::Game
+                    };
+                    if !query.eligibility().accepts(kind) {
                         return Ok(false);
                     }
-                    if sort_supported_by_entry(query.sort(), entry) {
-                        let view = DiskEntryView(*entry);
-                        collector.push(GameId(gid), &view).map_err(Error::from)?;
-                        if collector.ordered_id_complete() {
-                            return Ok(true);
+                    if let Some(exact_truth) = compiled_exact.eval(entry, &mut scratch) {
+                        if exact_truth != Truth::Yes {
+                            return Ok(false);
                         }
-                        return Ok(false);
+                        if sort_supported_by_entry(query.sort(), entry) {
+                            let view = DiskEntryView(*entry);
+                            collector.push(GameId(gid), &view).map_err(Error::from)?;
+                            if collector.ordered_id_complete() {
+                                return Ok(true);
+                            }
+                            return Ok(false);
+                        }
                     }
+                }
+                if !prefilter.accepts(entry, &mut scratch) {
+                    return Ok(false);
                 }
                 let rec = self.load_indexed_record_from_entry(
                     gid,
                     entry,
                     state.needs_variations() && (entry.flags & FLAG_HAS_VARIATIONS) != 0,
                 )?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    return Ok(false);
+                }
                 let (truth, _) =
                     self.evaluate_record(&rec, &plan, &mut state, &mut scratch, cancel)?;
                 if truth == Truth::Yes {
@@ -2760,13 +3917,15 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
 
         let mut atoms = Vec::new();
         collect_conjunctive_atoms(query.expression(), &mut atoms);
+        let prefilter = CompiledPrefilter::compile(query, &atoms);
+        let compiled_exact = CompiledEntryExpr::compile(query.expression());
         let pos_candidates = self.exact_position_candidates(&atoms, Cancellation::default())?;
 
         if let Some(ids) = pos_candidates {
             for gid in ids {
                 self.cancel.check()?;
                 let entry = self.read_disk_record_entry(gid)?;
-                if !self.prefilter_entry(&entry, query, &atoms) {
+                if !prefilter.accepts(&entry, &mut scratch) {
                     continue;
                 }
                 let rec = self.load_indexed_record_from_entry(
@@ -2774,6 +3933,9 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
                     &entry,
                     state.needs_variations() && (entry.flags & FLAG_HAS_VARIATIONS) != 0,
                 )?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    continue;
+                }
                 let (truth, _) = self.evaluate_record(
                     &rec,
                     &plan,
@@ -2787,13 +3949,23 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
             }
         } else {
             self.stream_record_entries(0, Cancellation::default(), |gid, entry| {
-                if !self.prefilter_entry(entry, query, &atoms) {
-                    return Ok(false);
-                }
-                if let Some(exact_match) = eval_entry_exact(query.expression(), entry) {
-                    if exact_match {
-                        count.observe().map_err(Error::from)?;
+                if (entry.flags & FLAG_RECORD_KIND_EXACT) != 0 {
+                    let kind = if (entry.flags & FLAG_IS_ANALYSIS) != 0 {
+                        chessdb::record::records::RecordKind::Analysis
+                    } else {
+                        chessdb::record::records::RecordKind::Game
+                    };
+                    if !query.eligibility().accepts(kind) {
+                        return Ok(false);
                     }
+                    if let Some(exact_truth) = compiled_exact.eval(entry, &mut scratch) {
+                        if exact_truth == Truth::Yes {
+                            count.observe().map_err(Error::from)?;
+                        }
+                        return Ok(false);
+                    }
+                }
+                if !prefilter.accepts(entry, &mut scratch) {
                     return Ok(false);
                 }
                 let rec = self.load_indexed_record_from_entry(
@@ -2801,6 +3973,9 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
                     entry,
                     state.needs_variations() && (entry.flags & FLAG_HAS_VARIATIONS) != 0,
                 )?;
+                if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                    return Ok(false);
+                }
                 let (truth, _) = self.evaluate_record(
                     &rec,
                     &plan,
@@ -2855,14 +4030,18 @@ impl OpeningStatisticsTrait for DiskIndexedPgnSession<'_> {
         let mut scratch = String::new();
         let mut atoms = Vec::new();
         collect_conjunctive_atoms(query.expression(), &mut atoms);
+        let prefilter = CompiledPrefilter::compile(query, &atoms);
 
         for gid in self.opening_candidates(target)? {
             self.cancel.check()?;
             let entry = self.read_disk_record_entry(gid)?;
-            if !self.prefilter_entry(&entry, query, &atoms) {
+            if !prefilter.accepts(&entry, &mut scratch) {
                 continue;
             }
             let rec = self.load_indexed_record_from_entry(gid, &entry, false)?;
+            if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                continue;
+            }
             if !collector
                 .matches_header(&rec, &mut scratch)
                 .map_err(Error::from)?
@@ -2904,6 +4083,7 @@ impl OpeningRowsTrait for DiskIndexedPgnSession<'_> {
         let mut scratch = String::new();
         let mut atoms = Vec::new();
         collect_conjunctive_atoms(query.expression(), &mut atoms);
+        let prefilter = CompiledPrefilter::compile(query, &atoms);
 
         for gid in self.opening_candidates(target)? {
             self.cancel.check()?;
@@ -2913,10 +4093,13 @@ impl OpeningRowsTrait for DiskIndexedPgnSession<'_> {
                 continue;
             }
             let entry = self.read_disk_record_entry(gid)?;
-            if !self.prefilter_entry(&entry, query, &atoms) {
+            if !prefilter.accepts(&entry, &mut scratch) {
                 continue;
             }
             let rec = self.load_indexed_record_from_entry(gid, &entry, false)?;
+            if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                continue;
+            }
             if !collector
                 .matches_header(&rec, &mut scratch)
                 .map_err(Error::from)?
@@ -2965,14 +4148,18 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
         let mut scratch = String::new();
         let mut atoms = Vec::new();
         collect_conjunctive_atoms(query.expression(), &mut atoms);
+        let prefilter = CompiledPrefilter::compile(query, &atoms);
 
         for gid in self.opening_candidates(target)? {
             self.cancel.check()?;
             let entry = self.read_disk_record_entry(gid)?;
-            if !self.prefilter_entry(&entry, query, &atoms) {
+            if !prefilter.accepts(&entry, &mut scratch) {
                 continue;
             }
             let rec = self.load_indexed_record_from_entry(gid, &entry, false)?;
+            if !query.eligibility().accepts(rec.playable.attributes.kind) {
+                continue;
+            }
             if metadata.evaluate(&rec, &mut scratch).map_err(Error::from)? != Truth::Yes {
                 continue;
             }

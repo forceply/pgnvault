@@ -260,6 +260,10 @@ pub struct InMemoryMetadataIndex {
     pub year: BTreeMap<u32, Vec<u64>>,
     pub white_elo: BTreeMap<u32, Vec<u64>>,
     pub black_elo: BTreeMap<u32, Vec<u64>>,
+    /// True if any record has an undecodable or unsupported metadata fact (e.g., non-numeric
+    /// rating or invalid result). When true, candidate pruning is bypassed so `chessdb-exec`
+    /// propagates `QueryError::Undecodable` identically to full authoritative evaluation.
+    pub has_undecodable_facts: bool,
 }
 
 impl InMemoryMetadataIndex {
@@ -279,6 +283,7 @@ impl InMemoryMetadataIndex {
         let mut year: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
         let mut white_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
         let mut black_elo: BTreeMap<u32, Vec<u64>> = BTreeMap::new();
+        let mut has_undecodable_facts = false;
 
         let mut fold_buf = String::new();
         for rec in iter {
@@ -306,11 +311,18 @@ impl InMemoryMetadataIndex {
             if let Fact::Value(y) = rec.number(NumberField::Year) {
                 year.entry(y).or_default().push(gid);
             }
-            if let Fact::Value(elo) = rec.rating(PlayerSide::White, RatingKind::ELO) {
-                white_elo.entry(elo).or_default().push(gid);
+            match rec.rating(PlayerSide::White, RatingKind::ELO) {
+                Fact::Value(elo) => white_elo.entry(elo).or_default().push(gid),
+                Fact::Undecodable | Fact::Unsupported => has_undecodable_facts = true,
+                Fact::Missing => {}
             }
-            if let Fact::Value(elo) = rec.rating(PlayerSide::Black, RatingKind::ELO) {
-                black_elo.entry(elo).or_default().push(gid);
+            match rec.rating(PlayerSide::Black, RatingKind::ELO) {
+                Fact::Value(elo) => black_elo.entry(elo).or_default().push(gid),
+                Fact::Undecodable | Fact::Unsupported => has_undecodable_facts = true,
+                Fact::Missing => {}
+            }
+            if matches!(rec.score(), Fact::Undecodable | Fact::Unsupported) {
+                has_undecodable_facts = true;
             }
         }
 
@@ -322,6 +334,7 @@ impl InMemoryMetadataIndex {
             year,
             white_elo,
             black_elo,
+            has_undecodable_facts,
         }
     }
 
@@ -1598,6 +1611,9 @@ impl<'a> PgnSession<'a> {
         }
 
         let idx = &self.metadata_index;
+        if idx.has_undecodable_facts {
+            return None;
+        }
         let mut sets: Vec<Vec<u64>> = Vec::new();
         for atom in atoms {
             if let RecordAtom::Metadata(meta) = atom {
@@ -2510,5 +2526,5 @@ pub use interchange::{
 pub use disk_index::{
     DiskIndexBuildStats, DiskIndexConfig, DiskIndexError, DiskIndexedPgnDatabase,
     DiskIndexedPgnSession, HotTreeEntry, build_disk_index, default_sidecar_path,
-    position_key_from_board, position_key_from_exact,
+    position_key_from_board, position_key_from_exact, replay_config_fingerprint,
 };

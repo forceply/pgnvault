@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Fast, lossless PGN processing for Rust chess applications.</strong><br />
-  Parse · validate · stream · search · edit · export games directly from PGN.
+  Parse · validate · stream · index · search · edit · export games directly from PGN.
 </p>
 
 <p align="center">
@@ -25,52 +25,86 @@
 
 **PGN is your database and serialization engine, not just an import format.** PgnVault is a pure-Rust,
 MIT-licensed library (`#![forbid(unsafe_code)]`) for applications that need fast PGN parsing,
-bounded streaming, high-throughput native PGN emission, or a searchable, editable PGN database over
-GigaChess (`gigachess =0.6.0`).
+bounded streaming, checked native PGN emission, streaming `chessdb::record::Game` interchange, or
+a searchable, editable PGN database over GigaChess (`gigachess =0.6.0`). Under ForcePly ADR-001,
+PgnVault is the sole shared document-level PGN implementation across native Rust ForcePly consumers
+while remaining standalone with zero dependency on physical binary format drivers (`cbvault`,
+`scidvault`, `plybyte`).
 
 PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 1. **Original-byte passthrough** (`PassthroughWriter`) — reconstructs untouched PGN source bytes verbatim (valid only when original PGN bytes exist).
-2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs, strict rejections, and line wrapping.
-3. **ChessBase-compatible native serialization** (`NativePgnWriter`, `ChessBaseTagWriter`, `FusedChessBaseSink`, `TreeChessBaseSink`, `NativeAnnotationArena`) — direct borrowed emission from already-validated GigaChess before/after boards without intermediate `Game` materialization, intermediate PGN reparsing, or duplicate chess replay.
+2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs (`u16` supported), analysis null moves (`--`), strict rejections, and line wrapping.
+3. **ChessBase-compatible native serialization** (`NativePgnWriter`, `ChessBaseTagWriter`, `CheckedTagPolicy`, `FusedChessBaseSink`, `TreeChessBaseSink`, `NativeAnnotationArena`) — direct borrowed emission from already-validated GigaChess before/after boards with checked tag validation (`try_push_*`) and atomic rollback, zero hot-path allocations, and zero intermediate PGN reparsing.
 
-## Why PgnVault?
+## Why PgnVault `0.3.0`?
 
 | What your application needs | What PgnVault gives you |
 | --- | --- |
-| **Fast native PGN emission (`0.2.0`)** | Zero-allocation hot-path writer (`NativePgnWriter`), fused direct mainline emission with zero-replay branch pivot, and O(1) single-pass `NativeAnnotationArena` usable by any GigaChess producer. |
-| **Fast PGN processing** | Lightweight record scanning, `split_game_ranges`, tag extraction, seven structural counters, normalized tokenization, and deterministic parallel parsing. |
-| **Real chess semantics** | Legal SAN replay, Standard and Chess960, SetUp/FEN positions, comments, NAGs and nested variations over `gigachess =0.6.0`. |
-| **Large compressed collections** | Bounded streaming APIs for PGN, gzip (`flate2` pure-Rust) and Zstandard (`ruzstd`) qualified up to 10M games with low-MiB overhead, verification, and cancellation. |
-| **Search directly in PGN** | Optional ChessDB driver (`pgnvault-driver`) supporting metadata, positions, annotations, variations, counts, witnesses, and prepared opening exploration. |
-| **Durable editing** | Snapshot-aware, atomic file-backed batch commits and idempotency without modifying the original source PGN. |
-| **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or `cbvault*` dependencies in `pgnvault-core`. |
+| **Complete shared PGN interchange (`0.3.0`)** | Full `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}` for `--`/`Z0`), branch-local move-indicator validation (`MoveIndicatorPolicy`), `AttachmentPoint::BeforeMove`, and streaming `read_pgn_games` / `write_pgn_game` over `chessdb::record::Game`. |
+| **Checked native PGN emission (`0.2.0` + `0.3.0`)** | Zero-allocation hot-path writer (`NativePgnWriter`), fused mainline + zero-replay branch pivot, and checked tag APIs (`CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`) with atomic rollback. |
+| **Bounded-RAM disk-indexed PGN queries (`0.3.0`)** | Optional, disposable, SHA-256-verified `PVIDX002` sidecar index (`DiskIndexedPgnDatabase`, `build_disk_index`) over the original immutable `.pgn`, with pinned file descriptors, end-to-end payload integrity, exact ChessDB three-valued logic, and `44.4 MiB` peak RSS at 1M games. |
+| **Fast PGN processing & compressed streaming** | Single-pass record scanning, `split_game_ranges`, tag extraction, seven structural counters, legal Standard/Chess960 replay, and bounded streaming over raw PGN, gzip (`flate2` pure-Rust), and Zstandard (`ruzstd`) qualified up to 10M games. |
+| **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
+| **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
 
-## Performance: native PGN emission (`0.2.0`)
+## Performance: shared `Game` interchange (`0.3.0`)
+
+Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, 7 alternating interleaved pairs) over
+25,000 richly annotated games containing comments, before-move comments, nested variations, `$300`
+extended `u16` NAGs, and `--` analysis null moves with **100% exact `chessdb::record::Game` equality**
+against PlyByte's private PGN parser (`plybyte-core`):
+
+- **Streaming read (`read_pgn_games`):** `170.65 ms` vs. `490.71 ms` (**2.88× faster**).
+- **Resident byte-slice read (`read_pgn_games_bytes`):** `156.82 ms` vs. `490.71 ms` (**3.13× faster**).
+- **Canonical write (`write_pgn_game`):** `124.05 ms` vs. `287.30 ms` (**2.32× faster**).
+
+## Performance: disk-backed `PVIDX002` sidecar vs. resident `PgnDatabase` (1M games)
+
+Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, `max_position_plies = 20`, 1,000,000 games /
+`248.6 MiB` PGN with 5% missing `[ECO]` to exercise ChessDB three-valued logic), asserting **100% exact
+parity** across counts, page IDs, and sorted pages:
+
+| Workload (1M games) | `DiskIndexedPgnDatabase` (`PVIDX002`) | Resident `PgnDatabase` | Delta / Tradeoff |
+| --- | ---: | ---: | --- |
+| **Peak RSS (HWM)** | **`44.4 MiB`** | `2,395.9 MiB` | **54.0× less RAM** |
+| **Build / Ingest** | `8.16 s` (`147.1 MiB` sidecar, `145.1 MiB` scratch, 13 runs) | `3.58 s` | Disposable `0.59×` PGN sidecar |
+| **Verified `open()`** | `2,484.9 ms` (`222.3 ms` at 100K) | — | Full payload SHA-256 + structural scan + source SHA-256 (`+980 ms` vs. unverified payload) |
+| **Selective exact position** (ply 16 Marshall, 1,000 hits) | **`12.26 ms`** warm / `12.18 ms` cold | `864.43 ms` | **70.5× faster** |
+| **Sorted combined page** (`ECO+Year+Elo`, `WhiteEloDesc`, 48,683 hits) | **`48.08 ms`** warm / `44.59 ms` cold | `160.52 ms` | **3.34× faster** |
+| **3VL negated ECO count** (`NOT(ECO=C65)`, 700,000 hits, 50K Unknown) | **`38.95 ms`** warm / `39.99 ms` cold | `121.10 ms` | **3.11× faster** |
+| **ECO exact count** (250,000 hits) | **`36.88 ms`** warm / `36.01 ms` cold | `64.21 ms` | **1.74× faster** |
+| **Browse** (`Eligibility::Games`, page 25 + exact total) | **`47.40 ms`** warm / `46.35 ms` cold | `66.82 ms` | **1.41× faster** |
+| **Combined predicate page** (48,683 hits) | **`45.22 ms`** warm / `42.97 ms` cold | `47.07 ms` | **1.04× faster** |
+| **Hot opening tree lookup** (`e4`) | **`0.01 ms`** | — | Verified binary search over pinned handle |
+| **Folded player exact count** (`White="w_42"`, 1,003 hits) | `58.83 ms` warm / `44.44 ms` cold | `0.52 ms` | **Tradeoff:** scans 80-byte record entries to keep `44.4 MiB` RSS |
+
+**Disclosed sidecar tradeoffs:**
+- `DiskIndexedPgnDatabase::open` verifies the full sidecar payload SHA-256, structural offsets/counts/bounds, `ReplayConfig` fingerprint, and source `.pgn` SHA-256 on pinned file handles (`222.3 ms` at 100K; `2,484.9 ms` at 1M).
+- Unindexed text lookups (such as folded exact player name at `58.83 ms` vs. `0.52 ms` resident) and dense `opening_statistics` scans that verify per-candidate `.pgn` slices trade query latency for `54×` lower peak RAM.
+- The `PVIDX002` format is disposable and rebuildable via `open_or_build`; the original `.pgn` remains the sole authoritative durable source.
+
+## Performance: native PGN emission (`0.2.0` + `0.3.0`)
 
 Measured end-to-end writing actual PGN files on GitHub-hosted Linux x86-64 (`ubuntu-24.04`) and
 ARM64 (`ubuntu-24.04-arm`) runners, comparing published **CBVault `0.7.0`** (`39bddee0`) against the
-CBVault integration driven by **`pgnvault-core 0.2.0`** under identical Rust `1.97.1` `--release`
+CBVault integration driven by **`pgnvault-core`** under identical Rust `1.97.1` `--release`
 settings, 1 warmup + **7 alternating interleaved pairs** per cell (CBVault qualification run
 `51977347213`, 392 raw observations across 28 cells):
 
 - **1M regular games (`realistic-1000000`, `.cbh` & `.2cbh`, 1 & 4 workers mapped):** geometric wall-time
   reduction of **23.46% on x86-64** (`1.31×`) and **30.22% on ARM64** (`1.43×`) across the four primary
-  cells (`4/4` cells CI95-supported ≥ 5% on both architectures; all 8 cells including 8-worker and
-  positioned I/O improved by **17.3%–34.1%**).
-- **100K richly annotated games (`rich-100000`, 100% annotated + variations, `.cbh` & `.2cbh`, mapped & positioned):**
-  **33.48%–51.47%** wall-time reduction across tested cells, up to **2.06×** speedup.
+  cells (`17.3%–34.1%` across all 8 cells).
+- **100K richly annotated games (`rich-100000`, 100% annotated + variations):** **33.48%–51.47%** wall-time
+  reduction across tested cells, up to **2.06×** speedup.
 - **Exact parity & memory:** **100% byte-identical** ChessBase-style PGN output to published CBVault `0.7.0`
-  on tested corpora (`failures = 0`), with peak RSS increase within **1.58%** (`1.00×–1.02×`).
-
-These native-emission gains measure PGN generation from decoded native games and are distinct from
-general PGN parsing speed below. Byte parity is measured against the pinned CBVault `0.7.0` exporter, not
-claimed as exhaustive parity with every proprietary ChessBase desktop application version.
+  on tested corpora (`failures = 0`), with peak RSS within **1.58%** (`1.00×–1.02×`). Checked tag APIs
+  added in `0.3.0` preserve zero ordinary hot-path allocations (`native_writer_zero_alloc`).
 
 ## Performance: parsing & legal replay (one million real games)
 
 Measured on the 931,772,215-byte Lichess corpus (1,000,000 games, 67,507,026 plies), Linux x86-64
-and ARM64 GitHub-hosted runners, six interleaved rounds per comparison (qualification run
-`51974525944`). Higher is better.
+and ARM64 GitHub-hosted runners, six interleaved rounds per comparison (`44/48` paired gates pass).
+Higher is better.
 
 | Workload | Compared with | x86-64 | ARM64 |
 | --- | --- | ---: | ---: |
@@ -83,42 +117,42 @@ and ARM64 GitHub-hosted runners, six interleaved rounds per comparison (qualific
 | Resident-input legal replay, one worker (`P4`) | `Disservin` (C++20) | **1.57×** | **1.86×** |
 | Resident-input legal replay, four workers (`P8`) | `pgn-reader + shakmaty` (1w) | **3.18×** | **4.32×** |
 
-**Disclosed tradeoffs (44/48 paired gates pass; no universal superiority claim):** PgnVault's pure
-skip-only scanner (`P0 file` and `P0 resident`) is slower than `pgn-reader` at 1M games on both
-architectures (**0.69× / 0.61×** on x86-64; **0.83× / 0.93×** on ARM64) — the same 4 pure-skip
-tradeoffs disclosed in `0.1.0`, not new regressions. Mainline move counts and canonical `moves2`
-digests match across legal-replay comparators; no complete-record equivalence is inferred from
-mainline digests alone.
+**Disclosed tradeoffs (no universal superiority claim):** PgnVault's pure skip-only scanner (`P0 file`
+and `P0 resident`) is slower than `pgn-reader` at 1M games on both architectures (`0.82× / 0.87×` on
+x86-64; `0.94× / 1.04×` on ARM64 in the `0.3.0` hosted matrix) — the same 4 pure-skip tradeoffs
+disclosed since `0.1.0`. Mainline move counts and canonical `moves2` digests match across legal-replay
+comparators; no complete-record equivalence is inferred from mainline digests alone.
 
-## Memory-conscious streaming vs. resident driver scale
+## Scale boundaries: 10M bounded core streaming vs. 1M database queries
 
-Streaming and in-memory driver resource envelopes are qualified and reported **separately**:
+Streaming, resident database, and disk-indexed query envelopes are qualified and reported **separately**:
 
 - **10M-game bounded streaming (`pgnvault-core`, qualified on `aiserver` x86-64, 10,000,000 games / 7.64 GB):**
   - `scan_partition_reader_with_observer`: `13.75 s` (`727k games/s`), `~2.5 MiB` streaming overhead (`0` errors).
   - `CertifiedGzipReader` / `CertifiedZstdReader`: `60.24 s` (`166k/s`) / `57.91 s` (`173k/s`), `~3.0 MiB` overhead (`0` errors).
   - `visit_pgn_reader` (legal replay, `671.7M` plies): `52.15 s` (`192k/s`), `~3.7 MiB` overhead (`0` errors).
   - `NativePgnWriter` (fused emission, `640M` plies / `5.80 GB`): `15.02 s` (`666k/s`), `32 B` writer capacity (`0` hot-path heap allocations).
-- **1M-game resident `pgnvault-driver` (`PgnDatabase`):** qualified at 1M games (`~5.3 GiB` peak RSS for full ingest + queries + edit + export + reopen on 16 GiB hosted runners). At 10M games, measured compact resident footprint (`1,497 B` live / `3,131 B` peak per game at 100k) projects to `~13.9 GiB` live / `~29.2 GiB` peak, so **resident `pgnvault-driver` remains 1M-qualified** (not 10M-qualified on 16 GiB hosts), pending a future disk-backed/memory-efficient indexing design.
+- **1M-game disk-backed `DiskIndexedPgnDatabase` (`pgnvault-driver`, `PVIDX002`):** qualified at **100K and 1M games** (`44.4 MiB` peak RSS at 1M, `147.1 MiB` sidecar, `145.1 MiB` merge scratch, full end-to-end SHA-256 verification and exact 3VL parity). **10M-game disk-index qualification is explicitly deferred** to a subsequent qualification milestone on a host with sufficient disk headroom (`~10+ GiB` for a 10M `.pgn` + sidecar + merge scratch); it was **not** executed in `0.3.0`.
+- **1M-game resident `PgnDatabase` (`pgnvault-driver`):** qualified at **1M games** (`~2.4 GiB` compact / `~5.3 GiB` full ingest + edit + export + reopen on 16 GiB hosted runners).
 
-See [docs/qualification/RELEASE-QUALIFICATION-0.2.0-RECEIPT.md](docs/qualification/RELEASE-QUALIFICATION-0.2.0-RECEIPT.md) and
-[docs/qualification/RELEASE-QUALIFICATION-RECEIPT.md](docs/qualification/RELEASE-QUALIFICATION-RECEIPT.md) for raw metrics,
-guardrail checks, and artifacts.
+See [docs/qualification/RELEASE-QUALIFICATION-0.3.0-RECEIPT.md](docs/qualification/RELEASE-QUALIFICATION-0.3.0-RECEIPT.md)
+and [docs/ECOSYSTEM-INTEGRATION-0.3.0.md](docs/ECOSYSTEM-INTEGRATION-0.3.0.md) for raw metrics,
+adversarial integrity/3VL evidence, and downstream migration guidance.
 
 ## Choose your crate
 
 | Crate | MSRV | Use it when you need |
 | --- | --- | --- |
-| `pgnvault` | **1.88** (default) / **1.89** (`driver`) | The convenient facade; enables the database driver with feature `driver`. |
-| `pgnvault-core` | **1.88** | Standalone scanner, splitter, parser, legal replay engine, streaming codecs, and native PGN writer. Zero `chessdb*` or `cbvault*` dependencies. |
-| `pgnvault-driver` | **1.89** | Full PGN-backed ChessDB database for browsing, searching, opening exploration, and durable writes. |
+| `pgnvault` | **1.88** (default) / **1.89** (`driver`) | The convenient facade; enables the database driver, interchange, and disk sidecar with feature `driver`. |
+| `pgnvault-core` | **1.88** | Standalone scanner, splitter, parser, legal replay engine, streaming codecs, and checked native PGN writer. Zero `chessdb*` or binary-driver dependencies. |
+| `pgnvault-driver` | **1.89** | Full PGN-backed ChessDB database (`PgnDatabase`), streaming `Game` interchange (`read_pgn_games` / `write_pgn_game`), disposable `PVIDX002` disk-backed sidecar (`DiskIndexedPgnDatabase`), and durable writes. |
 
 Edition 2024. Tested on Linux (x86-64 & ARM64), macOS, and Windows.
 
 ```sh
-cargo add pgnvault@0.2.0
-# Or include the native ChessDB driver:
-cargo add pgnvault@0.2.0 --features driver
+cargo add pgnvault@0.3.0
+# Or include the native ChessDB driver, Game interchange, and PVIDX002 sidecar:
+cargo add pgnvault@0.3.0 --features driver
 ```
 
 ### Quick start: analyze and replay a PGN
@@ -126,32 +160,31 @@ cargo add pgnvault@0.2.0 --features driver
 ```rust
 use pgnvault::{compute_stats, replay_pgn, ParseOptions, ReplayConfig};
 
-let pgn = b"[Event "Example"]
-
-1. e4 e5 2. Nf3 Nc6 *
-";
+let pgn = b"[Event \"Example\"]\n\n1. e4 e5 2. Nf3 Nc6 *\n";
 
 let (stats, coverage) = compute_stats(pgn, &ParseOptions::default());
 assert_eq!(stats.records, 1);
 assert_eq!(coverage.error_records, 0);
 
-let (games, coverage) = replay_pgn(pgn, &ReplayConfig::default());
+let (games, coverage) = replay_pgn(pgn, &ReplayConfig::interchange());
 assert_eq!(coverage.error_records, 0);
 assert_eq!(games[0].mainline.len(), 4);
 ```
 
-### Quick start: native borrowed PGN emission
+### Quick start: checked native borrowed PGN emission
 
 ```rust
 use pgnvault::gigachess::{Board, san::san_to_move};
-use pgnvault::{ChessBaseTagWriter, NativePgnWriter};
+use pgnvault::{CheckedTagPolicy, ChessBaseTagWriter, NativePgnWriter};
 
 let mut writer = NativePgnWriter::new();
 let mut out = Vec::new();
 
 let mut tags = ChessBaseTagWriter::new(&mut out);
-tags.push_escaped_tag(b"[Event "", "Native Example");
-tags.push_raw_tag(b"[Result "", "*");
+tags.try_push_escaped_tag(b"[Event \"", "Native Example", CheckedTagPolicy::ChessBaseChecked)
+    .unwrap();
+tags.try_push_raw_tag(b"[Result \"", "*", CheckedTagPolicy::ChessBaseChecked)
+    .unwrap();
 tags.finish_tags();
 
 let mut board = Board::startpos();
@@ -166,34 +199,41 @@ sink.finish().unwrap();
 NativePgnWriter::finish_result_bytes(&mut out, "*");
 ```
 
-### Quick start: open PGN as a database
+### Quick start: streaming `Game` interchange & disk-indexed queries
 
 Enable the facade's `driver` feature:
 
 ```rust
-use pgnvault::{ReplayConfig, driver::PgnDatabase};
+use chessdb::record::Cancel;
+use pgnvault::driver::{
+    DiskIndexConfig, DiskIndexedPgnDatabase, PgnInterchangeConfig, default_sidecar_path,
+    read_pgn_games_bytes,
+};
 
-let pgn = b"[Event "Example"]
+let pgn = b"[Event \"Example\"]\n[ECO \"C65\"]\n[Result \"*\"]\n\n1. e4 -- $300 e5 *\n";
+let cancel = Cancel::default();
+let cfg = PgnInterchangeConfig::strict_canonical_interchange();
+let count = read_pgn_games_bytes(pgn, &cfg, &cancel, |_game| Ok(())).unwrap();
+assert_eq!(count, 1);
 
-1. e4 e5 2. Nf3 Nc6 *
-";
-let db = PgnDatabase::from_bytes(pgn.to_vec(), ReplayConfig::default())
-    .expect("valid PGN");
-
-// Untouched PGN stays untouched, including formatting.
-let exported = db.export_passthrough_for_snapshot(db.snapshot())
-    .expect("export succeeds");
-assert_eq!(exported, pgn);
+// For bounded-RAM queries over large .pgn files on disk:
+// let sidecar = default_sidecar_path(pgn_path);
+// let (db, _stats) = DiskIndexedPgnDatabase::open_or_build(
+//     pgn_path, &sidecar, &DiskIndexConfig::default(), &cancel,
+// )?;
 ```
 
-Memory-only database handles are read-only. For persistent edits, use `PgnDatabase::open_path` or
-`open_with_workspace`, which keep the source file immutable and publish a new snapshot in an adjacent
-workspace. The optional driver directly implements ChessDB's shared contracts.
+Memory-only `PgnDatabase` handles are read-only. For persistent edits, use `PgnDatabase::open_path`
+or `open_with_workspace`, which keep the source file immutable and publish a new snapshot in an
+adjacent workspace. `DiskIndexedPgnDatabase` is read-only and never modifies the source `.pgn`.
 
 ## Correctness and interoperability
 
 - Legal replay, canonical streaming, and deterministic parallel execution verified on 1M games on
   x86-64 and ARM64, plus 100k regression, dense/messy/Chess960 fixtures, and 10M bounded streaming.
+- End-to-end `PVIDX002` payload SHA-256, pinned file-descriptor snapshot isolation, per-chunk tamper
+  seals, and exhaustive ChessDB three-valued Boolean parity (`Yes`/`No`/`Unknown` + undecodable fact
+  error propagation) verified against resident `PgnDatabase`.
 - Byte-exact passthrough, canonical Edwards 1994 export, and ChessBase-compatible native emission
   are strictly separated contracts.
 - Explicit resource limits and strict/tolerant parsing. Unsupported values are rejected rather than

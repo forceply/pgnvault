@@ -2,13 +2,19 @@
 
 All notable changes to PgnVault are documented in this file.
 
-## [0.3.0] — Release Candidate (Pending Independent Review & Owner Release Approval)
+## [0.3.0] — Release Candidate (Pending Independent Acceptance & Owner Release Approval)
 
 ### Added
-- **ForcePly ADR-001 Alignment:** Referenced `001-single-pgn-implementation.md` in `AGENTS.md`, OpenSpec proposals, and `docs/ECOSYSTEM-INTEGRATION-0.3.0.md`.
-- **Phase A — Checked Native Tag Fidelity (`pgnvault-core`):** Added `CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`, and `try_push_*` / `try_push_tag_bytes_checked` with atomic rollback and zero hot-path allocations.
-- **Phase B — Shared PGN Interchange (`pgnvault-core` & `pgnvault-driver`):** Added `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`, `DiagnosticKind::NagOverflow`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}`), branch-local move-indicator validation (`MoveIndicatorPolicy::{Ignore, StrictBranchLocal}`, `DiagnosticKind::InvalidMoveIndicator`), `PgnVisitor::move_number`, `AttachmentPoint::BeforeMove`, and `pgnvault_driver::interchange` (`read_pgn_games`, `read_pgn_games_bytes`, `write_pgn_game`).
-- **Phase C — Disposable Disk-Backed Sidecar Index (`pgnvault-driver`):** Added `PVIDX001` (`DiskIndexedPgnDatabase`, `build_disk_index`, `DiskIndexError`) with streaming SHA-256 invalidation, delta-varint 4,096-entry posting blocks, external k-way merge, zero-`.pgn`-I/O exact entry evaluation (`56.9x` lower peak RSS and `82.4x` faster selective exact position search at 1M games), folded `InMemoryMetadataIndex` exact text lookup fix, and exact scan parity.
+- **ForcePly ADR-001 Alignment:** Adopted ForcePly ADR-001 (`001-single-pgn-implementation.md`) across `AGENTS.md`, OpenSpec proposals, and `docs/ECOSYSTEM-INTEGRATION-0.3.0.md`.
+- **Phase A — Checked Native Tag Fidelity (`pgnvault-core`):** Added `CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`, and `try_push_raw_tag` / `try_push_ascii_tag` / `try_push_escaped_tag` / `try_push_player_tag` / `try_push_tag_checked` / `try_push_tag_bytes_checked` with atomic rollback and zero ordinary hot-path allocations.
+- **Phase B — Complete Shared PGN Interchange (`pgnvault-core` & `pgnvault-driver`):** Added `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`, `DiagnosticKind::NagOverflow`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}` for `--`/`Z0` over `gigachess::Move::NULL`), branch-local move-indicator validation (`MoveIndicatorPolicy::{Ignore, StrictBranchLocal}`, `DiagnosticKind::InvalidMoveIndicator`), `PgnVisitor::{wants_move_numbers, move_number}`, `AttachmentPoint::BeforeMove`, and `pgnvault_driver::interchange` (`PgnInterchangeConfig`, `StarResultMapping`, `read_pgn_games`, `read_pgn_games_bytes`, `write_pgn_game`). Verified `100%` exact `Game` parity vs. PlyByte at 25K annotated games (`2.88×` streaming read, `3.13×` byte-slice read, `2.32×` write).
+- **Phase C — Disposable End-to-End Verified Disk-Backed Sidecar (`pgnvault-driver`, `PVIDX002`):** Added `DiskIndexedPgnDatabase`, `DiskIndexedPgnSession`, `DiskIndexConfig`, `DiskIndexBuildStats`, `DiskIndexError` (including `ConfigMismatch` and `UnsupportedVersion`), `build_disk_index`, `default_sidecar_path`, and `replay_config_fingerprint`.
+  - Protects the entire sidecar payload (`[HEADER_LEN..EOF]`) and 256-byte header with FIPS 180-4 SHA-256, validates all section offsets/counts/record spans/posting block bounds and `ReplayConfig` fingerprint at `open()`, pins open `Arc<File>` descriptors with lock-free positional I/O (eliminating TOCTOU and silent path switching), and verifies per-chunk/block/slice tamper seals on every runtime read.
+  - Preserves exact ChessDB three-valued query semantics (`Truth::{Yes, No, Unknown}`) under `NOT`, `ALL`, `ANY`, `Present`, `Missing`, and undecodable-fact error propagation via pre-compiled zero-allocation `CompiledEntryExpr` / `CompiledPrefilter` with verified `.pgn` fallback.
+  - Qualified at 100K and 1M games (`44.4 MiB` peak RSS vs. `2,395.9 MiB` resident = `54.0×` less RAM; `12.26 ms` vs. `864.43 ms` = `70.5×` faster selective exact position search; `38.95 ms` vs. `121.10 ms` = `3.11×` faster 3VL `NOT(ECO=...)`; `2,484.9 ms` verified open at 1M). 10M disk-index qualification is deferred to a subsequent milestone and kept separate from 10M bounded `pgnvault-core` streaming.
+
+### Fixed
+- **Resident `InMemoryMetadataIndex` (`pgnvault-driver`):** Aligned folded exact text keys (`White`, `Black`, `Event`, `Site`, `ECO`) with `chessdb::text::fold_into`, and bypassed candidate pruning when undecodable/unsupported rating or score facts exist so `QueryError::Undecodable` propagates identically to full authoritative evaluation.
 
 ## [0.2.0] — Release Candidate (Pending Independent Review & Owner Release Approval)
 
