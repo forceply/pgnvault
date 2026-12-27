@@ -77,8 +77,8 @@ jobs:
           cargo +1.97.1 package --workspace --exclude pgnvault-testkit --locked --no-verify
           python3 scripts/rehearse_release.py \
             --repo-root . \
-            --version 0.2.0 \
-            --ref-name refs/tags/v0.2.0 \
+            --version 0.3.0 \
+            --ref-name refs/tags/v0.3.0 \
             --package-dir target/package \
             --skip-package \
             --report "$RUNNER_TEMP/rehearsal-report.json"

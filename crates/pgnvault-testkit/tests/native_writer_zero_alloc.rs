@@ -3,7 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gigachess::Board;
 use gigachess::san::san_to_move;
-use pgnvault_core::{AnnotationIndexMode, ChessBaseTagWriter, LANGUAGE_ENGLISH, NativePgnWriter};
+use pgnvault_core::{
+    AnnotationIndexMode, CheckedTagPolicy, ChessBaseTagWriter, LANGUAGE_ENGLISH, NativePgnWriter,
+};
 
 struct CountingAlloc;
 
@@ -50,7 +52,12 @@ fn hot_path_fused_and_annotated_emission_allocate_zero_bytes_after_warmup() {
         out.clear();
         w.clear_annotations();
         let mut tags = ChessBaseTagWriter::new(out);
-        tags.push_escaped_tag(b"[Event \"", "Benchmark Open");
+        tags.try_push_escaped_tag(
+            b"[Event \"",
+            "Benchmark Open \\ [R1]",
+            CheckedTagPolicy::ChessBaseChecked,
+        )
+        .unwrap();
         tags.push_escaped_tag(b"[Site \"", "Jerusalem");
         tags.push_raw_tag(b"[Date \"", "2026.12.25");
         tags.push_round_tag(3, 1);

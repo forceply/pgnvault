@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic non-publishing release rehearsal for PgnVault (0.2.0)."""
+"""Deterministic non-publishing release rehearsal for PgnVault (0.3.0)."""
 
 from __future__ import annotations
 
@@ -169,8 +169,8 @@ def simulate_publish_plan(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path("."))
-    parser.add_argument("--version", default="0.2.0")
-    parser.add_argument("--ref-name", default="refs/tags/v0.2.0")
+    parser.add_argument("--version", default="0.3.0")
+    parser.add_argument("--ref-name", default="refs/tags/v0.3.0")
     parser.add_argument("--package-dir", type=Path, default=None)
     parser.add_argument("--skip-package", action="store_true")
     parser.add_argument("--expected-sha-map", type=Path, default=None)

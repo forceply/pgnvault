@@ -36,10 +36,10 @@ pub use lex::{
 };
 pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
 pub use native_writer::{
-    CanonicalMovetextEmitter, ChessBaseTagWriter, FusedChessBaseSink, NativeEmissionBudget,
-    NativeEmissionError, NativeOutputProfile, NativePgnWriter, TreeChessBaseSink,
-    escape_chessbase_tag_into, push_canonical_tag_bytes, validate_canonical_comment,
-    validate_canonical_tag_name,
+    CanonicalMovetextEmitter, CheckedTagPolicy, ChessBaseTagWriter, FusedChessBaseSink,
+    NativeEmissionBudget, NativeEmissionError, NativeOutputProfile, NativePgnWriter,
+    TreeChessBaseSink, escape_chessbase_tag_into, push_canonical_tag_bytes,
+    validate_canonical_comment, validate_canonical_tag_name,
 };
 pub use parallel::{
     ParallelConfig, ParallelExecutionPath, ParallelMode, find_speculative_game_splits,

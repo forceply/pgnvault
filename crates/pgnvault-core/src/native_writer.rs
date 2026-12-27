@@ -89,6 +89,9 @@ pub enum NativeEmissionError {
     /// Input violates canonical PGN representation constraints (e.g. NUL/CR/LF
     /// in tags, `}` or CRLF in comments, invalid tag name, or illegal move).
     InvalidCanonical(String),
+    /// Native tag head, name, line ending, UTF-8, or value cannot be faithfully
+    /// represented under the selected [`CheckedTagPolicy`].
+    InvalidTag(String),
     /// Underlying I/O error when writing to a [`Write`] sink.
     Io(io::Error),
 }
@@ -98,6 +101,7 @@ impl fmt::Display for NativeEmissionError {
         match self {
             Self::BudgetExceeded(dim) => write!(f, "native PGN emission budget exceeded: {dim}"),
             Self::InvalidCanonical(msg) => write!(f, "invalid canonical PGN content: {msg}"),
+            Self::InvalidTag(msg) => write!(f, "invalid native PGN tag: {msg}"),
             Self::Io(err) => write!(f, "{err}"),
         }
     }
@@ -115,6 +119,120 @@ impl std::error::Error for NativeEmissionError {
 impl From<io::Error> for NativeEmissionError {
     fn from(e: io::Error) -> Self {
         Self::Io(e)
+    }
+}
+
+/// Policy governing checked native PGN tag emission (`harden-native-pgn-tag-fidelity`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CheckedTagPolicy {
+    /// Strict Edwards 1994 tag rules: rejects NUL, CR, LF, DEL, and all ASCII
+    /// control bytes (`0x00..=0x1f`, `0x7f`); escapes `\\` and `"`.
+    StrictCanonical,
+    /// ChessBase-compatible checked tag emission: rejects NUL, CR, LF, DEL, and
+    /// non-tab ASCII control bytes (`0x00..=0x08`, `0x0b..=0x1f`, `0x7f`);
+    /// escapes `\\`, `"`, `[`, and `]` while mapping PUA figurines
+    /// `U+E024..=U+E029` to `K/Q/R/B/N/P`. Escaping literal backslashes
+    /// ensures interior and terminal backslashes always close the quoted tag
+    /// cleanly and round-trip without producing an unclosed tag.
+    ChessBaseChecked,
+}
+
+#[inline]
+fn validate_tag_head(head: &[u8]) -> Result<(), NativeEmissionError> {
+    if head.len() < 4 || head[0] != b'[' || !head.ends_with(b" \"") {
+        return Err(NativeEmissionError::InvalidTag(
+            "PGN tag head must have form `[Name \"`".into(),
+        ));
+    }
+    let name_bytes = &head[1..head.len() - 2];
+    let name = std::str::from_utf8(name_bytes)
+        .map_err(|_| NativeEmissionError::InvalidTag("PGN tag head is not valid UTF-8".into()))?;
+    validate_canonical_tag_name(name).map_err(|e| NativeEmissionError::InvalidTag(e.to_string()))
+}
+
+#[inline]
+fn validate_line_ending(nl: &[u8]) -> Result<(), NativeEmissionError> {
+    if nl == b"\n" || nl == b"\r\n" {
+        Ok(())
+    } else {
+        Err(NativeEmissionError::InvalidTag(
+            "PGN tag line ending must be LF or CRLF".into(),
+        ))
+    }
+}
+
+#[inline]
+fn validate_checked_tag_value(
+    value: &str,
+    policy: CheckedTagPolicy,
+) -> Result<(), NativeEmissionError> {
+    let bytes = value.as_bytes();
+    for (idx, &b) in bytes.iter().enumerate() {
+        if b == 0 {
+            return Err(NativeEmissionError::InvalidTag(format!(
+                "PGN tag value contains NUL byte at offset {idx}"
+            )));
+        }
+        if b == b'\n' || b == b'\r' {
+            return Err(NativeEmissionError::InvalidTag(format!(
+                "PGN tag value contains line break byte 0x{b:02x} at offset {idx}"
+            )));
+        }
+        match policy {
+            CheckedTagPolicy::StrictCanonical => {
+                if b < 0x20 || b == 0x7f {
+                    return Err(NativeEmissionError::InvalidTag(format!(
+                        "PGN tag value contains ASCII control byte 0x{b:02x} at offset {idx}"
+                    )));
+                }
+            }
+            CheckedTagPolicy::ChessBaseChecked => {
+                if (b < 0x20 && b != b'\t') || b == 0x7f {
+                    return Err(NativeEmissionError::InvalidTag(format!(
+                        "PGN tag value contains ASCII control byte 0x{b:02x} at offset {idx}"
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[inline]
+fn escape_checked_value_into(out: &mut Vec<u8>, text: &str, policy: CheckedTagPolicy) {
+    let bytes = text.as_bytes();
+    let needs_escape = match policy {
+        CheckedTagPolicy::StrictCanonical => bytes.iter().any(|&b| matches!(b, b'\\' | b'"')),
+        CheckedTagPolicy::ChessBaseChecked => bytes
+            .iter()
+            .any(|&b| matches!(b, b'\\' | b'"' | b'[' | b']') || b == 0xee),
+    };
+    if !needs_escape {
+        out.extend_from_slice(bytes);
+        return;
+    }
+    match policy {
+        CheckedTagPolicy::StrictCanonical => {
+            for &b in bytes {
+                if b == b'\\' || b == b'"' {
+                    out.push(b'\\');
+                }
+                out.push(b);
+            }
+        }
+        CheckedTagPolicy::ChessBaseChecked => {
+            let mut char_buf = [0u8; 4];
+            for c in text.chars() {
+                if let Some(letter) = chessbase_figurine(c) {
+                    out.push(letter);
+                    continue;
+                }
+                if matches!(c, '\\' | '"' | '[' | ']') {
+                    out.push(b'\\');
+                }
+                out.extend_from_slice(c.encode_utf8(&mut char_buf).as_bytes());
+            }
+        }
     }
 }
 
@@ -243,6 +361,186 @@ impl<'a> ChessBaseTagWriter<'a> {
     #[inline]
     pub fn finish_tags(&mut self) {
         self.out.push(b'\n');
+    }
+
+    /// Checked variant of [`Self::push_raw_tag`] with atomic rollback on error.
+    ///
+    /// Validates `head`, rejects control bytes per `policy`, and rejects raw
+    /// `"` or `\\` bytes that would break the quoted tag boundary without escaping.
+    pub fn try_push_raw_tag(
+        &mut self,
+        head: &[u8],
+        value: &str,
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let start_len = self.out.len();
+        let res = (|| {
+            validate_tag_head(head)?;
+            validate_checked_tag_value(value, policy)?;
+            if value.as_bytes().iter().any(|&b| b == b'"' || b == b'\\') {
+                return Err(NativeEmissionError::InvalidTag(
+                    "raw tag value contains unescaped quote or backslash; use try_push_escaped_tag"
+                        .into(),
+                ));
+            }
+            self.out.extend_from_slice(head);
+            self.out.extend_from_slice(value.as_bytes());
+            self.out.extend_from_slice(b"\"]\n");
+            Ok(())
+        })();
+        if res.is_err() {
+            self.out.truncate(start_len);
+        }
+        res
+    }
+
+    /// Checked variant of [`Self::push_ascii_tag`] with atomic rollback on error.
+    pub fn try_push_ascii_tag(
+        &mut self,
+        head: &[u8],
+        value: &[u8],
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let start_len = self.out.len();
+        let res = (|| {
+            validate_tag_head(head)?;
+            let text = std::str::from_utf8(value).map_err(|_| {
+                NativeEmissionError::InvalidTag("ASCII tag value is not valid UTF-8".into())
+            })?;
+            if !value.is_ascii() {
+                return Err(NativeEmissionError::InvalidTag(
+                    "ASCII tag value contains non-ASCII byte".into(),
+                ));
+            }
+            validate_checked_tag_value(text, policy)?;
+            if value.iter().any(|&b| b == b'"' || b == b'\\') {
+                return Err(NativeEmissionError::InvalidTag(
+                    "ASCII tag value contains unescaped quote or backslash".into(),
+                ));
+            }
+            self.out.extend_from_slice(head);
+            self.out.extend_from_slice(value);
+            self.out.extend_from_slice(b"\"]\n");
+            Ok(())
+        })();
+        if res.is_err() {
+            self.out.truncate(start_len);
+        }
+        res
+    }
+
+    /// Checked variant of [`Self::push_escaped_tag`] with atomic rollback on error.
+    pub fn try_push_escaped_tag(
+        &mut self,
+        head: &[u8],
+        value: &str,
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let start_len = self.out.len();
+        let res = (|| {
+            validate_tag_head(head)?;
+            validate_checked_tag_value(value, policy)?;
+            self.out.extend_from_slice(head);
+            escape_checked_value_into(self.out, value, policy);
+            self.out.extend_from_slice(b"\"]\n");
+            Ok(())
+        })();
+        if res.is_err() {
+            self.out.truncate(start_len);
+        }
+        res
+    }
+
+    /// Checked variant of [`Self::push_player_tag`] with atomic rollback on error.
+    pub fn try_push_player_tag(
+        &mut self,
+        head: &[u8],
+        player: Option<(&str, &str)>,
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let start_len = self.out.len();
+        let res = (|| {
+            validate_tag_head(head)?;
+            if let Some((last, first)) = player {
+                validate_checked_tag_value(last, policy)?;
+                validate_checked_tag_value(first, policy)?;
+            }
+            self.out.extend_from_slice(head);
+            match player {
+                Some((last, first)) => {
+                    escape_checked_value_into(self.out, last, policy);
+                    if !first.is_empty() {
+                        self.out.extend_from_slice(b", ");
+                        escape_checked_value_into(self.out, first, policy);
+                        let trimmed = first.trim();
+                        if (1..=2).contains(&first.len())
+                            && !trimmed.is_empty()
+                            && trimmed
+                                .bytes()
+                                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+                        {
+                            self.out.push(b'.');
+                        }
+                    } else if last.is_empty() {
+                        self.out.push(b'?');
+                    }
+                }
+                None => self.out.push(b'?'),
+            }
+            self.out.extend_from_slice(b"\"]\n");
+            Ok(())
+        })();
+        if res.is_err() {
+            self.out.truncate(start_len);
+        }
+        res
+    }
+
+    /// Checked tag emission from untrusted tag name, value, and line ending (`\n` or `\r\n`)
+    /// with atomic rollback on error.
+    pub fn try_push_tag_checked(
+        &mut self,
+        name: &str,
+        value: &str,
+        nl: &[u8],
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let start_len = self.out.len();
+        let res = (|| {
+            validate_canonical_tag_name(name)
+                .map_err(|e| NativeEmissionError::InvalidTag(e.to_string()))?;
+            validate_line_ending(nl)?;
+            validate_checked_tag_value(value, policy)?;
+            self.out.push(b'[');
+            self.out.extend_from_slice(name.as_bytes());
+            self.out.extend_from_slice(b" \"");
+            escape_checked_value_into(self.out, value, policy);
+            self.out.extend_from_slice(b"\"]");
+            self.out.extend_from_slice(nl);
+            Ok(())
+        })();
+        if res.is_err() {
+            self.out.truncate(start_len);
+        }
+        res
+    }
+
+    /// Checked tag emission from untrusted raw value bytes (validates UTF-8 first)
+    /// with atomic rollback on error.
+    pub fn try_push_tag_bytes_checked(
+        &mut self,
+        name: &str,
+        raw_value: &[u8],
+        nl: &[u8],
+        policy: CheckedTagPolicy,
+    ) -> Result<(), NativeEmissionError> {
+        let value = std::str::from_utf8(raw_value).map_err(|e| {
+            NativeEmissionError::InvalidTag(format!(
+                "PGN tag value is not valid UTF-8 at byte {}",
+                e.valid_up_to()
+            ))
+        })?;
+        self.try_push_tag_checked(name, value, nl, policy)
     }
 }
 
