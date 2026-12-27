@@ -128,13 +128,13 @@ jobs:
             echo "BENCH_CORPUS_SHA256=b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f" >> "$GITHUB_ENV"
           fi
 
-      - name: Build candidate PgnVault benchmark binary (and baseline 3fe5b85d for 100k guardrail)
+      - name: Build candidate PgnVault benchmark binary (and published v0.2.0 aa580b2 baseline for 100k guardrail)
         run: |
           set -euo pipefail
           cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
           if [ "${{ matrix.tier }}" = "100k" ]; then
-            BASE_WT="$RUNNER_TEMP/base-3fe5b85"
-            git worktree add --detach "$BASE_WT" 3fe5b85d707cc87b50b64d227f269e12eb69bbee
+            BASE_WT="$RUNNER_TEMP/base-v020"
+            git worktree add --detach "$BASE_WT" aa580b2ee5815a0398ab88852fe25b8f6eedc182
             (cd "$BASE_WT" && cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli)
             echo "BASE_PV_BIN=$BASE_WT/target/release/pgnvault_bench_cli" >> "$GITHUB_ENV"
           fi

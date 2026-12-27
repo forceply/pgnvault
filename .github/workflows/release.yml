@@ -55,7 +55,8 @@ jobs:
           components: clippy, rustfmt
 
       - name: Strict OpenSpec validation
-        run: for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale; do
+        run: |
+          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale; do
             npx --yes @fission-ai/openspec@1.16.0 validate "$chg" --strict --no-interactive
           done
 
