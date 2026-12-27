@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod disk_index;
 pub mod interchange;
 pub mod record_map;
 mod serializer;
@@ -72,7 +73,7 @@ use storage::{
     mutations_fingerprint_sha256, sha256_bytes,
 };
 
-const SUPPORTED_PROFILES_READONLY: &[SupportedProfile] = &[
+pub(crate) const SUPPORTED_PROFILES_READONLY: &[SupportedProfile] = &[
     SupportedProfile::experimental(Profile::RecordBrowse),
     SupportedProfile::experimental(Profile::RecordRead),
     SupportedProfile::experimental(Profile::BorrowedHeader),
@@ -1791,7 +1792,7 @@ impl<'a> PgnSession<'a> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn walk_mainline_words_for_replay(
+pub(crate) fn walk_mainline_words_for_replay(
     game_id: GameId,
     words: &[u16],
     mut board: Board,
@@ -1829,7 +1830,7 @@ fn walk_mainline_words_for_replay(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn walk_line_for_replay(
+pub(crate) fn walk_line_for_replay(
     game_id: GameId,
     line: &Line,
     mut board: Board,
@@ -2475,4 +2476,10 @@ pub type DriverPlayableRecord = PlayableRecord;
 
 pub use interchange::{
     PgnInterchangeConfig, StarResultMapping, read_pgn_games, read_pgn_games_bytes, write_pgn_game,
+};
+
+pub use disk_index::{
+    DiskIndexBuildStats, DiskIndexConfig, DiskIndexError, DiskIndexedPgnDatabase,
+    DiskIndexedPgnSession, HotTreeEntry, build_disk_index, default_sidecar_path,
+    position_key_from_board, position_key_from_exact,
 };
