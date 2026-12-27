@@ -522,13 +522,13 @@ fn step1_rejects_unrepresentable_records_explicitly_without_silent_drops() {
         Err(Error::Invalid(_))
     ));
 
-    // 3. Before-move comment (unsupported in unambiguous PGN)
+    // 3. Before-move comment containing illegal `}` delimiter is rejected
     let e4 = legal_move(&Board::startpos(), "e2", "e4", None);
     let mut bad_before = base_valid();
     bad_before.line.moves.push(Node {
         word: e4.word(),
         annotation: Annotation {
-            before: vec!["before-move".into()],
+            before: vec!["bad } before-move".into()],
             after: vec![],
             nags: vec![],
         },
@@ -536,10 +536,13 @@ fn step1_rejects_unrepresentable_records_explicitly_without_silent_drops() {
     });
     assert!(matches!(
         db.commit_batch(snap, vec![Mutation::Insert(bad_before)], &cancel),
-        Err(Error::Unsupported(_))
+        Err(Error::Invalid(_))
     ));
 
-    // 4. NAG > 255
+    // 4. NAG > 255 rejected when StandardU8 policy is configured
+    let mut std_u8_cfg = DriverIngestConfig::default();
+    std_u8_cfg.replay.parse_options.nag_policy = pgnvault_core::NagPolicy::StandardU8;
+    let std_db = fixture.open(std_u8_cfg);
     let mut bad_nag = base_valid();
     bad_nag.line.moves.push(Node {
         word: e4.word(),
@@ -551,7 +554,7 @@ fn step1_rejects_unrepresentable_records_explicitly_without_silent_drops() {
         alternatives: vec![],
     });
     assert!(matches!(
-        db.commit_batch(snap, vec![Mutation::Insert(bad_nag)], &cancel),
+        std_db.commit_batch(std_db.snapshot(), vec![Mutation::Insert(bad_nag)], &cancel),
         Err(Error::Invalid(_))
     ));
 
@@ -603,6 +606,7 @@ fn step1_rejects_unrepresentable_records_explicitly_without_silent_drops() {
     let cw = CanonicalWriter::new(CanonicalWriterConfig {
         line_ending: LineEnding::Lf,
         max_line_width: 80,
+        ..CanonicalWriterConfig::default()
     });
     assert!(
         cw.format_record_bytes(

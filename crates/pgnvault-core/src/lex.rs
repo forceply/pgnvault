@@ -2,8 +2,8 @@
 
 use crate::nag::symbolic_to_nag;
 use crate::policy::{
-    BudgetDimension, ByteSpan, Diagnostic, DiagnosticKind, GameTermination, LexMode, ParseMode,
-    RecordId,
+    BudgetDimension, ByteSpan, Diagnostic, DiagnosticKind, GameTermination, LexMode, NagPolicy,
+    ParseMode, RecordId,
 };
 use crate::scan::{
     ParseOptions, decode_utf8_checked, is_pgn_ws, is_token_delim, match_termination_at,
@@ -34,7 +34,7 @@ pub enum LexEvent {
         span: ByteSpan,
     },
     Nag {
-        code: u8,
+        code: u16,
         raw: String,
         span: ByteSpan,
     },
@@ -81,6 +81,25 @@ pub fn split_symbolic_nag(token: &str) -> (&str, Option<(&str, u8)>) {
         }
     }
     (token, None)
+}
+
+#[inline]
+pub(crate) fn parse_numeric_nag_digits(bytes: &[u8], policy: NagPolicy) -> Option<u16> {
+    if bytes.is_empty() || bytes.len() > 5 {
+        return None;
+    }
+    let mut v = 0u32;
+    for &b in bytes {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        v = v * 10 + u32::from(b - b'0');
+    }
+    let max = match policy {
+        NagPolicy::StandardU8 => 255,
+        NagPolicy::ExtendedU16 => u32::from(u16::MAX),
+    };
+    if v <= max { Some(v as u16) } else { None }
 }
 
 fn is_move_number_token(tok: &str) -> bool {
@@ -593,7 +612,9 @@ pub fn lex_record(
             let raw = std::str::from_utf8(&record_bytes[start..pos])
                 .unwrap_or("$")
                 .to_owned();
-            if let Ok(code) = raw[1..].parse::<u8>() {
+            if let Some(code) =
+                parse_numeric_nag_digits(&record_bytes[start + 1..pos], options.nag_policy)
+            {
                 events.push(LexEvent::Nag {
                     code,
                     raw,
@@ -603,8 +624,8 @@ pub fn lex_record(
                 diagnostics.push(Diagnostic {
                     record_id,
                     span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
-                    kind: DiagnosticKind::SanMalformed,
-                    detail: format!("invalid numeric NAG `{raw}`"),
+                    kind: DiagnosticKind::NagOverflow,
+                    detail: format!("invalid or out-of-range numeric NAG `{raw}`"),
                 });
                 if options.parse_mode == ParseMode::Strict {
                     return Err(diagnostics);
@@ -659,7 +680,7 @@ pub fn lex_record(
         // Standalone symbolic NAG (`!`, `?`, `!!`, `??`, `!?`, `?!`)
         if let Some(code) = symbolic_to_nag(&tok) {
             events.push(LexEvent::Nag {
-                code,
+                code: u16::from(code),
                 raw: tok,
                 span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
             });
@@ -698,7 +719,7 @@ pub fn lex_record(
                 });
                 if let Some((nag_raw, code)) = maybe_nag {
                     events.push(LexEvent::Nag {
-                        code,
+                        code: u16::from(code),
                         raw: nag_raw.to_owned(),
                         span: ByteSpan::new(base_offset + san_end as u64, base_offset + pos as u64),
                     });
@@ -723,12 +744,16 @@ pub enum BorrowedLexEvent<'a> {
         value: std::borrow::Cow<'a, str>,
         span: ByteSpan,
     },
+    MoveNumber {
+        text: &'a str,
+        span: ByteSpan,
+    },
     San {
         text: std::borrow::Cow<'a, str>,
         span: ByteSpan,
     },
     Nag {
-        code: u8,
+        code: u16,
         raw: &'a str,
         span: ByteSpan,
     },
@@ -1240,9 +1265,19 @@ where
 
         // Standalone dots `.` / `...`
         if b == b'.' {
+            let start = pos;
             while pos < total && record_bytes[pos] == b'.' {
                 pos += 1;
             }
+            let text = std::str::from_utf8(&record_bytes[start..pos]).unwrap_or(".");
+            visit(
+                BorrowedLexEvent::MoveNumber {
+                    text,
+                    span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                },
+                diagnostics,
+            )
+            .map_err(Ok)?;
             continue;
         }
 
@@ -1271,7 +1306,9 @@ where
                 pos += 1;
             }
             let raw = std::str::from_utf8(&record_bytes[start..pos]).unwrap_or("$");
-            if let Ok(code) = raw[1..].parse::<u8>() {
+            if let Some(code) =
+                parse_numeric_nag_digits(&record_bytes[start + 1..pos], options.nag_policy)
+            {
                 visit(
                     BorrowedLexEvent::Nag {
                         code,
@@ -1285,8 +1322,8 @@ where
                 diagnostics.push(Diagnostic {
                     record_id,
                     span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
-                    kind: DiagnosticKind::SanMalformed,
-                    detail: format!("invalid numeric NAG `{raw}`"),
+                    kind: DiagnosticKind::NagOverflow,
+                    detail: format!("invalid or out-of-range numeric NAG `{raw}`"),
                 });
                 if options.parse_mode == ParseMode::Strict {
                     return Err(Err(()));
@@ -1319,12 +1356,20 @@ where
         let tok_bytes = &record_bytes[start..pos];
         if let Ok(tok_str) = std::str::from_utf8(tok_bytes) {
             if is_move_number_token(tok_str) {
+                visit(
+                    BorrowedLexEvent::MoveNumber {
+                        text: tok_str,
+                        span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                    },
+                    diagnostics,
+                )
+                .map_err(Ok)?;
                 continue;
             }
             if let Some(code) = symbolic_to_nag(tok_str) {
                 visit(
                     BorrowedLexEvent::Nag {
-                        code,
+                        code: u16::from(code),
                         raw: tok_str,
                         span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
                     },
@@ -1360,7 +1405,7 @@ where
             if let Some((nag_raw, code)) = maybe_nag {
                 visit(
                     BorrowedLexEvent::Nag {
-                        code,
+                        code: u16::from(code),
                         raw: nag_raw,
                         span: ByteSpan::new(base_offset + san_end as u64, base_offset + pos as u64),
                     },

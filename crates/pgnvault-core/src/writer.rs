@@ -5,9 +5,9 @@ use std::io::{self, Write};
 use gigachess::{Board, Variant};
 
 use crate::lex::{LexEvent, lex_record};
-use crate::policy::{GameTermination, LexMode, ParseMode, RecordId, VariantMode};
+use crate::policy::{GameTermination, LexMode, NagPolicy, ParseMode, RecordId, VariantMode};
 use crate::replay::ReplayConfig;
-use crate::san::resolve_san_strict;
+use crate::san::resolve_san_with_policy;
 use crate::scan::{OwnedTag, PartitionSummary, select_tag_value};
 
 /// Edwards 1994 §9 Seven Tag Roster (STR) canonical tag order.
@@ -35,6 +35,7 @@ impl LineEnding {
 pub struct CanonicalWriterConfig {
     pub line_ending: LineEnding,
     pub max_line_width: usize,
+    pub nag_policy: NagPolicy,
 }
 
 impl Default for CanonicalWriterConfig {
@@ -42,6 +43,7 @@ impl Default for CanonicalWriterConfig {
         Self {
             line_ending: LineEnding::Lf,
             max_line_width: 80,
+            nag_policy: NagPolicy::ExtendedU16,
         }
     }
 }
@@ -259,7 +261,12 @@ impl CanonicalWriter {
                     }
                     *need_black_num = false;
 
-                    match resolve_san_strict(board, text, replay_config.suffix_policy) {
+                    match resolve_san_with_policy(
+                        board,
+                        text,
+                        replay_config.suffix_policy,
+                        replay_config.null_move_policy,
+                    ) {
                         Ok(res) => {
                             let s = gigachess::san::move_to_san(board, res.mv)
                                 .map(|cs| cs.to_string())
@@ -285,6 +292,13 @@ impl CanonicalWriter {
                     }
                 }
                 LexEvent::Nag { code, .. } => {
+                    if self.config.nag_policy == NagPolicy::StandardU8 && *code > u16::from(u8::MAX)
+                    {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!("NAG code ${code} exceeds StandardU8 range 0..=255"),
+                        ));
+                    }
                     tokens.push(format!("${code}"));
                 }
                 LexEvent::Comment { text, .. } => {

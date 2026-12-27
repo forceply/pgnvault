@@ -16,9 +16,11 @@ use chessdb_exec::annotation::{BorrowedAnnotations, Compiled as CompiledAnnotati
 use chessdb_exec::query::EvaluationView;
 use gigachess::{Board, Variant};
 use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized};
-use pgnvault_core::policy::{DiagnosticKind, DuplicateTagPolicy, ParseMode, RecordId, VariantMode};
+use pgnvault_core::policy::{
+    DiagnosticKind, DuplicateTagPolicy, MoveIndicatorPolicy, ParseMode, RecordId, VariantMode,
+};
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::san::resolve_san_strict_and_play_fast_bytes;
+use pgnvault_core::san::{resolve_san_and_play_fast_bytes_with_policy, validate_move_indicator};
 use pgnvault_core::scan::{OwnedTag, RecordSpan, select_tag_value};
 
 /// Native PGN projection coverage receipt (`Inventory::NativeSource`).
@@ -408,6 +410,8 @@ struct LineBuilder {
     board: Board,
     pre_last_move: Board,
     line: Line,
+    pending_move_indicator: bool,
+    pending_before_comments: Vec<String>,
 }
 
 pub(crate) fn flatten_line_variations(
@@ -578,6 +582,8 @@ fn build_indexed_record_inner(
                 initial_comments: std::mem::take(pending_comments),
                 moves: Vec::with_capacity(32),
             },
+            pending_move_indicator: false,
+            pending_before_comments: Vec::new(),
         });
         *start_state = Some((b, st));
         Ok(())
@@ -599,7 +605,44 @@ fn build_indexed_record_inner(
                     });
                 }
                 BorrowedLexEvent::Result { marker, .. } => {
+                    if start_state.is_some()
+                        && config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                    {
+                        let frame = stack.last().unwrap();
+                        if (frame.pending_move_indicator
+                            || !frame.pending_before_comments.is_empty())
+                            && config.parse_options.parse_mode == ParseMode::Strict
+                        {
+                            return Err(Error::Invalid(
+                                "dangling PGN move indicator before termination".into(),
+                            ));
+                        }
+                    }
                     movetext_termination = Some(marker);
+                }
+                BorrowedLexEvent::MoveNumber { text, .. } => {
+                    ensure_start(
+                        &mut start_state,
+                        &mut stack,
+                        &mut pending_initial_comments,
+                        &tags,
+                    )?;
+                    let frame = stack.last_mut().unwrap();
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal {
+                        if frame.pending_move_indicator {
+                            if config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(Error::Invalid(format!(
+                                    "duplicate PGN move indicator `{text}`"
+                                )));
+                            }
+                        } else if let Err(detail) =
+                            validate_move_indicator(text.as_bytes(), &frame.board)
+                            && config.parse_options.parse_mode == ParseMode::Strict
+                        {
+                            return Err(Error::Invalid(detail));
+                        }
+                    }
+                    frame.pending_move_indicator = true;
                 }
                 BorrowedLexEvent::San { text, .. } => {
                     ensure_start(
@@ -610,17 +653,20 @@ fn build_indexed_record_inner(
                     )?;
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    match resolve_san_strict_and_play_fast_bytes(
+                    match resolve_san_and_play_fast_bytes_with_policy(
                         &mut frame.board,
                         text.as_bytes(),
                         config.suffix_policy,
+                        config.null_move_policy,
                     ) {
                         Ok(res) => {
                             frame.pre_last_move = pre;
+                            frame.pending_move_indicator = false;
+                            let before = std::mem::take(&mut frame.pending_before_comments);
                             frame.line.moves.push(Node {
                                 word: res.mv.word(),
                                 annotation: Annotation {
-                                    before: Vec::new(),
+                                    before,
                                     after: Vec::new(),
                                     nags: Vec::new(),
                                 },
@@ -641,7 +687,9 @@ fn build_indexed_record_inner(
                         pending_initial_comments.push(text.into_owned());
                     } else {
                         let frame = stack.last_mut().unwrap();
-                        if let Some(last_node) = frame.line.moves.last_mut() {
+                        if frame.pending_move_indicator {
+                            frame.pending_before_comments.push(text.into_owned());
+                        } else if let Some(last_node) = frame.line.moves.last_mut() {
                             last_node.annotation.after.push(text.into_owned());
                         } else {
                             frame.line.initial_comments.push(text.into_owned());
@@ -656,8 +704,14 @@ fn build_indexed_record_inner(
                         &tags,
                     )?;
                     let frame = stack.last_mut().unwrap();
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                        && frame.pending_move_indicator
+                        && config.parse_options.parse_mode == ParseMode::Strict
+                    {
+                        return Err(Error::Invalid("NAG before move".into()));
+                    }
                     if let Some(last_node) = frame.line.moves.last_mut() {
-                        last_node.annotation.nags.push(u16::from(code));
+                        last_node.annotation.nags.push(code);
                     }
                 }
                 BorrowedLexEvent::RavStart { .. } => {
@@ -667,18 +721,38 @@ fn build_indexed_record_inner(
                         &mut pending_initial_comments,
                         &tags,
                     )?;
-                    let fork = stack.last().unwrap().pre_last_move;
+                    let parent = stack.last().unwrap();
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                        && (parent.pending_move_indicator || parent.line.moves.is_empty())
+                        && config.parse_options.parse_mode == ParseMode::Strict
+                    {
+                        return Err(Error::Invalid(
+                            "variation before move or after dangling move indicator".into(),
+                        ));
+                    }
+                    let fork = parent.pre_last_move;
                     stack.push(LineBuilder {
                         board: fork,
                         pre_last_move: fork,
                         line: Line::default(),
+                        pending_move_indicator: false,
+                        pending_before_comments: Vec::new(),
                     });
                 }
                 BorrowedLexEvent::RavEnd { .. } => {
                     if stack.len() > 1 {
-                        let finished = stack.pop().unwrap().line;
+                        let closed = stack.pop().unwrap();
+                        if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                            && (closed.pending_move_indicator
+                                || !closed.pending_before_comments.is_empty())
+                            && config.parse_options.parse_mode == ParseMode::Strict
+                        {
+                            return Err(Error::Invalid(
+                                "dangling move indicator before end of variation".into(),
+                            ));
+                        }
                         if let Some(parent_node) = stack.last_mut().unwrap().line.moves.last_mut() {
-                            parent_node.alternatives.push(finished);
+                            parent_node.alternatives.push(closed.line);
                         }
                     }
                 }

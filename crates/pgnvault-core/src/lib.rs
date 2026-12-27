@@ -48,7 +48,8 @@ pub use parallel::{
 pub use policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CommentWhitespace, CoverageLevel,
     CoverageReport, Diagnostic, DiagnosticKind, DuplicateTagPolicy, GameTermination, LexMode,
-    ParseMode, RecordId, RecordStatus, ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
+    MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
+    ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
 };
 pub use replay::{
     AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
@@ -56,8 +57,10 @@ pub use replay::{
     replay_record, startpos_board96,
 };
 pub use san::{
-    FastReplayBoard, ResolvedSan, SanError, resolve_san_strict, resolve_san_strict_and_play,
-    resolve_san_strict_and_play_bytes, resolve_san_strict_and_play_fast_bytes,
+    FastReplayBoard, ParsedMoveIndicator, ResolvedSan, SanError, parse_move_indicator,
+    resolve_san_and_play_fast_bytes_with_policy, resolve_san_and_play_with_policy,
+    resolve_san_strict, resolve_san_strict_and_play, resolve_san_strict_and_play_bytes,
+    resolve_san_strict_and_play_fast_bytes, resolve_san_with_policy, validate_move_indicator,
 };
 pub use scan::{
     DecodedTag, OwnedTag, ParseOptions, PartitionSummary, RawTag, RecordSpan, SelectedTag,

@@ -15,7 +15,7 @@ use crate::fastscan::{
     find_tag_quote_special, scan_tag_name, scan_token, skip_canonical_tag_block,
     split_symbolic_nag_bytes, symbolic_to_nag_bytes,
 };
-use crate::lex::CommentStyle;
+use crate::lex::{CommentStyle, parse_numeric_nag_digits};
 use crate::policy::{
     BudgetDimension, ByteSpan, CoverageReport, Diagnostic, DiagnosticKind, GameTermination,
     ParseMode, RecordId, RecordStatus,
@@ -66,9 +66,23 @@ pub trait PgnVisitor {
         ControlFlow::Continue(())
     }
 
-    /// Called for numeric (`$N`) or standalone symbolic NAGs.
+    /// Return `true` to receive [`PgnVisitor::move_number`] callbacks for move indicators
+    /// (`1.`, `12...`, `...`). Defaults to `false` so fast skip/stats/replay visitors pay zero overhead.
     #[inline(always)]
-    fn nag(&mut self, _code: u8) -> ControlFlow<()> {
+    fn wants_move_numbers(&self) -> bool {
+        false
+    }
+
+    /// Called for move-number indicator tokens (`1.`, `12...`, etc.) when
+    /// [`PgnVisitor::wants_move_numbers`] returns `true`.
+    #[inline(always)]
+    fn move_number(&mut self, _raw: &[u8]) -> ControlFlow<()> {
+        ControlFlow::Continue(())
+    }
+
+    /// Called for numeric (`$N`) or standalone symbolic NAGs (`u16` width under `NagPolicy::ExtendedU16`).
+    #[inline(always)]
+    fn nag(&mut self, _code: u16) -> ControlFlow<()> {
         ControlFlow::Continue(())
     }
 
@@ -95,18 +109,6 @@ pub trait PgnVisitor {
     fn end_game(&mut self, _id: RecordId, _status: RecordStatus) -> ControlFlow<()> {
         ControlFlow::Continue(())
     }
-}
-
-#[inline(always)]
-fn parse_u8_digits(bytes: &[u8]) -> Option<u8> {
-    if bytes.is_empty() || bytes.len() > 3 {
-        return None;
-    }
-    let mut v = 0u16;
-    for &b in bytes {
-        v = v * 10 + (b - b'0') as u16;
-    }
-    if v <= 255 { Some(v as u8) } else { None }
 }
 
 #[inline(never)]
@@ -215,6 +217,7 @@ impl StreamState {
         let wants_tags = visitor.wants_tags();
         let wants_movetext = visitor.wants_movetext();
         let wants_vars = visitor.wants_variations();
+        let wants_move_numbers = visitor.wants_move_numbers();
         let max_tag_name = options.budget.max_tag_name_bytes;
         let max_tag_val = options.budget.max_tag_value_bytes;
         let max_tags = options.budget.max_tags_per_record;
@@ -527,7 +530,14 @@ impl StreamState {
                             if !IS_EOF && p >= total {
                                 break;
                             }
+                            let mn_start = pos;
                             pos = p;
+                            if wants_move_numbers
+                                && visitor.move_number(&input[mn_start..p]).is_break()
+                            {
+                                stopped = true;
+                                break;
+                            }
                             if pos < total && input[pos] == b' ' {
                                 pos += 1;
                             }
@@ -657,6 +667,14 @@ impl StreamState {
                         }
                         ensure_record_and_movetext!(start);
                         pos = end;
+                        if wants_move_numbers
+                            && (rav_depth == 0 || wants_vars)
+                            && visitor.move_number(&input[start..end]).is_break()
+                        {
+                            report.observer_stopped = true;
+                            fatal_stop = true;
+                            break;
+                        }
                         if pos < total && input[pos] == b' ' {
                             pos += 1;
                         }
@@ -769,6 +787,14 @@ impl StreamState {
                     }
                     ensure_record_and_movetext!(start);
                     pos = end;
+                    if wants_move_numbers
+                        && (rav_depth == 0 || wants_vars)
+                        && visitor.move_number(&input[start..end]).is_break()
+                    {
+                        report.observer_stopped = true;
+                        fatal_stop = true;
+                        break;
+                    }
                 }
                 CLS_STAR => {
                     ensure_record_and_movetext!(pos);
@@ -1623,13 +1649,24 @@ impl StreamState {
                     }
                     ensure_record_and_movetext!(start);
                     pos = end;
-                    if let Some(code) = parse_u8_digits(&input[digits_start..pos]) {
+                    if let Some(code) =
+                        parse_numeric_nag_digits(&input[digits_start..pos], options.nag_policy)
+                    {
                         if (rav_depth == 0 || wants_vars) && visitor.nag(code).is_break() {
                             report.observer_stopped = true;
                             fatal_stop = true;
                             break;
                         }
                     } else {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + pos as u64,
+                            ),
+                            kind: DiagnosticKind::NagOverflow,
+                            detail: "invalid or out-of-range numeric NAG".into(),
+                        });
                         rec_had_error = true;
                         if strict {
                             report.error_records += 1;
@@ -1695,7 +1732,8 @@ impl StreamState {
                     pos = end;
                     let tok = &input[start..pos];
                     if !non_ascii && let Some(code) = symbolic_to_nag_bytes(tok) {
-                        if (rav_depth == 0 || wants_vars) && visitor.nag(code).is_break() {
+                        if (rav_depth == 0 || wants_vars) && visitor.nag(u16::from(code)).is_break()
+                        {
                             report.observer_stopped = true;
                             fatal_stop = true;
                             break;
@@ -1964,7 +2002,7 @@ mod tests {
         games: u64,
         tags: Vec<(Vec<u8>, Vec<u8>)>,
         sans: Vec<(Vec<u8>, Option<u8>)>,
-        nags: Vec<u8>,
+        nags: Vec<u16>,
         comments: Vec<(CommentStyle, Vec<u8>)>,
         vars_open: u64,
         vars_close: u64,
@@ -1984,7 +2022,7 @@ mod tests {
             self.sans.push((san.to_vec(), sym));
             ControlFlow::Continue(())
         }
-        fn nag(&mut self, code: u8) -> ControlFlow<()> {
+        fn nag(&mut self, code: u16) -> ControlFlow<()> {
             self.nags.push(code);
             ControlFlow::Continue(())
         }

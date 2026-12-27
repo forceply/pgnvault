@@ -17,8 +17,8 @@ use chessdb::record::{Error, Game, Line, Start};
 use gigachess::{Board, Move};
 use pgnvault_core::native_writer::{CanonicalMovetextEmitter, push_canonical_tag_bytes};
 use pgnvault_core::policy::{
-    ByteSpan, CoverageLevel, DiagnosticKind, GameTermination, RecordId, RecordStatus,
-    ResourceBudget,
+    ByteSpan, CoverageLevel, DiagnosticKind, GameTermination, NagPolicy, NullMovePolicy, RecordId,
+    RecordStatus, ResourceBudget,
 };
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::scan::{RecordSpan, scan_partition};
@@ -168,6 +168,8 @@ fn validate_line_recursive(
     rav_depth: usize,
     total_moves: &mut usize,
     budget: &ResourceBudget,
+    nag_policy: NagPolicy,
+    null_move_policy: NullMovePolicy,
 ) -> Result<(), Error> {
     if rav_depth > budget.max_rav_depth {
         return Err(Error::ResourceLimit);
@@ -179,10 +181,11 @@ fn validate_line_recursive(
         }
     }
     for (idx, node) in line.moves.iter().enumerate() {
-        if !node.annotation.before.is_empty() {
-            return Err(Error::Unsupported(
-                "before-move comment placement is not unambiguously representable in standard PGN",
-            ));
+        for c in &node.annotation.before {
+            let _ = validate_comment_text(c)?;
+            if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
+                return Err(Error::ResourceLimit);
+            }
         }
         *total_moves = total_moves.saturating_add(1);
         if *total_moves > budget.max_moves_per_record {
@@ -195,7 +198,7 @@ fn validate_line_recursive(
             }
         }
         for &nag in &node.annotation.nags {
-            if nag > u16::from(u8::MAX) {
+            if nag_policy == NagPolicy::StandardU8 && nag > u16::from(u8::MAX) {
                 return Err(Error::Invalid(format!(
                     "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
                 )));
@@ -203,6 +206,11 @@ fn validate_line_recursive(
         }
         let pre_board = board;
         let mv = Move::from_word(node.word);
+        if mv.is_null() && null_move_policy == NullMovePolicy::Reject {
+            return Err(Error::Unsupported(
+                "null move (--) requires NullMovePolicy::AllowAnalysis",
+            ));
+        }
         if !board.is_legal(mv) || gigachess::san::move_to_san(&board, mv).is_none() {
             return Err(Error::Invalid(format!(
                 "illegal or unencodable move word 0x{:04x} at ply {}",
@@ -218,7 +226,15 @@ fn validate_line_recursive(
             ))
         })?;
         for alt in &node.alternatives {
-            validate_line_recursive(alt, pre_board, rav_depth + 1, total_moves, budget)?;
+            validate_line_recursive(
+                alt,
+                pre_board,
+                rav_depth + 1,
+                total_moves,
+                budget,
+                nag_policy,
+                null_move_policy,
+            )?;
         }
     }
     Ok(())
@@ -228,6 +244,7 @@ fn emit_line_streaming(
     line: &Line,
     mut board: Board,
     emitter: &mut CanonicalMovetextEmitter<'_>,
+    nag_policy: NagPolicy,
 ) -> Result<(), Error> {
     for c in &line.initial_comments {
         emitter
@@ -237,20 +254,22 @@ fn emit_line_streaming(
 
     let mut need_black_num = true;
     for (idx, node) in line.moves.iter().enumerate() {
-        if !node.annotation.before.is_empty() {
-            return Err(Error::Unsupported(
-                "before-move comment placement is not unambiguously representable in standard PGN",
-            ));
-        }
         let pre_board = board;
         let turn = board.turn();
         let fullmove = board.fullmove_number();
+        let has_before = !node.annotation.before.is_empty();
         if turn == gigachess::Color::White {
             emitter.push_move_number(fullmove, true);
-        } else if need_black_num {
+        } else if need_black_num || has_before {
             emitter.push_move_number(fullmove, false);
         }
         need_black_num = false;
+
+        for c in &node.annotation.before {
+            emitter
+                .push_comment(c)
+                .map_err(|e| Error::Invalid(e.to_string()))?;
+        }
 
         let mv = Move::from_word(node.word);
         board.play(mv).map_err(|e| {
@@ -271,12 +290,12 @@ fn emit_line_streaming(
             })?;
 
         for &nag in &node.annotation.nags {
-            if nag > u16::from(u8::MAX) {
+            if nag_policy == NagPolicy::StandardU8 && nag > u16::from(u8::MAX) {
                 return Err(Error::Invalid(format!(
                     "NAG code ${nag} exceeds PGN Edwards 1994 range 0..=255"
                 )));
             }
-            emitter.push_nag(nag as u8);
+            emitter.push_nag(nag);
         }
 
         for c in &node.annotation.after {
@@ -288,7 +307,7 @@ fn emit_line_streaming(
 
         for alt in &node.alternatives {
             emitter.push_rav_open();
-            emit_line_streaming(alt, pre_board, emitter)?;
+            emit_line_streaming(alt, pre_board, emitter, nag_policy)?;
             emitter.push_rav_close();
             need_black_num = true;
         }
@@ -354,7 +373,15 @@ pub(crate) fn validate_and_index_record(
 
     let start_board = record.game.start.board()?;
     let mut total_moves = 0usize;
-    validate_line_recursive(&record.game.line, start_board, 0, &mut total_moves, budget)?;
+    validate_line_recursive(
+        &record.game.line,
+        start_board,
+        0,
+        &mut total_moves,
+        budget,
+        replay_config.parse_options.nag_policy,
+        replay_config.null_move_policy,
+    )?;
 
     // Validate tags and scalar facts before mutating any state.
     // Standard Edwards 1994 PGN cannot distinguish `Fact::Missing` from `Score::Unfinished` (`*`)
@@ -707,7 +734,12 @@ pub(crate) fn format_playable_record_pgn(
 
     out.extend_from_slice(nl);
     let mut emitter = CanonicalMovetextEmitter::new(&mut out, config);
-    emit_line_streaming(&record.game.line, start_board, &mut emitter)?;
+    emit_line_streaming(
+        &record.game.line,
+        start_board,
+        &mut emitter,
+        config.nag_policy,
+    )?;
     emitter.finish(res_movetext);
     Ok(out)
 }

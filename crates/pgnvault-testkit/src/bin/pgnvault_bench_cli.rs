@@ -108,7 +108,7 @@ impl PgnVisitor for StatsVisitor {
         ControlFlow::Continue(())
     }
     #[inline(always)]
-    fn nag(&mut self, _code: u8) -> ControlFlow<()> {
+    fn nag(&mut self, _code: u16) -> ControlFlow<()> {
         self.counters.nags += 1;
         ControlFlow::Continue(())
     }

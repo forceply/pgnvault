@@ -9,10 +9,14 @@ use gigachess::{BOARD96_SIZE, Board, Board96Fields, Move, Variant};
 use crate::lex::{BorrowedLexEvent, visit_record_normalized};
 use crate::policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CoverageLevel, CoverageReport, Diagnostic,
-    DiagnosticKind, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
-    ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
+    DiagnosticKind, DuplicateTagPolicy, GameTermination, MoveIndicatorPolicy, NagPolicy,
+    NullMovePolicy, ParseMode, RecordId, RecordStatus, ResourceBudget, SemanticLevel, SuffixPolicy,
+    VariantMode,
 };
-use crate::san::{SanError, resolve_san_strict_and_play, resolve_san_strict_and_play_fast_bytes};
+use crate::san::{
+    SanError, resolve_san_and_play_fast_bytes_with_policy, resolve_san_and_play_with_policy,
+    validate_move_indicator,
+};
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
 
 /// Cached canonical `Board96` bytes for standard starting position (avoids redundant `to_board96()`).
@@ -47,7 +51,7 @@ pub struct AttachedAnnotation {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AnnotationPayload {
     Comment(String),
-    Nag(u8),
+    Nag(u16),
 }
 
 /// A single replayed RAV branch (`branch_id >= 1`) (`N06`).
@@ -67,6 +71,8 @@ pub struct ReplayConfig {
     pub semantic_level: SemanticLevel,
     pub suffix_policy: SuffixPolicy,
     pub variant_mode: VariantMode,
+    pub null_move_policy: NullMovePolicy,
+    pub move_indicator_policy: MoveIndicatorPolicy,
     pub parse_options: ParseOptions,
     /// When `true` (default), materializes a canonical 96-byte `Board96` snapshot after
     /// every ply into `ResolvedPly::board96_after`.
@@ -83,8 +89,27 @@ impl Default for ReplayConfig {
             semantic_level: SemanticLevel::ResolvedReplay,
             suffix_policy: SuffixPolicy::ValidatePresent,
             variant_mode: VariantMode::AutoFromTag,
+            null_move_policy: NullMovePolicy::Reject,
+            move_indicator_policy: MoveIndicatorPolicy::Ignore,
             parse_options: ParseOptions::default(),
             materialize_ply_board96: true,
+        }
+    }
+}
+
+impl ReplayConfig {
+    /// Complete shared ForcePly interchange configuration: `u16` NAGs, analysis null
+    /// moves (`--`), strict branch-local move-indicator validation, and auto Chess960.
+    pub fn interchange() -> Self {
+        let parse_options = ParseOptions {
+            nag_policy: NagPolicy::ExtendedU16,
+            ..ParseOptions::default()
+        };
+        Self {
+            null_move_policy: NullMovePolicy::AllowAnalysis,
+            move_indicator_policy: MoveIndicatorPolicy::StrictBranchLocal,
+            parse_options,
+            ..Self::default()
         }
     }
 }
@@ -353,6 +378,8 @@ struct BranchFrame {
     plies: Vec<ResolvedPly>,
     moves2_bytes: Vec<u8>,
     attach: AttachmentPoint,
+    pending_move_indicator: bool,
+    pending_before_comments: Vec<String>,
 }
 
 #[inline]
@@ -421,6 +448,8 @@ pub fn replay_record(
             },
             moves2_bytes: Vec::with_capacity(128),
             attach: AttachmentPoint::BeforeFirstMove,
+            pending_move_indicator: false,
+            pending_before_comments: Vec::new(),
         });
         *initialized = true;
         Ok(())
@@ -441,6 +470,45 @@ pub fn replay_record(
                         span,
                     });
                 }
+                BorrowedLexEvent::MoveNumber { text, span } => {
+                    ensure_init(
+                        &mut initialized,
+                        &tags,
+                        &mut stack,
+                        &mut start_b96,
+                        &mut had_error,
+                        diags,
+                    )?;
+                    let frame = stack.last_mut().unwrap();
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal {
+                        if frame.pending_move_indicator {
+                            diags.push(Diagnostic {
+                                record_id: Some(record_id),
+                                span,
+                                kind: DiagnosticKind::InvalidMoveIndicator,
+                                detail: format!("duplicate PGN move indicator `{text}`"),
+                            });
+                            if config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(());
+                            }
+                            had_error = true;
+                        } else if let Err(detail) =
+                            validate_move_indicator(text.as_bytes(), &frame.board)
+                        {
+                            diags.push(Diagnostic {
+                                record_id: Some(record_id),
+                                span,
+                                kind: DiagnosticKind::InvalidMoveIndicator,
+                                detail,
+                            });
+                            if config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(());
+                            }
+                            had_error = true;
+                        }
+                    }
+                    frame.pending_move_indicator = true;
+                }
                 BorrowedLexEvent::San { text, span } => {
                     ensure_init(
                         &mut initialized,
@@ -451,21 +519,27 @@ pub fn replay_record(
                         diags,
                     )?;
                     if skip_semantics {
+                        if let Some(frame) = stack.last_mut() {
+                            frame.pending_move_indicator = false;
+                            frame.pending_before_comments.clear();
+                        }
                         return Ok(());
                     }
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
                     let resolved_res = if materialize_ply_b96 {
-                        resolve_san_strict_and_play(
+                        resolve_san_and_play_with_policy(
                             &mut frame.board,
                             &text,
                             effective_suffix_policy,
+                            config.null_move_policy,
                         )
                     } else {
-                        resolve_san_strict_and_play_fast_bytes(
+                        resolve_san_and_play_fast_bytes_with_policy(
                             &mut frame.board,
                             text.as_bytes(),
                             effective_suffix_policy,
+                            config.null_move_policy,
                         )
                     };
                     match resolved_res {
@@ -484,6 +558,23 @@ pub fn replay_record(
                                     board96_after: b96,
                                 });
                             }
+                            if !frame.pending_before_comments.is_empty() {
+                                let bpt = AttachmentPoint::BeforeMove {
+                                    ply: ply_index,
+                                    branch_id: frame.branch_id,
+                                };
+                                let map = ord_by_point.get_or_insert_with(HashMap::new);
+                                let ord = map.entry(bpt).or_insert(0);
+                                for comment in frame.pending_before_comments.drain(..) {
+                                    annotations.push(AttachedAnnotation {
+                                        point: bpt,
+                                        ord: *ord,
+                                        kind: AnnotationPayload::Comment(comment),
+                                    });
+                                    *ord += 1;
+                                }
+                            }
+                            frame.pending_move_indicator = false;
                             frame.attach = AttachmentPoint::AfterMove {
                                 ply: ply_index,
                                 branch_id: frame.branch_id,
@@ -522,6 +613,20 @@ pub fn replay_record(
                         return Err(());
                     }
                     let parent = stack.last().unwrap();
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                        && (parent.pending_move_indicator || parent.moves2_bytes.is_empty())
+                    {
+                        diags.push(Diagnostic {
+                            record_id: Some(record_id),
+                            span,
+                            kind: DiagnosticKind::InvalidMoveIndicator,
+                            detail: "variation cannot appear before a move or after a dangling move indicator".into(),
+                        });
+                        if config.parse_options.parse_mode == ParseMode::Strict {
+                            return Err(());
+                        }
+                        had_error = true;
+                    }
                     let fork_board = parent.pre_last_move_board;
                     let parent_id = parent.branch_id;
                     let branch_id = next_branch_id;
@@ -541,6 +646,8 @@ pub fn replay_record(
                             plies: Vec::new(),
                             moves2_bytes: Vec::new(),
                             attach: AttachmentPoint::BeforeFirstMove,
+                            pending_move_indicator: false,
+                            pending_before_comments: Vec::new(),
                         });
                     }
                 }
@@ -566,6 +673,21 @@ pub fn replay_record(
                         had_error = true;
                     } else {
                         let closed = stack.pop().unwrap();
+                        if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                            && (closed.pending_move_indicator
+                                || !closed.pending_before_comments.is_empty())
+                        {
+                            diags.push(Diagnostic {
+                                record_id: Some(record_id),
+                                span,
+                                kind: DiagnosticKind::InvalidMoveIndicator,
+                                detail: "dangling move indicator before end of variation".into(),
+                            });
+                            if config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(());
+                            }
+                            had_error = true;
+                        }
                         let closed_id = closed.branch_id;
                         let final_b96 = if materialize_ply_b96 {
                             canonical_board96(&closed.board)
@@ -586,24 +708,29 @@ pub fn replay_record(
                     }
                 }
                 BorrowedLexEvent::Comment { text, .. } => {
-                    // Do not force start-board initialization on an inter-tag or pre-movetext
-                    // comment so subsequent `[SetUp]`/`[FEN]`/`[Variant]` tags are still read
-                    // before board resolution; attach consistently to `BeforeFirstMove`.
-                    let pt = if initialized {
-                        stack.last().unwrap().attach
+                    if initialized && stack.last().unwrap().pending_move_indicator {
+                        stack
+                            .last_mut()
+                            .unwrap()
+                            .pending_before_comments
+                            .push(text.into_owned());
                     } else {
-                        AttachmentPoint::BeforeFirstMove
-                    };
-                    let map = ord_by_point.get_or_insert_with(HashMap::new);
-                    let ord = map.entry(pt).or_insert(0);
-                    annotations.push(AttachedAnnotation {
-                        point: pt,
-                        ord: *ord,
-                        kind: AnnotationPayload::Comment(text.into_owned()),
-                    });
-                    *ord += 1;
+                        let pt = if initialized {
+                            stack.last().unwrap().attach
+                        } else {
+                            AttachmentPoint::BeforeFirstMove
+                        };
+                        let map = ord_by_point.get_or_insert_with(HashMap::new);
+                        let ord = map.entry(pt).or_insert(0);
+                        annotations.push(AttachedAnnotation {
+                            point: pt,
+                            ord: *ord,
+                            kind: AnnotationPayload::Comment(text.into_owned()),
+                        });
+                        *ord += 1;
+                    }
                 }
-                BorrowedLexEvent::Nag { code, .. } => {
+                BorrowedLexEvent::Nag { code, span, .. } => {
                     ensure_init(
                         &mut initialized,
                         &tags,
@@ -612,6 +739,20 @@ pub fn replay_record(
                         &mut had_error,
                         diags,
                     )?;
+                    if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                        && stack.last().unwrap().pending_move_indicator
+                    {
+                        diags.push(Diagnostic {
+                            record_id: Some(record_id),
+                            span,
+                            kind: DiagnosticKind::InvalidMoveIndicator,
+                            detail: "NAG cannot appear after a move indicator before a move".into(),
+                        });
+                        if config.parse_options.parse_mode == ParseMode::Strict {
+                            return Err(());
+                        }
+                        had_error = true;
+                    }
                     let pt = stack.last().unwrap().attach;
                     let map = ord_by_point.get_or_insert_with(HashMap::new);
                     let ord = map.entry(pt).or_insert(0);
@@ -622,7 +763,25 @@ pub fn replay_record(
                     });
                     *ord += 1;
                 }
-                BorrowedLexEvent::Result { marker, .. } => {
+                BorrowedLexEvent::Result { marker, span } => {
+                    if initialized
+                        && config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
+                    {
+                        let frame = stack.last().unwrap();
+                        if frame.pending_move_indicator || !frame.pending_before_comments.is_empty()
+                        {
+                            diags.push(Diagnostic {
+                                record_id: Some(record_id),
+                                span,
+                                kind: DiagnosticKind::InvalidMoveIndicator,
+                                detail: "dangling move indicator before game termination".into(),
+                            });
+                            if config.parse_options.parse_mode == ParseMode::Strict {
+                                return Err(());
+                            }
+                            had_error = true;
+                        }
+                    }
                     termination = Some(marker);
                 }
             }

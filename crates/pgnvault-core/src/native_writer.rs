@@ -1562,26 +1562,25 @@ impl<'a> CanonicalMovetextEmitter<'a> {
         Ok(())
     }
 
-    /// Push a numeric NAG (`$0`..`$255`) without allocation.
+    /// Push a numeric NAG (`$0`..`$65535`) without allocation.
     #[inline]
-    pub fn push_nag(&mut self, code: u8) {
+    pub fn push_nag(&mut self, code: u16) {
+        let mut digits = [0u8; 5];
+        let mut i = 5usize;
+        let mut n = u32::from(code);
+        loop {
+            i -= 1;
+            digits[i] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                break;
+            }
+        }
+        let dlen = 5 - i;
         self.tok_buf[0] = b'$';
-        let len = if code >= 100 {
-            self.tok_buf[1] = b'0' + code / 100;
-            let r = code % 100;
-            self.tok_buf[2] = b'0' + r / 10;
-            self.tok_buf[3] = b'0' + r % 10;
-            4
-        } else if code >= 10 {
-            self.tok_buf[1] = b'0' + code / 10;
-            self.tok_buf[2] = b'0' + code % 10;
-            3
-        } else {
-            self.tok_buf[1] = b'0' + code;
-            2
-        };
+        self.tok_buf[1..1 + dlen].copy_from_slice(&digits[i..]);
         let slice = self.tok_buf;
-        self.push_token_bytes(&slice[..len]);
+        self.push_token_bytes(&slice[..1 + dlen]);
     }
 
     /// Push a validated brace comment `{text}` with exact Edwards 1994 wrapping.

@@ -110,10 +110,45 @@ pub enum VariantMode {
     AutoFromTag,
 }
 
+/// Numeric NAG width policy (`complete-shared-pgn-interchange-contract`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum NagPolicy {
+    /// Conventional Edwards 1994 numeric NAG range (`$0..=$255`). Rejects `$256+`.
+    StandardU8,
+    /// Extended `u16` numeric NAG range (`$0..=$65535`), preserving values like `$300`
+    /// without truncation. Rejects `$65536+` (overflow) explicitly.
+    #[default]
+    ExtendedU16,
+}
+
+/// Analysis null-move (`--` / `Z0`) policy (`complete-shared-pgn-interchange-contract`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum NullMovePolicy {
+    /// Strict Edwards 1994 SAN only: rejects `--` and `Z0` as `SanError::Malformed`.
+    #[default]
+    Reject,
+    /// Explicitly admits analysis null moves (`--` and `Z0`) via `gigachess::Move::NULL`,
+    /// preserving legal state evolution and rejecting null moves while in check (`SanError::Illegal`).
+    AllowAnalysis,
+}
+
+/// Branch-local move-number indicator validation policy (`complete-shared-pgn-interchange-contract`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum MoveIndicatorPolicy {
+    /// Ignore move-number indicators during replay (retains 0.1/0.2 behavior).
+    #[default]
+    Ignore,
+    /// Validate explicit move indicators against each branch's own board state:
+    /// fullmove number, dot count (`.` for White, `...` for Black), duplicate indicators,
+    /// overflow, and dangling indicators before `)`, result, NAG, or `(`.
+    StrictBranchLocal,
+}
+
 /// Deterministic annotation attachment slots (`N06`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum AttachmentPoint {
     BeforeFirstMove,
+    BeforeMove { ply: u32, branch_id: u32 },
     AfterMove { ply: u32, branch_id: u32 },
     AfterBranch { branch_id: u32 },
 }
@@ -188,6 +223,8 @@ pub enum DiagnosticKind {
     SanIllegal,
     SanAmbiguous,
     SanInvalidSuffix,
+    InvalidMoveIndicator,
+    NagOverflow,
     BudgetExceeded(BudgetDimension),
     IoError,
     DecoderTruncatedOrCorrupt,

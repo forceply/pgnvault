@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod interchange;
 pub mod record_map;
 mod serializer;
 pub mod storage;
@@ -2471,3 +2472,7 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
 
 /// Convenience helper for converting a [`PlayableRecord`] from `PgnSession` (re-exported for callers).
 pub type DriverPlayableRecord = PlayableRecord;
+
+pub use interchange::{
+    PgnInterchangeConfig, StarResultMapping, read_pgn_games, read_pgn_games_bytes, write_pgn_game,
+};

@@ -9,8 +9,8 @@ use crate::fastscan::{
 };
 use crate::policy::{
     BudgetDimension, ByteSpan, CancelToken, CoverageLevel, CoverageReport, Diagnostic,
-    DiagnosticKind, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
-    ResourceBudget,
+    DiagnosticKind, DuplicateTagPolicy, GameTermination, NagPolicy, ParseMode, RecordId,
+    RecordStatus, ResourceBudget,
 };
 
 /// UTF-8 Byte Order Mark bytes (`0xEF 0xBB 0xBF`).
@@ -22,6 +22,7 @@ pub struct ParseOptions {
     pub parse_mode: ParseMode,
     pub budget: ResourceBudget,
     pub duplicate_tag_policy: DuplicateTagPolicy,
+    pub nag_policy: NagPolicy,
     pub cancel: Option<CancelToken>,
 }
 
@@ -31,6 +32,7 @@ impl Default for ParseOptions {
             parse_mode: ParseMode::Strict,
             budget: ResourceBudget::default(),
             duplicate_tag_policy: DuplicateTagPolicy::LastWins,
+            nag_policy: NagPolicy::ExtendedU16,
             cancel: None,
         }
     }
@@ -1476,6 +1478,7 @@ pub fn split_game_ranges(bytes: &[u8]) -> Vec<std::ops::Range<usize>> {
     let options = ParseOptions {
         parse_mode: ParseMode::Tolerant,
         duplicate_tag_policy: DuplicateTagPolicy::LastWins,
+        nag_policy: NagPolicy::ExtendedU16,
         budget: crate::policy::ResourceBudget {
             max_tags_per_record: usize::MAX,
             max_tag_name_bytes: usize::MAX,

@@ -12,7 +12,7 @@ use gigachess::bitboard::{BETWEEN, KING_ATT, KNIGHT_ATT, PAWN_ATT, pop_lsb};
 use gigachess::types::castle_right_bit;
 use gigachess::{Board, Color, Move, Role, Square};
 
-use crate::policy::SuffixPolicy;
+use crate::policy::{NullMovePolicy, SuffixPolicy};
 
 const FILE_A_MASK: u64 = 0x0101_0101_0101_0101;
 const RANK_1_MASK: u64 = 0x0000_0000_0000_00FF;
@@ -1073,6 +1073,127 @@ pub fn resolve_san_strict_and_play(
 /// Eliminates redundant `attackers_to` self-check and next-check slider scans on ~85–90% of
 /// plies while preserving 100% strict Edwards 1994 legality, pinned-piece disambiguation,
 /// Chess960 castling, en passant, and [`SuffixPolicy`] validation.
+/// Parsed explicit PGN move indicator (`1.`, `12...`, etc.).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ParsedMoveIndicator {
+    pub number: u16,
+    pub dots: u8,
+}
+
+/// Parse an explicit PGN move-number indicator token (`1.` or `12...`).
+///
+/// Rejects empty tokens, standalone dots (`...`), bare numbers without dots (`1`),
+/// invalid dot counts (`1..`, `1....`), non-digit prefixes, and `u16` overflow.
+#[inline]
+pub fn parse_move_indicator(raw: &[u8]) -> Result<ParsedMoveIndicator, &'static str> {
+    if raw.is_empty() {
+        return Err("empty PGN move indicator");
+    }
+    let digits_end = raw.iter().take_while(|b| b.is_ascii_digit()).count();
+    if digits_end == 0 {
+        return Err("PGN move indicator missing move number");
+    }
+    let rest = &raw[digits_end..];
+    let dots = rest.iter().take_while(|&&b| b == b'.').count();
+    if dots != rest.len() || (dots != 1 && dots != 3) {
+        return Err("PGN move indicator must use `.` (White) or `...` (Black)");
+    }
+    let mut val = 0u32;
+    for &b in &raw[..digits_end] {
+        val = val.saturating_mul(10).saturating_add(u32::from(b - b'0'));
+        if val > u32::from(u16::MAX) {
+            return Err("PGN move number overflows u16");
+        }
+    }
+    Ok(ParsedMoveIndicator {
+        number: val as u16,
+        dots: dots as u8,
+    })
+}
+
+/// Validate an explicit PGN move indicator against the active branch's `board` state:
+/// fullmove number must match `board.fullmove_number()` and dot count must be `1` for
+/// White or `3` for Black.
+#[inline]
+pub fn validate_move_indicator(raw: &[u8], board: &Board) -> Result<ParsedMoveIndicator, String> {
+    let parsed = parse_move_indicator(raw).map_err(str::to_owned)?;
+    let expected_dots: u8 = if board.turn() == Color::White { 1 } else { 3 };
+    let expected_num = board.fullmove_number();
+    if parsed.number != expected_num || parsed.dots != expected_dots {
+        let got_dots = if parsed.dots == 1 { "." } else { "..." };
+        let exp_dots = if expected_dots == 1 { "." } else { "..." };
+        return Err(format!(
+            "PGN move indicator `{}{}` does not match expected `{}{}`",
+            parsed.number, got_dots, expected_num, exp_dots
+        ));
+    }
+    Ok(parsed)
+}
+
+#[inline(always)]
+fn is_null_move_token(bytes: &[u8]) -> bool {
+    bytes == b"--" || bytes == b"Z0"
+}
+
+/// Resolve a SAN token under an explicit [`NullMovePolicy`] without mutating `board`.
+pub fn resolve_san_with_policy(
+    board: &Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+) -> Result<ResolvedSan, SanError> {
+    if null_move_policy == NullMovePolicy::AllowAnalysis && is_null_move_token(token.as_bytes()) {
+        if board.is_legal(Move::NULL) {
+            return Ok(ResolvedSan {
+                mv: Move::NULL,
+                parsed_suffix: None,
+                actual_suffix: None,
+            });
+        }
+        return Err(SanError::Illegal);
+    }
+    resolve_san_strict(board, token, suffix_policy)
+}
+
+/// Resolve and play a SAN token under an explicit [`NullMovePolicy`], updating `board`
+/// with full Zobrist & checkers caches.
+pub fn resolve_san_and_play_with_policy(
+    board: &mut Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+) -> Result<ResolvedSan, SanError> {
+    if null_move_policy == NullMovePolicy::AllowAnalysis && is_null_move_token(token.as_bytes()) {
+        board.play(Move::NULL).map_err(|_| SanError::Illegal)?;
+        return Ok(ResolvedSan {
+            mv: Move::NULL,
+            parsed_suffix: None,
+            actual_suffix: None,
+        });
+    }
+    resolve_san_strict_and_play(board, token, suffix_policy)
+}
+
+/// Resolve and play a SAN token from raw bytes under an explicit [`NullMovePolicy`]
+/// using the fast board transition (`play_fast` / `play_checkered`).
+#[inline]
+pub fn resolve_san_and_play_fast_bytes_with_policy(
+    board: &mut Board,
+    token: &[u8],
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+) -> Result<ResolvedSan, SanError> {
+    if null_move_policy == NullMovePolicy::AllowAnalysis && is_null_move_token(token) {
+        board.play_fast(Move::NULL).map_err(|_| SanError::Illegal)?;
+        return Ok(ResolvedSan {
+            mv: Move::NULL,
+            parsed_suffix: None,
+            actual_suffix: None,
+        });
+    }
+    resolve_san_strict_and_play_fast_bytes(board, token, suffix_policy)
+}
+
 #[derive(Copy, Clone, Debug)]
 pub struct FastReplayBoard {
     pub board: Board,
