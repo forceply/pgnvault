@@ -5,6 +5,7 @@ use crate::policy::{
     BudgetDimension, ByteSpan, Diagnostic, DiagnosticKind, GameTermination, LexMode, NagPolicy,
     ParseMode, RecordId,
 };
+use crate::publisher::{PublisherAnnotation, PublisherDialect};
 use crate::scan::{
     ParseOptions, decode_utf8_checked, is_pgn_ws, is_token_delim, match_termination_at,
     unescape_tag_value,
@@ -15,6 +16,8 @@ use crate::scan::{
 pub enum CommentStyle {
     Brace,
     Semicolon,
+    /// Exact standalone publisher mark, canonicalized as a brace comment.
+    Publisher,
 }
 
 /// Ordered lexical events emitted when lexical projection is requested (`N04`).
@@ -133,6 +136,35 @@ pub fn lex_record(
     record_id: Option<RecordId>,
     mode: LexMode,
     options: &ParseOptions,
+) -> Result<LexedRecord, Vec<Diagnostic>> {
+    lex_record_impl::<false>(record_bytes, base_offset, record_id, mode, options, None)
+}
+
+/// Lex using an explicit publisher annotation policy, without changing original spans.
+pub fn lex_record_with_dialect(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    mode: LexMode,
+    options: &ParseOptions,
+    dialect: &PublisherDialect,
+) -> Result<LexedRecord, Vec<Diagnostic>> {
+    lex_record_impl::<true>(
+        record_bytes,
+        base_offset,
+        record_id,
+        mode,
+        options,
+        Some(dialect),
+    )
+}
+fn lex_record_impl<const DIALECT: bool>(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    mode: LexMode,
+    options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
 ) -> Result<LexedRecord, Vec<Diagnostic>> {
     let mut events = Vec::new();
     let mut diagnostics = Vec::new();
@@ -737,6 +769,35 @@ pub fn lex_record(
             continue;
         }
 
+        if DIALECT
+            && !t_err
+            && let Some(mark) = dialect.and_then(|p| p.classify(tok.as_bytes()))
+        {
+            let span = ByteSpan::new(base_offset + start as u64, base_offset + pos as u64);
+            // A raw unbraced annotation obeys the same byte ceiling as a comment.
+            if tok.len() > options.budget.max_comment_bytes {
+                diagnostics.push(Diagnostic {
+                    record_id,
+                    span,
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                    detail: "publisher annotation exceeds max_comment_bytes".into(),
+                });
+                return Err(diagnostics);
+            }
+            events.push(match mark {
+                PublisherAnnotation::Nag(code) => LexEvent::Nag {
+                    code,
+                    raw: tok,
+                    span,
+                },
+                PublisherAnnotation::Raw => LexEvent::Comment {
+                    style: CommentStyle::Publisher,
+                    text: tok,
+                    span,
+                },
+            });
+            continue;
+        }
         move_count += 1;
         if move_count > options.budget.max_moves_per_record {
             diagnostics.push(Diagnostic {
@@ -875,6 +936,75 @@ fn normalize_crlf_cow<'a>(raw: std::borrow::Cow<'a, str>) -> std::borrow::Cow<'a
     std::borrow::Cow::Owned(raw.replace("\r\n", "\n"))
 }
 
+/// Exact source prefix layout for surgical PGN editing. Offsets are absolute
+/// decoded byte positions; `body_start` is the first movetext/comment token
+/// after the last tag and never a normalized or reserialized byte position.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordLayout {
+    pub tags: Vec<crate::scan::OwnedTag>,
+    pub body_start: u64,
+    pub diagnostics: Vec<Diagnostic>,
+    pub had_error: bool,
+}
+/// Scan through the header and first movetext token with the existing lexer.
+/// Inter-tag comments are preserved by their original source bytes. Use each
+/// tag's span for replacement and `body_start` to preserve the raw suffix.
+pub fn record_layout(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    options: &ParseOptions,
+) -> Result<RecordLayout, Vec<Diagnostic>> {
+    let mut tags = Vec::new();
+    let mut candidate = None;
+    let mut diagnostics = Vec::new();
+    let mut stopped = false;
+    let r = visit_record_normalized(
+        record_bytes,
+        base_offset,
+        record_id,
+        options,
+        &mut diagnostics,
+        |event, _| -> Result<(), ()> {
+            match event {
+                BorrowedLexEvent::Tag { name, value, span } => {
+                    tags.push(crate::scan::OwnedTag {
+                        name: name.into_owned(),
+                        value: value.into_owned(),
+                        span,
+                    });
+                    candidate = None;
+                }
+                BorrowedLexEvent::Comment { span, .. } => {
+                    candidate.get_or_insert(span.start);
+                }
+                BorrowedLexEvent::MoveNumber { span, .. }
+                | BorrowedLexEvent::San { span, .. }
+                | BorrowedLexEvent::Nag { span, .. }
+                | BorrowedLexEvent::RavStart { span }
+                | BorrowedLexEvent::RavEnd { span }
+                | BorrowedLexEvent::Result { span, .. } => {
+                    candidate.get_or_insert(span.start);
+                    stopped = true;
+                    return Err(());
+                }
+            }
+            Ok(())
+        },
+    );
+    let had_error = match r {
+        Ok(v) => v,
+        Err(Ok(())) if stopped => !diagnostics.is_empty(),
+        _ => return Err(diagnostics),
+    };
+    Ok(RecordLayout {
+        tags,
+        body_start: candidate.unwrap_or(base_offset.saturating_add(record_bytes.len() as u64)),
+        diagnostics,
+        had_error,
+    })
+}
+
 /// Fused byte-level normalized record scanner that delivers [`BorrowedLexEvent`]s
 /// directly to `visit` with zero intermediate `Vec<LexEvent>` or per-SAN `String` allocations.
 ///
@@ -884,6 +1014,85 @@ pub fn visit_record_normalized<'a, E, F>(
     base_offset: u64,
     record_id: Option<RecordId>,
     options: &ParseOptions,
+    diagnostics: &mut Vec<Diagnostic>,
+    visit: F,
+) -> Result<bool, Result<E, ()>>
+where
+    F: FnMut(BorrowedLexEvent<'a>, &mut Vec<Diagnostic>) -> Result<(), E>,
+{
+    visit_record_impl::<false, E, F>(
+        record_bytes,
+        base_offset,
+        record_id,
+        options,
+        None,
+        diagnostics,
+        visit,
+    )
+}
+/// Borrowed lexer with explicit publisher annotations.
+pub fn visit_record_normalized_with_dialect<'a, E, F>(
+    record_bytes: &'a [u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    options: &ParseOptions,
+    dialect: &PublisherDialect,
+    diagnostics: &mut Vec<Diagnostic>,
+    visit: F,
+) -> Result<bool, Result<E, ()>>
+where
+    F: FnMut(BorrowedLexEvent<'a>, &mut Vec<Diagnostic>) -> Result<(), E>,
+{
+    visit_record_impl::<true, E, F>(
+        record_bytes,
+        base_offset,
+        record_id,
+        options,
+        Some(dialect),
+        diagnostics,
+        visit,
+    )
+}
+/// Shared optional-policy dispatch for driver sessions.
+pub fn visit_record_normalized_with_optional_dialect<'a, E, F>(
+    record_bytes: &'a [u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
+    diagnostics: &mut Vec<Diagnostic>,
+    visit: F,
+) -> Result<bool, Result<E, ()>>
+where
+    F: FnMut(BorrowedLexEvent<'a>, &mut Vec<Diagnostic>) -> Result<(), E>,
+{
+    if let Some(d) = dialect {
+        visit_record_normalized_with_dialect(
+            record_bytes,
+            base_offset,
+            record_id,
+            options,
+            d,
+            diagnostics,
+            visit,
+        )
+    } else {
+        visit_record_normalized(
+            record_bytes,
+            base_offset,
+            record_id,
+            options,
+            diagnostics,
+            visit,
+        )
+    }
+}
+fn visit_record_impl<'a, const DIALECT: bool, E, F>(
+    record_bytes: &'a [u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
     diagnostics: &mut Vec<Diagnostic>,
     mut visit: F,
 ) -> Result<bool, Result<E, ()>>
@@ -1482,6 +1691,35 @@ where
                 continue;
             }
             if rav_depth > 0 && matches!(tok_str, "1-0" | "0-1" | "1/2-1/2" | "*") {
+                continue;
+            }
+            if DIALECT && let Some(mark) = dialect.and_then(|p| p.classify(tok_bytes)) {
+                let span = ByteSpan::new(base_offset + start as u64, base_offset + pos as u64);
+                if tok_bytes.len() > options.budget.max_comment_bytes {
+                    diagnostics.push(Diagnostic {
+                        record_id,
+                        span,
+                        kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                        detail: "publisher annotation exceeds max_comment_bytes".into(),
+                    });
+                    return Err(Err(()));
+                }
+                visit(
+                    match mark {
+                        PublisherAnnotation::Nag(code) => BorrowedLexEvent::Nag {
+                            code,
+                            raw: tok_str,
+                            span,
+                        },
+                        PublisherAnnotation::Raw => BorrowedLexEvent::Comment {
+                            style: CommentStyle::Publisher,
+                            text: std::borrow::Cow::Borrowed(tok_str),
+                            span,
+                        },
+                    },
+                    diagnostics,
+                )
+                .map_err(Ok)?;
                 continue;
             }
             move_count += 1;

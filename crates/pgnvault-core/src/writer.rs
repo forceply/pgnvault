@@ -4,8 +4,9 @@ use std::io::{self, Write};
 
 use gigachess::{Board, Variant};
 
-use crate::lex::{LexEvent, lex_record};
+use crate::lex::{LexEvent, lex_record, lex_record_with_dialect};
 use crate::policy::{GameTermination, LexMode, NagPolicy, ParseMode, RecordId, VariantMode};
+use crate::publisher::PublisherDialect;
 use crate::replay::ReplayConfig;
 use crate::san::resolve_san_with_castling_notation;
 use crate::scan::{OwnedTag, PartitionSummary, select_tag_value};
@@ -155,13 +156,61 @@ impl CanonicalWriter {
         replay_config: &ReplayConfig,
         out: &mut W,
     ) -> io::Result<()> {
-        let lexed = lex_record(
+        self.write_record_optional(
             record_bytes,
             base_offset,
-            Some(record_id),
-            LexMode::Normalized,
-            &replay_config.parse_options,
+            record_id,
+            replay_config,
+            None,
+            out,
         )
+    }
+    /// Write a canonical PGN record preserving explicit publisher annotation semantics.
+    pub fn write_record_from_source_with_dialect<W: Write>(
+        &self,
+        record_bytes: &[u8],
+        base_offset: u64,
+        record_id: RecordId,
+        replay_config: &ReplayConfig,
+        dialect: &PublisherDialect,
+        out: &mut W,
+    ) -> io::Result<()> {
+        self.write_record_optional(
+            record_bytes,
+            base_offset,
+            record_id,
+            replay_config,
+            Some(dialect),
+            out,
+        )
+    }
+    fn write_record_optional<W: Write>(
+        &self,
+        record_bytes: &[u8],
+        base_offset: u64,
+        record_id: RecordId,
+        replay_config: &ReplayConfig,
+        dialect: Option<&PublisherDialect>,
+        out: &mut W,
+    ) -> io::Result<()> {
+        let lexed = if let Some(dialect) = dialect {
+            lex_record_with_dialect(
+                record_bytes,
+                base_offset,
+                Some(record_id),
+                LexMode::Normalized,
+                &replay_config.parse_options,
+                dialect,
+            )
+        } else {
+            lex_record(
+                record_bytes,
+                base_offset,
+                Some(record_id),
+                LexMode::Normalized,
+                &replay_config.parse_options,
+            )
+        }
         .map_err(|_| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -380,6 +429,25 @@ impl CanonicalWriter {
             base_offset,
             record_id,
             replay_config,
+            &mut buf,
+        )?;
+        Ok(buf)
+    }
+    pub fn format_record_bytes_with_dialect(
+        &self,
+        record_bytes: &[u8],
+        base_offset: u64,
+        record_id: RecordId,
+        replay_config: &ReplayConfig,
+        dialect: &PublisherDialect,
+    ) -> io::Result<Vec<u8>> {
+        let mut buf = Vec::new();
+        self.write_record_from_source_with_dialect(
+            record_bytes,
+            base_offset,
+            record_id,
+            replay_config,
+            dialect,
             &mut buf,
         )?;
         Ok(buf)

@@ -6,13 +6,14 @@ use std::sync::OnceLock;
 use gigachess::types::NO_EP;
 use gigachess::{BOARD96_SIZE, Board, Board96Fields, Move, Variant};
 
-use crate::lex::{BorrowedLexEvent, visit_record_normalized};
+use crate::lex::{BorrowedLexEvent, visit_record_normalized_with_optional_dialect};
 use crate::policy::{
     AttachmentPoint, BudgetDimension, ByteSpan, CoverageLevel, CoverageReport, Diagnostic,
     DiagnosticKind, DuplicateTagPolicy, GameTermination, MoveIndicatorPolicy, NagPolicy,
     NullMovePolicy, ParseMode, RecordId, RecordStatus, ResourceBudget, SemanticLevel, SuffixPolicy,
     VariantMode,
 };
+use crate::publisher::PublisherDialect;
 use crate::san::{
     SanError, resolve_san_and_play_fast_bytes_with_castling_notation,
     resolve_san_and_play_with_castling_notation, resolve_san_strict_and_play,
@@ -402,23 +403,94 @@ pub fn replay_record(
     initial_status: RecordStatus,
     config: &ReplayConfig,
 ) -> Result<ReplayedRecord, Vec<Diagnostic>> {
-    // The default SAN policy needs neither alias normalization nor null-move
-    // checks. Dispatch once per record, retaining one shared replay implementation.
+    replay_record_optional(
+        record_bytes,
+        base_offset,
+        record_id,
+        initial_status,
+        config,
+        None,
+        None,
+    )
+}
+/// Replay a record using explicit publisher annotation admission.
+pub fn replay_record_with_dialect(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: RecordId,
+    initial_status: RecordStatus,
+    config: &ReplayConfig,
+    dialect: &PublisherDialect,
+) -> Result<ReplayedRecord, Vec<Diagnostic>> {
+    replay_record_optional(
+        record_bytes,
+        base_offset,
+        record_id,
+        initial_status,
+        config,
+        Some(dialect),
+        None,
+    )
+}
+/// Replay a bare movetext fragment with a caller-provided validated starting board.
+/// The original byte offsets are unchanged, tags are forbidden, and an absent result is allowed.
+pub fn replay_movetext_with_dialect(
+    movetext: &[u8],
+    start: &Board,
+    config: &ReplayConfig,
+    dialect: &PublisherDialect,
+) -> Result<ReplayedRecord, Vec<Diagnostic>> {
+    replay_record_optional(
+        movetext,
+        0,
+        RecordId(0),
+        RecordStatus::Incomplete,
+        config,
+        Some(dialect),
+        Some(*start),
+    )
+}
+fn replay_record_optional(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: RecordId,
+    initial_status: RecordStatus,
+    config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
+    start_override: Option<Board>,
+) -> Result<ReplayedRecord, Vec<Diagnostic>> {
     if config.parse_options.parse_mode == ParseMode::Strict
         && config.null_move_policy == NullMovePolicy::Reject
     {
-        replay_record_impl::<true>(record_bytes, base_offset, record_id, initial_status, config)
+        replay_record_impl::<true>(
+            record_bytes,
+            base_offset,
+            record_id,
+            initial_status,
+            config,
+            dialect,
+            start_override,
+        )
     } else {
-        replay_record_impl::<false>(record_bytes, base_offset, record_id, initial_status, config)
+        replay_record_impl::<false>(
+            record_bytes,
+            base_offset,
+            record_id,
+            initial_status,
+            config,
+            dialect,
+            start_override,
+        )
     }
 }
-
 fn replay_record_impl<const DEFAULT_SAN: bool>(
     record_bytes: &[u8],
     base_offset: u64,
     record_id: RecordId,
     initial_status: RecordStatus,
     config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
+    start_override: Option<Board>,
 ) -> Result<ReplayedRecord, Vec<Diagnostic>> {
     let mut diagnostics = Vec::new();
     let mut tags = Vec::new();
@@ -450,8 +522,11 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
         if *initialized {
             return Ok(());
         }
-        let (start_board, b96, fen_err) =
-            resolve_starting_board_fast(tags, record_id, config, diags)?;
+        let (start_board, b96, fen_err) = if let Some(board) = start_override {
+            (board, canonical_board96(&board), false)
+        } else {
+            resolve_starting_board_fast(tags, record_id, config, diags)?
+        };
         *had_error |= fen_err;
         *start_b96 = b96;
         stack.push(BranchFrame {
@@ -474,15 +549,25 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
         Ok(())
     };
 
-    let visit_res = visit_record_normalized(
+    let visit_res = visit_record_normalized_with_optional_dialect(
         record_bytes,
         base_offset,
         Some(record_id),
         &config.parse_options,
+        dialect,
         &mut diagnostics,
         |ev, diags| -> Result<(), ()> {
             match ev {
                 BorrowedLexEvent::Tag { name, value, span } => {
+                    if start_override.is_some() {
+                        diags.push(Diagnostic {
+                            record_id: Some(record_id),
+                            span,
+                            kind: DiagnosticKind::MalformedTag,
+                            detail: "tags are not allowed in a bare movetext fragment".into(),
+                        });
+                        return Err(());
+                    }
                     tags.push(OwnedTag {
                         name: name.into_owned(),
                         value: value.into_owned(),
@@ -765,7 +850,7 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
                         *ord += 1;
                     }
                 }
-                BorrowedLexEvent::Nag { code, span, .. } => {
+                BorrowedLexEvent::Nag { code, span, raw } => {
                     ensure_init(
                         &mut initialized,
                         &tags,
@@ -774,6 +859,18 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
                         &mut had_error,
                         diags,
                     )?;
+                    if dialect.is_some_and(|d| d.classify(raw.as_bytes()).is_some())
+                        && (stack.last().unwrap().moves2_bytes.is_empty()
+                            || stack.last().unwrap().pending_move_indicator)
+                    {
+                        diags.push(Diagnostic {
+                            record_id: Some(record_id),
+                            span,
+                            kind: DiagnosticKind::InvalidMoveIndicator,
+                            detail: "publisher numeric annotation has no preceding move".into(),
+                        });
+                        return Err(());
+                    }
                     if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
                         && stack.last().unwrap().pending_move_indicator
                     {
@@ -876,6 +973,8 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
 
     let status = if had_error {
         RecordStatus::RecoveredWithErrors(termination)
+    } else if start_override.is_some() {
+        termination.map_or(RecordStatus::Incomplete, RecordStatus::Terminated)
     } else {
         initial_status
     };
@@ -906,17 +1005,34 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
 
 /// Replay all records in a PGN byte slice (`P4`/`P5`).
 pub fn replay_pgn(input: &[u8], config: &ReplayConfig) -> (Vec<ReplayedRecord>, CoverageReport) {
+    replay_pgn_optional(input, config, None)
+}
+/// Replay all records with explicit publisher annotation admission.
+pub fn replay_pgn_with_dialect(
+    input: &[u8],
+    config: &ReplayConfig,
+    dialect: &PublisherDialect,
+) -> (Vec<ReplayedRecord>, CoverageReport) {
+    replay_pgn_optional(input, config, Some(dialect))
+}
+fn replay_pgn_optional(
+    input: &[u8],
+    config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
+) -> (Vec<ReplayedRecord>, CoverageReport) {
     let (partition, mut report) = scan_partition(input, &config.parse_options);
     let mut records = Vec::with_capacity(partition.records.len());
 
     for span in &partition.records {
         let slice = &input[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-        match replay_record(
+        match replay_record_optional(
             slice,
             span.trimmed_range.start,
             span.id,
             span.status,
             config,
+            dialect,
+            None,
         ) {
             Ok(rec) => {
                 report.diagnostics.extend(rec.diagnostics.iter().cloned());
