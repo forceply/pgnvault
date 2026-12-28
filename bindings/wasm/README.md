@@ -26,10 +26,10 @@ From this directory, install Rust's `wasm32-unknown-unknown` target and the lock
 
 With Vite or a similar bundler, use the explicit local asset URL (including packaged desktop webviews):
 
-\`\`\`ts
+```ts
 import wasmUrl from 'pgnvault/wasm?url';
 import { initialize } from 'pgnvault/web';
 await initialize(wasmUrl);
-\`\`\`
+```
 
 The module can instead be initialized from a caller-provided `ArrayBuffer` or `WebAssembly.Module`. After this one load, all operations work offline. Writer options include `lineEnding: 'lf' | 'crlf'` and `lineWidth: 0` for unwrapped movetext.

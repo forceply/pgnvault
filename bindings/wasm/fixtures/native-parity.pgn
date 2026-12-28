@@ -1,0 +1,19 @@
+[Event "Café \"Study\""]
+[Site "Synthetic"]
+[Date "2024.07.??"]
+[White "Alpha"]
+[Black "Beta"]
+[WhiteElo "2450"]
+[BlackElo "?"]
+[Result "*"]
+[XNote "Unicode — α"]
+
+{initial} 1. e4 {after} (1. {before} d4 $65535 d5 (1... Nf6)) e5 ;line comment
+2. Nf3 Nc6 *
+
+[Event "Setup"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]
+[Result "*"]
+
+1... c5 2. Nf3 *
