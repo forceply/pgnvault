@@ -15,7 +15,8 @@ use crate::policy::{
 };
 use crate::san::{
     SanError, resolve_san_and_play_fast_bytes_with_castling_notation,
-    resolve_san_and_play_with_castling_notation, validate_move_indicator,
+    resolve_san_and_play_with_castling_notation, resolve_san_strict_and_play,
+    resolve_san_strict_and_play_fast_bytes, validate_move_indicator,
 };
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
 
@@ -401,6 +402,24 @@ pub fn replay_record(
     initial_status: RecordStatus,
     config: &ReplayConfig,
 ) -> Result<ReplayedRecord, Vec<Diagnostic>> {
+    // The default SAN policy needs neither alias normalization nor null-move
+    // checks. Dispatch once per record, retaining one shared replay implementation.
+    if config.parse_options.parse_mode == ParseMode::Strict
+        && config.null_move_policy == NullMovePolicy::Reject
+    {
+        replay_record_impl::<true>(record_bytes, base_offset, record_id, initial_status, config)
+    } else {
+        replay_record_impl::<false>(record_bytes, base_offset, record_id, initial_status, config)
+    }
+}
+
+fn replay_record_impl<const DEFAULT_SAN: bool>(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: RecordId,
+    initial_status: RecordStatus,
+    config: &ReplayConfig,
+) -> Result<ReplayedRecord, Vec<Diagnostic>> {
     let mut diagnostics = Vec::new();
     let mut tags = Vec::new();
     let mut stack: Vec<BranchFrame> = Vec::new();
@@ -527,7 +546,21 @@ pub fn replay_record(
                     }
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    let resolved_res = if materialize_ply_b96 {
+                    let resolved_res = if DEFAULT_SAN {
+                        if materialize_ply_b96 {
+                            resolve_san_strict_and_play(
+                                &mut frame.board,
+                                &text,
+                                effective_suffix_policy,
+                            )
+                        } else {
+                            resolve_san_strict_and_play_fast_bytes(
+                                &mut frame.board,
+                                text.as_bytes(),
+                                effective_suffix_policy,
+                            )
+                        }
+                    } else if materialize_ply_b96 {
                         resolve_san_and_play_with_castling_notation(
                             &mut frame.board,
                             &text,

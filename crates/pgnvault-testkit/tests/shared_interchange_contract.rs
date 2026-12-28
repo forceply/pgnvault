@@ -743,3 +743,42 @@ fn tolerant_castling_aliases_are_legal_canonical_and_branch_local() {
         "blocked castling must be rejected"
     );
 }
+
+#[test]
+fn default_strict_specialized_replay_matches_policy_path() {
+    let standard = b"[Event \"Strict fast path\"]\n[Result \"*\"]\n\n1. e4 {main} e5 2. Nf3 (2. Bc4 Nc6) Nc6 3. Bb5 Nf6 4. O-O *";
+    for materialize in [false, true] {
+        let strict = ReplayConfig {
+            materialize_ply_board96: materialize,
+            ..ReplayConfig::default()
+        };
+        let mut general = strict.clone();
+        general.null_move_policy = NullMovePolicy::AllowAnalysis;
+        let (fast, fast_report) = replay_pgn(standard, &strict);
+        let (policy, policy_report) = replay_pgn(standard, &general);
+        assert_eq!(fast_report.committed_records, 1);
+        assert_eq!(policy_report.committed_records, 1);
+        assert_eq!(fast[0].mainline, policy[0].mainline);
+        assert_eq!(fast[0].variations, policy[0].variations);
+        assert_eq!(fast[0].annotations, policy[0].annotations);
+        assert_eq!(fast[0].moves2_mainline, policy[0].moves2_mainline);
+        assert_eq!(
+            fast[0].final_board96_canonical,
+            policy[0].final_board96_canonical
+        );
+        assert_eq!(
+            fast[0].final_zobrist_canonical,
+            policy[0].final_zobrist_canonical
+        );
+        for invalid in [
+            b"1. e4 -- *".as_slice(),
+            b"1. e4 Z0 *".as_slice(),
+            b"1. e4+ *".as_slice(),
+            b"1. 0-0 *".as_slice(),
+        ] {
+            let (_, report) = replay_pgn(invalid, &strict);
+            assert!(!report.diagnostics.is_empty(), "{invalid:?}");
+            assert_eq!(report.error_records, 1, "{invalid:?}");
+        }
+    }
+}

@@ -1,0 +1,97 @@
+name: Focused paired compact replay vs published 0.3.0
+on:
+  push:
+    branches: ['feat/tolerant-castling-current']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Rust and tools
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time zstd
+      - name: Prepare immutable 100k corpus
+        run: |
+          set -euo pipefail
+          CORPUS_DIR="$RUNNER_TEMP/corpus"
+          mkdir -p "$CORPUS_DIR"
+          ARC="$CORPUS_DIR/lichess_2013-01.pgn.zst"
+          PGN="$CORPUS_DIR/lichess-100k.pgn"
+          PGN10K="$CORPUS_DIR/lichess-10k.pgn"
+          curl -fsSL --retry 3 -o "$ARC" \
+            "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst"
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $ARC" | sha256sum -c -
+          python3 - "$ARC" "$PGN" "$PGN10K" << 'PY'
+          import hashlib, subprocess, sys
+          arc, out_100k, out_10k = sys.argv[1:4]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count = 0
+          buf = []
+          h = hashlib.sha256()
+          with open(out_100k, "wb") as f100, open(out_10k, "wb") as f10:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and buf:
+                      count += 1
+                      if count <= 100000:
+                          chunk = b"".join(buf)
+                          f100.write(chunk)
+                          h.update(chunk)
+                          if count <= 10000:
+                              f10.write(chunk)
+                      buf = []
+                  if not buf and not line.strip():
+                      continue
+                  buf.append(line)
+              if buf:
+                  count += 1
+                  if count <= 100000:
+                      chunk = b"".join(buf)
+                      f100.write(chunk)
+                      h.update(chunk)
+          assert proc.wait() == 0 and count == 121332
+          expected = "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a"
+          assert h.hexdigest() == expected, f"sha mismatch: {h.hexdigest()}"
+          print(f"Verified lichess-100k: 100000 games, sha256={expected}")
+          PY
+          rm -f "$ARC"
+          echo "BENCH_CORPUS=$PGN" >> "$GITHUB_ENV"
+          echo "BENCH_CORPUS_10K=$PGN10K" >> "$GITHUB_ENV"
+          echo "BENCH_CORPUS_SHA256=ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a" >> "$GITHUB_ENV"
+      - name: Build identical candidate and published baseline
+        run: |
+          set -euo pipefail
+          cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
+          BASE="$RUNNER_TEMP/base-v030"
+          git worktree add --detach "$BASE" a786749627c198a305ad579e314a74118ea02e58
+          (cd "$BASE" && cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli)
+          echo "BASE_PV_BIN=$BASE/target/release/pgnvault_bench_cli" >> "$GITHUB_ENV"
+      - name: Measure eight interleaved pairs, checking semantic parity
+        env:
+          RUNNER_NAME: ${{ matrix.runner }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          python3 scripts/qualify_replay_hotpath.py --corpus "$BENCH_CORPUS" \
+            --candidate "$PWD/target/release/pgnvault_bench_cli" \
+            --reference "v030=$BASE_PV_BIN" --rounds 8 \
+            --output bench-out/replay-hotpath.json
+      - name: Upload raw and summary measurements
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: replay-hotpath-${{ matrix.runner }}
+          path: bench-out/replay-hotpath.json
+          if-no-files-found: error
