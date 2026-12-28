@@ -2,7 +2,7 @@
 
 The same MIT-licensed native PGN parsing and writing engine, in a browser- and Node-compatible WebAssembly module. Native moves2 and Board96, complete variation trees, ordered source tags, exact UTF-8 spans, comments and numeric NAGs. No duplicate JavaScript PGN engine.
 
-**Development candidate; not yet published to npm.**
+**The npm package follows the corresponding native PgnVault release.**
 
 ```ts
 import { initialize, parse, serialize, split, headers } from 'pgnvault';

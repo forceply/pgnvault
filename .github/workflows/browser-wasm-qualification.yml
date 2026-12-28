@@ -51,12 +51,14 @@ jobs:
           node scripts/measure.mjs > "$RUNNER_TEMP/pgnvault-wasm-receipts/measurements.json"
       - name: Non-publishing archive and dependency notice gates
         run: |
-          node -e 'if(require("./package.json").private!==true)throw Error("publication gate open")'
+          node -e 'const p=require("./package.json");if(p.private!==false||p.name!=="pgnvault"||p.publishConfig?.registry!=="https://registry.npmjs.org/")throw Error("invalid approved npm release manifest")'
           npm pack --json --pack-destination "$RUNNER_TEMP/pgnvault-wasm-receipts" > "$RUNNER_TEMP/pgnvault-wasm-receipts/npm-pack.json"
           tar -tzf "$RUNNER_TEMP"/pgnvault-wasm-receipts/*.tgz > "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
           grep -q 'package/pkg/pgnvault_wasm_bg.wasm' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
           grep -q 'package/LICENSE' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
           ! grep -E '/(target|src|fixtures|node_modules)/' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/pgnvault-wasm-receipts/candidate-sha.txt"
+          (cd "$RUNNER_TEMP/pgnvault-wasm-receipts" && sha256sum pgnvault-*.tgz > SHA256SUMS)
       - name: Packed offline Vite consumer, Chromium and WebKit
         env:
           PGNVAULT_NATIVE_PARITY: ${{ runner.temp }}/pgnvault-wasm-receipts/native-parity.json

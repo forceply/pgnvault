@@ -1,0 +1,97 @@
+name: Publish qualified PgnVault npm package
+on:
+  workflow_dispatch:
+    inputs:
+      qualification_run_id:
+        description: Successful browser qualification run on current main SHA
+        required: true
+        type: string
+      version:
+        description: Already-published native SemVer (without v)
+        required: true
+        type: string
+      mode:
+        description: Non-publishing preflight or actual publication
+        type: choice
+        options: [rehearsal, publish]
+        default: rehearsal
+      confirmation:
+        description: For actual publication, exactly publish pgnvault VERSION
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pgnvault-npm-publication
+  cancel-in-progress: false
+jobs:
+  qualify-and-publish:
+    if: github.repository == 'forceply/pgnvault' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
+      MODE: ${{ inputs.mode }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      RECEIPTS: ${{ runner.temp }}/qualified-pgnvault-npm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org/
+      - name: Validate immutable release authorization and prior CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$QUALIFICATION_RUN_ID" =~ ^[0-9]+$ ]]
+          if [[ "$MODE" == publish ]]; then [[ "$CONFIRMATION" == "publish pgnvault $VERSION" ]]; fi
+          node -e 'const p=require("./bindings/wasm/package.json");if(p.version!==process.env.VERSION||p.name!=="pgnvault"||p.private!==false)process.exit(1)'
+          gh api "repos/forceply/pgnvault/actions/runs/$QUALIFICATION_RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '
+            .head_repository.full_name == "forceply/pgnvault" and .head_branch == "main" and .head_sha == $sha and .path == ".github/workflows/browser-wasm-qualification.yml" and .status == "completed" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")'
+          mkdir -p "$RECEIPTS"
+          gh run download "$QUALIFICATION_RUN_ID" --repo forceply/pgnvault --name pgnvault-browser-wasm-qualification --dir "$RECEIPTS"
+          python3 bindings/wasm/scripts/verify-qualified-package.py "$RECEIPTS" "$VERSION" "$GITHUB_SHA" | tee "$RUNNER_TEMP/npm-admission.json"
+          python3 bindings/wasm/scripts/verify-native-release.py "$VERSION" | tee "$RUNNER_TEMP/native-registry.json"
+      - name: Non-publishing npm rehearsal
+        if: inputs.mode == 'rehearsal'
+        run: npm publish "$RECEIPTS/pgnvault-$VERSION.tgz" --dry-run --access public --ignore-scripts
+      - name: Publish exact qualified npm archive
+        if: inputs.mode == 'publish'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$NODE_AUTH_TOKEN" ]]; then echo 'NPM_TOKEN is absent; configure the authorized npm publisher before publishing.' >&2; exit 1; fi
+          npm whoami --registry https://registry.npmjs.org/ >/dev/null
+          if npm view "pgnvault@$VERSION" version --json > "$RUNNER_TEMP/already-published.json" 2>/dev/null; then
+            python3 bindings/wasm/scripts/verify-npm-registry.py "$RECEIPTS/pgnvault-$VERSION.tgz" "$VERSION"
+          else
+            npm publish "$RECEIPTS/pgnvault-$VERSION.tgz" --access public --ignore-scripts
+          fi
+      - name: Verify actual published bytes and registry consumer
+        if: inputs.mode == 'publish'
+        run: |
+          set -euo pipefail
+          python3 bindings/wasm/scripts/verify-npm-registry.py "$RECEIPTS/pgnvault-$VERSION.tgz" "$VERSION" | tee "$RUNNER_TEMP/npm-registry.json"
+          consumer=$(mktemp -d)
+          cd "$consumer"
+          echo '{"type":"module","private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund "pgnvault@$VERSION"
+          node --input-type=module -e 'import {initialize,parse,serialize,headerFromTags} from "pgnvault";await initialize();const g=parse("1. e4 e5 *").games[0].game;if(g.line.moves.length!==2||!serialize(g).includes("e4")||headerFromTags({Result:"*"}).result.Value!=="Unfinished")throw Error("registry consumer failure")'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pgnvault-npm-publication-receipts
+          path: |
+            ${{ runner.temp }}/npm-admission.json
+            ${{ runner.temp }}/native-registry.json
+            ${{ runner.temp }}/npm-registry.json
+          retention-days: 30
