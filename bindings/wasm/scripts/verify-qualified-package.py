@@ -47,4 +47,4 @@ for host in ("chromium", "webkit"):
         raise SystemExit(f"packed browser gate missing: {host}")
 if "packed Node consumer pass" not in (root / "browser-tests.txt").read_text():
     raise SystemExit("packed Node gate missing")
-print(json.dumps({"version": version, "candidate_sha": sha, "npm_integrity": sri, "npm_sha256": sha256, "wasm_sha256": hashlib.sha256(wasm).hexdigest(), "archive_bytes": len(data), "browser_gates": ["chromium", "webkit"], "entry_count": len(files)}, indent=2))
+print(json.dumps({"version": version, "native_version": manifest.get("nativeVersion", version), "candidate_sha": sha, "npm_integrity": sri, "npm_sha256": sha256, "wasm_sha256": hashlib.sha256(wasm).hexdigest(), "archive_bytes": len(data), "browser_gates": ["chromium", "webkit"], "entry_count": len(files)}, indent=2))

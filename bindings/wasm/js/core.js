@@ -26,6 +26,10 @@ const MAX_INPUT_BYTES = 8 * 1024 * 1024;
 const MAX_JSON_BYTES = 24 * 1024 * 1024;
 export const limits = Object.freeze({ inputBytes: MAX_INPUT_BYTES, jsonBytes: MAX_JSON_BYTES, records: 4096, totalMoves: 65_536, variationDepth: 24 });
 const encoder = new TextEncoder();
+// Typed-array identity is intrinsic, not prototype/realm identity. In mixed
+// realms (iframes, jsdom + Node TextEncoder), instanceof rejects valid bytes.
+// Invoke the TypedArray intrinsic tag getter rather than a spoofable own tag.
+const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 function validUtf16(text) {
   if (typeof text.isWellFormed === 'function') return text.isWellFormed();
   for (let i=0; i<text.length; i++) {
@@ -44,7 +48,7 @@ function bytes(input,max) {
     if (!validUtf16(input)) throw new PgnVaultError('invalid_utf8','unpaired UTF-16 surrogate');
     input = encoder.encode(input);
   }
-  if (!(input instanceof Uint8Array)) throw new PgnVaultError('invalid_options','expected string or Uint8Array');
+  if (!ArrayBuffer.isView(input) || typedArrayTag.call(input) !== "Uint8Array") throw new PgnVaultError('invalid_options','expected string or Uint8Array');
   if (input.byteLength > max) throw new PgnVaultError('resource_limit','input byte budget exceeded');
   return input;
 }

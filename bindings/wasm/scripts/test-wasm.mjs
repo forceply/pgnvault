@@ -91,3 +91,19 @@ test('structured header edits use native tag validation and normalization',async
   assert.throws(()=>headerFromTags({'Bad]':'x'}),e=>e instanceof PgnVaultError);
   assert.throws(()=>headerFromTags({XNote:'bad\nvalue'}),e=>e instanceof PgnVaultError);
 });
+
+test('cross-realm Uint8Array accepted; other view brands rejected', async () => {
+  const {runInNewContext}=await import('node:vm');
+  const Foreign=runInNewContext('Uint8Array');
+  const foreign=Foreign.from(e.encode('1. e4 e5 *'));
+  assert.equal(foreign instanceof Uint8Array,false);
+  assert.deepEqual(parse(foreign),parse('1. e4 e5 *'));
+  const wrong=runInNewContext('new Uint16Array([49,46,32,42])');
+  Object.defineProperty(wrong,Symbol.toStringTag,{value:'Uint8Array'});
+  assert.throws(()=>parse(wrong),err('invalid_options'));
+  assert.throws(()=>parse(new DataView(new ArrayBuffer(8))),err('invalid_options'));
+  // Real mixed-realm encoder output (e.g. Node TextEncoder inside jsdom).
+  // Import in a pristine child because the wrapper captures one encoder at load.
+  const {execFileSync}=await import('node:child_process');
+  execFileSync(process.execPath,['--input-type=module','-e',`import {runInNewContext} from 'node:vm';import assert from 'node:assert/strict';const Real=globalThis.TextEncoder,Foreign=runInNewContext('Uint8Array');globalThis.TextEncoder=class extends Real{encode(x){return Foreign.from(super.encode(x))}};const p=await import('./pkg/node.js');await p.initialize();assert.equal(p.parse('1. d4 *').games[0].game.line.moves.length,1);assert.equal(p.headerFromTags({Result:'*'}).result.Value,'Unfinished');`],{cwd:new URL('..',import.meta.url)});
+});

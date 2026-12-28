@@ -2,7 +2,7 @@
 export interface ByteRange { start:number; end:number }
 export interface Diagnostic { recordId:number|null; span:ByteRange; kind:string; detail:string }
 export type ErrorCode = 'resource_limit'|'unsupported'|'invalid_pgn'|'cancelled'|'io'|'native_error'|'internal'|'invalid_utf8'|'invalid_options'|'incomplete_scan'|'invalid_game'|'not_initialized';
-export class PgnVaultError extends Error { readonly code:ErrorCode; readonly diagnostics:readonly Diagnostic[]; }
+export class PgnVaultError extends Error { constructor(code:ErrorCode,message:string,diagnostics?:readonly Diagnostic[]); readonly code:ErrorCode; readonly diagnostics:readonly Diagnostic[]; }
 export const isInitialized: () => boolean;
 export function initialize(input?: string|URL|Request|Response|BufferSource|WebAssembly.Module):Promise<void>;
 export const limits: Readonly<{inputBytes:number;jsonBytes:number;records:number;totalMoves:number;variationDepth:number}>;
