@@ -57,8 +57,8 @@ pub use publisher::{DialectError, PublisherAnnotation, PublisherDialect};
 pub use replay::{
     AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
     VariationLine, canonical_board96, canonical_board96_refresh, normalize_legal_ep,
-    replay_movetext_with_dialect, replay_pgn, replay_pgn_with_dialect, replay_record,
-    replay_record_with_dialect, startpos_board96,
+    replay_movetext, replay_movetext_with_dialect, replay_pgn, replay_pgn_with_dialect,
+    replay_record, replay_record_with_dialect, startpos_board96,
 };
 pub use san::{
     FastReplayBoard, ParsedMoveIndicator, ResolvedSan, SanError, parse_move_indicator,

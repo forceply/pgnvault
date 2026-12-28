@@ -498,3 +498,123 @@ fn resident_and_disk_index_admission_and_passthrough() {
     drop(disk);
     fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn strict_bare_and_opt_in_incomplete_header_result() {
+    use pgnvault_core::{CastlingNotation, replay_movetext};
+    use pgnvault_driver::{
+        read_movetext_game, read_movetext_game_with_dialect_and_castling_notation,
+    };
+    let board = Board::startpos();
+    let d = PublisherDialect::standard();
+    let mut ic = PgnInterchangeConfig::default();
+    assert!(replay_movetext(b"1. e4 =", &board, &ReplayConfig::interchange()).is_err());
+    assert!(read_movetext_game(b"1. e4 =", &board, &ic, &Cancel::default()).is_err());
+    let empty = read_movetext_game(b"", &board, &ic, &Cancel::default()).unwrap();
+    assert!(empty.line.moves.is_empty());
+    let alias = b"1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. 0-0 =";
+    assert!(read_movetext_game_with_dialect(alias, &board, &ic, &d, &Cancel::default()).is_err());
+    let g = read_movetext_game_with_dialect_and_castling_notation(
+        alias,
+        &board,
+        &ic,
+        &d,
+        CastlingNotation::Tolerant,
+        &Cancel::default(),
+    )
+    .unwrap();
+    assert_eq!(g.line.moves.len(), 7);
+    assert_eq!(g.line.moves[6].annotation.nags, vec![10]);
+    let mut absent = vec![];
+    ic.require_termination = false;
+    pgnvault_driver::read_pgn_games_bytes(
+        b"[Result \"*\"]\n\n1. e4",
+        &ic,
+        &Cancel::default(),
+        |g| {
+            absent.push(g);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        absent[0].header.result,
+        chessdb::metadata::Fact::Value(chessdb::metadata::Score::Unfinished)
+    );
+    let mut marked = vec![];
+    pgnvault_driver::read_pgn_games_bytes(
+        b"[Result \"*\"]\n\n1. e4 *",
+        &ic,
+        &Cancel::default(),
+        |g| {
+            marked.push(g);
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(absent, marked);
+    assert!(
+        pgnvault_driver::read_pgn_games_bytes(
+            b"[Result \"1-0\"]\n\n1. e4 *",
+            &ic,
+            &Cancel::default(),
+            |_| Ok(())
+        )
+        .is_err()
+    );
+}
+#[test]
+fn cumulative_publisher_budget_cannot_be_evaded_by_small_tokens() {
+    let b = b"1. e4 = = e5 *";
+    let d = PublisherDialect::standard();
+    let mut opts = ParseOptions::default();
+    opts.budget.max_working_memory_bytes = 129;
+    let e = lex_record_with_dialect(b, 0, None, LexMode::Normalized, &opts, &d).unwrap_err();
+    assert!(e.iter().any(|d| matches!(
+        d.kind,
+        DiagnosticKind::BudgetExceeded(pgnvault_core::BudgetDimension::WorkingMemoryBytes)
+    )));
+    let mut v = Visitor::default();
+    let report = visit_pgn_bytes_with_dialect(b, &opts, &d, &mut v);
+    assert!(report.diagnostics.iter().any(|d| matches!(
+        d.kind,
+        DiagnosticKind::BudgetExceeded(pgnvault_core::BudgetDimension::WorkingMemoryBytes)
+    )));
+    let mut diags = vec![];
+    assert!(
+        visit_record_normalized_with_dialect::<(), _>(
+            b,
+            0,
+            None,
+            &opts,
+            &d,
+            &mut diags,
+            |_, _| Ok(())
+        )
+        .is_err()
+    );
+    opts.budget.max_working_memory_bytes = 130;
+    assert!(lex_record_with_dialect(b, 0, None, LexMode::Normalized, &opts, &d).is_ok());
+    let mut v = Visitor::default();
+    assert_eq!(
+        visit_pgn_bytes_with_dialect(b, &opts, &d, &mut v).error_records,
+        0
+    );
+    // A new record resets the annotation budget, including rolling reader boundaries.
+    let b = b"1. e4 = * 1. d4 = *";
+    opts.budget.max_working_memory_bytes = 65;
+    let mut v = Visitor::default();
+    let rep = visit_pgn_reader_with_dialect(
+        Chunk {
+            bytes: b,
+            first: None,
+            cap: 1,
+        },
+        &opts,
+        &d,
+        &mut v,
+    )
+    .unwrap();
+    assert_eq!(rep.error_records, 0);
+    assert_eq!(v.marks.len(), 2);
+}

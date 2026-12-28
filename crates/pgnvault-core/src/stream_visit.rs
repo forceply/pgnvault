@@ -20,7 +20,7 @@ use crate::policy::{
     BudgetDimension, ByteSpan, CoverageReport, Diagnostic, DiagnosticKind, GameTermination,
     ParseMode, RecordId, RecordStatus,
 };
-use crate::publisher::{PublisherAnnotation, PublisherDialect};
+use crate::publisher::{PublisherAnnotation, PublisherDialect, charge_annotation};
 use crate::scan::{ParseOptions, UTF8_BOM, match_termination_at};
 
 /// Zero-allocation single-pass PGN visitor receiving borrowed `&[u8]` slices.
@@ -177,6 +177,7 @@ struct StreamState {
     rav_depth: usize,
     tag_count: usize,
     move_count: usize,
+    publisher_bytes: usize,
     fatal_stop: bool,
 }
 
@@ -197,6 +198,7 @@ impl StreamState {
             rav_depth: 0,
             tag_count: 0,
             move_count: 0,
+            publisher_bytes: 0,
             fatal_stop: false,
         }
     }
@@ -256,6 +258,7 @@ impl StreamState {
         let mut rav_depth = self.rav_depth;
         let mut tag_count = self.tag_count;
         let mut move_count = self.move_count;
+        let mut publisher_bytes = self.publisher_bytes;
         let mut fatal_stop = self.fatal_stop;
 
         macro_rules! admit_publisher {
@@ -269,6 +272,19 @@ impl StreamState {
                             span,
                             kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                             detail: "publisher annotation exceeds max_comment_bytes".into(),
+                        });
+                        report.error_records += 1;
+                        fatal_stop = true;
+                        break;
+                    }
+                    if !charge_annotation(&mut publisher_bytes, $tok.len(), max_work_mem) {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span,
+                            kind: DiagnosticKind::BudgetExceeded(
+                                BudgetDimension::WorkingMemoryBytes,
+                            ),
+                            detail: "publisher annotation budget exceeded".into(),
                         });
                         report.error_records += 1;
                         fatal_stop = true;
@@ -297,6 +313,9 @@ impl StreamState {
                     rav_depth = 0;
                     tag_count = 0;
                     move_count = 0;
+                    if DIALECT {
+                        publisher_bytes = 0;
+                    }
                     if visitor.begin_game(RecordId(next_record_id)).is_break() {
                         report.observer_stopped = true;
                         fatal_stop = true;
@@ -318,6 +337,9 @@ impl StreamState {
                     rav_depth = 0;
                     tag_count = 0;
                     move_count = 0;
+                    if DIALECT {
+                        publisher_bytes = 0;
+                    }
                     if visitor.begin_game(RecordId(next_record_id)).is_break()
                         || visitor.begin_movetext().is_break()
                     {
@@ -370,6 +392,9 @@ impl StreamState {
                     rav_depth = 0;
                     tag_count = skipped;
                     move_count = 0;
+                    if DIALECT {
+                        publisher_bytes = 0;
+                    }
                     if visitor.begin_game(RecordId(next_record_id)).is_break() {
                         report.observer_stopped = true;
                         fatal_stop = true;
@@ -483,6 +508,9 @@ impl StreamState {
                                 rec_had_unclosed = false;
                                 tag_count = 0;
                                 move_count = 0;
+                                if DIALECT {
+                                    publisher_bytes = 0;
+                                }
                                 if visitor.end_game(id, status).is_break() {
                                     report.observer_stopped = true;
                                     fatal_stop = true;
@@ -515,13 +543,7 @@ impl StreamState {
 
             // Tight inner ASCII movetext loop at rav_depth == 0 when visitor wants movetext:
             // eliminates per-token outer-loop dispatch, cancel checks, and cold diagnostic code.
-            if !DIALECT
-                && wants_movetext
-                && in_record
-                && in_movetext
-                && rav_depth == 0
-                && cancel.is_none()
-            {
+            if wants_movetext && in_record && in_movetext && rav_depth == 0 && cancel.is_none() {
                 let limit = if IS_EOF {
                     total
                 } else {
@@ -547,6 +569,13 @@ impl StreamState {
                         }
                         if (!IS_EOF && p >= total)
                             || (p < total && (input[p] == 0 || input[p] >= 0x80))
+                        {
+                            break;
+                        }
+                        // Route admitted alphabetic annotations to the common outer
+                        // classifier. All ordinary SAN stays on the tight loop.
+                        if DIALECT
+                            && dialect.is_some_and(|d| d.classify(&input[start..p]).is_some())
                         {
                             break;
                         }
@@ -755,6 +784,9 @@ impl StreamState {
                         rec_had_unclosed = false;
                         tag_count = 0;
                         move_count = 0;
+                        if DIALECT {
+                            publisher_bytes = 0;
+                        }
                         if visitor.end_game(id, status).is_break() {
                             report.observer_stopped = true;
                             fatal_stop = true;
@@ -867,6 +899,9 @@ impl StreamState {
                         rec_had_unclosed = false;
                         tag_count = 0;
                         move_count = 0;
+                        if DIALECT {
+                            publisher_bytes = 0;
+                        }
                         if visitor.end_game(id, status).is_break() {
                             report.observer_stopped = true;
                             fatal_stop = true;
@@ -901,6 +936,9 @@ impl StreamState {
                         rec_had_unclosed = false;
                         tag_count = 0;
                         move_count = 0;
+                        if DIALECT {
+                            publisher_bytes = 0;
+                        }
                         if visitor.end_game(id, status).is_break() {
                             report.observer_stopped = true;
                             fatal_stop = true;
@@ -924,6 +962,9 @@ impl StreamState {
                                     rav_depth = 0;
                                     tag_count = 0;
                                     move_count = 0;
+                                    if DIALECT {
+                                        publisher_bytes = 0;
+                                    }
                                     if visitor.begin_game(RecordId(next_record_id)).is_break() {
                                         report.observer_stopped = true;
                                         fatal_stop = true;
@@ -1046,6 +1087,9 @@ impl StreamState {
                             rav_depth = 0;
                             tag_count = 0;
                             move_count = 0;
+                            if DIALECT {
+                                publisher_bytes = 0;
+                            }
                             if visitor.begin_game(RecordId(next_record_id)).is_break() {
                                 report.observer_stopped = true;
                                 fatal_stop = true;
@@ -1110,6 +1154,9 @@ impl StreamState {
                                 rav_depth = 0;
                                 tag_count = 0;
                                 move_count = 0;
+                                if DIALECT {
+                                    publisher_bytes = 0;
+                                }
                                 if visitor.begin_game(RecordId(next_record_id)).is_break() {
                                     report.observer_stopped = true;
                                     fatal_stop = true;
@@ -1198,6 +1245,9 @@ impl StreamState {
                             rav_depth = 0;
                             tag_count = 0;
                             move_count = 0;
+                            if DIALECT {
+                                publisher_bytes = 0;
+                            }
                             if visitor.begin_game(RecordId(next_record_id)).is_break() {
                                 report.observer_stopped = true;
                                 fatal_stop = true;
@@ -1310,6 +1360,9 @@ impl StreamState {
                             rav_depth = 0;
                             tag_count = 0;
                             move_count = 0;
+                            if DIALECT {
+                                publisher_bytes = 0;
+                            }
                             if visitor.begin_game(RecordId(next_record_id)).is_break() {
                                 report.observer_stopped = true;
                                 fatal_stop = true;
@@ -1350,6 +1403,9 @@ impl StreamState {
                         rav_depth = 0;
                         tag_count = 0;
                         move_count = 0;
+                        if DIALECT {
+                            publisher_bytes = 0;
+                        }
                         if visitor.begin_game(RecordId(next_record_id)).is_break() {
                             report.observer_stopped = true;
                             fatal_stop = true;
@@ -2004,6 +2060,9 @@ impl StreamState {
         self.rav_depth = rav_depth;
         self.tag_count = tag_count;
         self.move_count = move_count;
+        if DIALECT {
+            self.publisher_bytes = publisher_bytes;
+        }
         self.fatal_stop = fatal_stop;
 
         pos

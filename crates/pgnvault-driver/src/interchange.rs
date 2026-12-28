@@ -594,7 +594,20 @@ impl<F: FnMut(Game) -> Result<(), Error>> PgnVisitor for InterchangeVisitor<'_, 
                         "PGN result or movetext termination missing".into(),
                     ));
                 }
-                Fact::Missing
+                // Incomplete records have no movetext marker. When explicitly
+                // admitted, retain a valid authoritative Result tag if present;
+                // default strict complete-record semantics are unchanged.
+                match self
+                    .tags
+                    .get("Result")
+                    .map(|s| parse_result_tag(s, self.config.star_result_mapping))
+                {
+                    Some(Some(result)) => result,
+                    Some(None) => {
+                        return self.fail(Error::Invalid("invalid PGN result tag".into()));
+                    }
+                    None => Fact::Missing,
+                }
             }
             RecordStatus::RecoveredWithErrors(_) => {
                 return self.fail(Error::Invalid("malformed PGN record".into()));
@@ -769,17 +782,33 @@ pub fn read_pgn_games_with_dialect<R: Read, F: FnMut(Game) -> Result<(), Error>>
     cancel: &Cancel,
     visit: F,
 ) -> Result<u64, Error> {
+    read_pgn_games_with_dialect_and_castling_notation(
+        reader,
+        config,
+        dialect,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        visit,
+    )
+}
+/// Publisher admission and castling aliases are independent of strict structural checks.
+pub fn read_pgn_games_with_dialect_and_castling_notation<
+    R: Read,
+    F: FnMut(Game) -> Result<(), Error>,
+>(
+    reader: R,
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    castling: CastlingNotation,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
     cancel.check()?;
     let mut opts = config.parse_options.clone();
     if opts.cancel.is_none() {
         opts.cancel = Some(CancelToken::new());
     }
-    let mut visitor = InterchangeVisitor::new(
-        config,
-        config.parse_options.parse_mode.into(),
-        cancel,
-        visit,
-    );
+    let mut visitor = InterchangeVisitor::new(config, castling, cancel, visit);
     let report = visit_pgn_reader_with_dialect(reader, &opts, dialect, &mut visitor)
         .map_err(|e| Error::Io(e.to_string()))?;
     finalize_visit(visitor, report, cancel)
@@ -792,19 +821,48 @@ pub fn read_pgn_games_bytes_with_dialect<F: FnMut(Game) -> Result<(), Error>>(
     cancel: &Cancel,
     visit: F,
 ) -> Result<u64, Error> {
-    cancel.check()?;
-    let mut visitor = InterchangeVisitor::new(
+    read_pgn_games_bytes_with_dialect_and_castling_notation(
+        bytes,
         config,
+        dialect,
         config.parse_options.parse_mode.into(),
         cancel,
         visit,
-    );
+    )
+}
+pub fn read_pgn_games_bytes_with_dialect_and_castling_notation<
+    F: FnMut(Game) -> Result<(), Error>,
+>(
+    bytes: &[u8],
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    castling: CastlingNotation,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
+    cancel.check()?;
+    let mut visitor = InterchangeVisitor::new(config, castling, cancel, visit);
     let report = visit_pgn_bytes_with_dialect(bytes, &config.parse_options, dialect, &mut visitor);
     finalize_visit(visitor, report, cancel)
 }
-/// Read a single bare fragment into a full shared Game, starting at a caller-provided
-/// board (including Chess960 and black-to-move). No synthetic PGN tags or source
-/// rewriting. The result is optional; unknown SAN and extra games remain errors.
+/// Read a single bare fragment from an explicit checked board without enabling
+/// publisher annotations. No synthetic PGN tags or source rewriting.
+pub fn read_movetext_game(
+    bytes: &[u8],
+    start: &Board,
+    config: &PgnInterchangeConfig,
+    cancel: &Cancel,
+) -> Result<Game, Error> {
+    read_movetext_game_optional(
+        bytes,
+        start,
+        config,
+        None,
+        config.parse_options.parse_mode.into(),
+        cancel,
+    )
+}
+/// Read a bare fragment with opt-in publisher annotations; the result is optional.
 pub fn read_movetext_game_with_dialect(
     bytes: &[u8],
     start: &Board,
@@ -812,25 +870,51 @@ pub fn read_movetext_game_with_dialect(
     dialect: &PublisherDialect,
     cancel: &Cancel,
 ) -> Result<Game, Error> {
+    read_movetext_game_with_dialect_and_castling_notation(
+        bytes,
+        start,
+        config,
+        dialect,
+        config.parse_options.parse_mode.into(),
+        cancel,
+    )
+}
+pub fn read_movetext_game_with_dialect_and_castling_notation(
+    bytes: &[u8],
+    start: &Board,
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    castling: CastlingNotation,
+    cancel: &Cancel,
+) -> Result<Game, Error> {
+    read_movetext_game_optional(bytes, start, config, Some(dialect), castling, cancel)
+}
+fn read_movetext_game_optional(
+    bytes: &[u8],
+    start: &Board,
+    config: &PgnInterchangeConfig,
+    dialect: Option<&PublisherDialect>,
+    castling: CastlingNotation,
+    cancel: &Cancel,
+) -> Result<Game, Error> {
     cancel.check()?;
     let mut config = config.clone();
     config.require_termination = false;
     let mut result = None;
-    let mut visitor = InterchangeVisitor::new(
-        &config,
-        config.parse_options.parse_mode.into(),
-        cancel,
-        |g| {
-            if result.replace(g).is_some() {
-                return Err(Error::Invalid(
-                    "single bare movetext fragment required".into(),
-                ));
-            }
-            Ok(())
-        },
-    );
+    let mut visitor = InterchangeVisitor::new(&config, castling, cancel, |g| {
+        if result.replace(g).is_some() {
+            return Err(Error::Invalid(
+                "single bare movetext fragment required".into(),
+            ));
+        }
+        Ok(())
+    });
     visitor.start_override = Some(*start);
-    let report = visit_pgn_bytes_with_dialect(bytes, &config.parse_options, dialect, &mut visitor);
+    let report = if let Some(dialect) = dialect {
+        visit_pgn_bytes_with_dialect(bytes, &config.parse_options, dialect, &mut visitor)
+    } else {
+        visit_pgn_bytes(bytes, &config.parse_options, &mut visitor)
+    };
     if visitor.count == 0
         && visitor.error.is_none()
         && report.error_records == 0
