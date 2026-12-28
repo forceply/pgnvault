@@ -2,6 +2,12 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.3.2]
+
+### Added
+- Opt-in tolerant castling spelling (`0-0`, `0-0-0`, `o-o`, `o-o-o`) in semantic PGN replay, resident/disk database ingestion and canonical export. Strict default, GigaChess legality, suffix and null-move policies remain unchanged.
+- Additive `CastlingNotation` and `read_pgn_games{_bytes}_with_castling_notation` entrypoints allow castling aliases without relaxing strict structural parsing. Canonical output always writes `O-O` / `O-O-O`. Existing tolerant disposable sidecars require rebuild; strict sidecar fingerprints are unchanged.
+
 ## [0.3.1]
 
 ### Fixed

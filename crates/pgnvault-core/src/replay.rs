@@ -14,8 +14,8 @@ use crate::policy::{
     VariantMode,
 };
 use crate::san::{
-    SanError, resolve_san_and_play_fast_bytes_with_policy, resolve_san_and_play_with_policy,
-    validate_move_indicator,
+    SanError, resolve_san_and_play_fast_bytes_with_castling_notation,
+    resolve_san_and_play_with_castling_notation, validate_move_indicator,
 };
 use crate::scan::{OwnedTag, ParseOptions, scan_partition, select_tag_value};
 
@@ -528,18 +528,20 @@ pub fn replay_record(
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
                     let resolved_res = if materialize_ply_b96 {
-                        resolve_san_and_play_with_policy(
+                        resolve_san_and_play_with_castling_notation(
                             &mut frame.board,
                             &text,
                             effective_suffix_policy,
                             config.null_move_policy,
+                            config.parse_options.parse_mode.into(),
                         )
                     } else {
-                        resolve_san_and_play_fast_bytes_with_policy(
+                        resolve_san_and_play_fast_bytes_with_castling_notation(
                             &mut frame.board,
                             text.as_bytes(),
                             effective_suffix_policy,
                             config.null_move_policy,
+                            config.parse_options.parse_mode.into(),
                         )
                     };
                     match resolved_res {

@@ -587,3 +587,159 @@ fn canonical_collection_frames_every_game_lf_and_crlf() {
         assert_eq!(games, parse_plybyte_strict(s).unwrap());
     }
 }
+
+#[test]
+fn tolerant_castling_aliases_are_legal_canonical_and_branch_local() {
+    use pgnvault_core::CastlingNotation;
+    use pgnvault_driver::{
+        read_pgn_games_bytes_with_castling_notation, read_pgn_games_with_castling_notation,
+    };
+
+    let config = PgnInterchangeConfig::strict_canonical_interchange();
+    let cancel = Cancel::default();
+    for (fen, variant) in [
+        ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "Standard"),
+        ("r1k4r/8/8/8/8/8/8/R1K4R w AHah - 0 1", "Chess960"),
+    ] {
+        let header = format!(
+            "[Event \"Castle\"]\n[Result \"*\"]\n[Variant \"{variant}\"]\n[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n"
+        );
+        let canonical = format!("{header}1. O-O (1. O-O-O) O-O-O *");
+        let alias = format!("{header}1. 0-0 (1. o-o-o) 0-0-0 *");
+        let expected = parse_plybyte_strict(&canonical).unwrap();
+        assert!(parse_plybyte_strict(&alias).is_err());
+        let mut got = Vec::new();
+        read_pgn_games_bytes_with_castling_notation(
+            alias.as_bytes(),
+            &config,
+            CastlingNotation::Tolerant,
+            &cancel,
+            |g| {
+                got.push(g);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(got, expected);
+        for chunk in 1..=16 {
+            let mut streamed = Vec::new();
+            read_pgn_games_with_castling_notation(
+                ChunkedReader {
+                    data: alias.as_bytes(),
+                    pos: 0,
+                    chunk,
+                },
+                &config,
+                CastlingNotation::Tolerant,
+                &cancel,
+                |g| {
+                    streamed.push(g);
+                    Ok(())
+                },
+            )
+            .unwrap();
+            assert_eq!(streamed, expected, "chunk {chunk}, variant {variant}");
+        }
+        let mut output = Vec::new();
+        write_pgn_game(
+            &got[0],
+            &mut output,
+            &CanonicalWriterConfig::default(),
+            NullMovePolicy::AllowAnalysis,
+            &cancel,
+        )
+        .unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert!(output.contains("O-O"));
+        assert!(!output.contains("0-0") && !output.contains("o-o"));
+        assert_eq!(parse_plybyte_strict(&output).unwrap(), expected);
+
+        let mut replay_cfg = ReplayConfig::interchange();
+        replay_cfg.parse_options.parse_mode = ParseMode::Tolerant;
+        let (standard, report) = replay_pgn(canonical.as_bytes(), &replay_cfg);
+        assert_eq!(report.committed_records, 1, "{report:?}");
+        for compact in [false, true] {
+            replay_cfg.materialize_ply_board96 = !compact;
+            let (alias_replay, report) = replay_pgn(alias.as_bytes(), &replay_cfg);
+            assert_eq!(report.committed_records, 1, "{report:?}");
+            assert_eq!(alias_replay[0].moves2_mainline, standard[0].moves2_mainline);
+            assert_eq!(
+                alias_replay[0].final_board96_canonical,
+                standard[0].final_board96_canonical
+            );
+        }
+
+        for invalid in [
+            "1. O-0 *",
+            "1. 0-o *",
+            "1. 0-0-0-0 *",
+            "1. o-o# *",
+            "1. 0-0 (2. o-o-o) *",
+        ] {
+            let input = format!("{header}{invalid}");
+            assert!(
+                read_pgn_games_bytes_with_castling_notation(
+                    input.as_bytes(),
+                    &config,
+                    CastlingNotation::Tolerant,
+                    &cancel,
+                    |_| Ok(())
+                )
+                .is_err(),
+                "{invalid}"
+            );
+        }
+    }
+    for (fen, token) in [
+        ("5k2/8/8/8/8/8/8/4K2R w K - 0 1", "0-0+"),
+        ("3k4/8/8/8/8/8/8/R3K3 w Q - 0 1", "o-o-o+"),
+    ] {
+        let input = format!("[SetUp \"1\"]\n[FEN \"{fen}\"]\n[Result \"*\"]\n\n1. {token} *");
+        let mut exact = config.clone();
+        exact.suffix_policy = pgnvault_core::SuffixPolicy::RequireExact;
+        let mut got = Vec::new();
+        read_pgn_games_bytes_with_castling_notation(
+            input.as_bytes(),
+            &exact,
+            CastlingNotation::Tolerant,
+            &cancel,
+            |g| {
+                got.push(g);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(got.len(), 1);
+        assert!(
+            read_pgn_games_bytes_with_castling_notation(
+                input.replace('+', "#").as_bytes(),
+                &exact,
+                CastlingNotation::Tolerant,
+                &cancel,
+                |_| Ok(())
+            )
+            .is_err()
+        );
+        assert!(
+            read_pgn_games_bytes_with_castling_notation(
+                input.replace('+', "").as_bytes(),
+                &exact,
+                CastlingNotation::Tolerant,
+                &cancel,
+                |_| Ok(())
+            )
+            .is_err()
+        );
+    }
+    assert!(
+        read_pgn_games_bytes_with_castling_notation(
+            b"1. 0-0 *",
+            &config,
+            CastlingNotation::Tolerant,
+            &cancel,
+            |_| Ok(())
+        )
+        .is_err(),
+        "blocked castling must be rejected"
+    );
+}

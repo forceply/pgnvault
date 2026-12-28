@@ -1698,3 +1698,62 @@ fn time_preserving_interior_write_without_link_change_under_4mib() {
     drop(db);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn tolerant_castling_index_and_resident_canonical_agree() {
+    use pgnvault_core::{CanonicalWriter, CanonicalWriterConfig, RecordId};
+    let dir = temp_dir("castling-alias");
+    let pgn = b"[Event \"Castle\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. 0-0 *";
+    let mut replay = ReplayConfig::compact();
+    replay.parse_options.parse_mode = ParseMode::Tolerant;
+    let cancel = Cancel::default();
+    let mut canonical = Vec::new();
+    CanonicalWriter::new(CanonicalWriterConfig::default())
+        .write_record_from_source(pgn, 0, RecordId(0), &replay, &mut canonical)
+        .unwrap();
+    assert!(String::from_utf8_lossy(&canonical).contains("O-O"));
+    assert!(!String::from_utf8_lossy(&canonical).contains("0-0"));
+    let db = PgnDatabase::from_bytes(pgn.to_vec(), replay.clone()).unwrap();
+    let canon_db = PgnDatabase::from_bytes(canonical, ReplayConfig::compact()).unwrap();
+    assert_eq!(db.len(), 1);
+    let path = dir.join("alias.pgn");
+    let sidecar = dir.join("alias.pvidx");
+    fs::write(&path, pgn).unwrap();
+    let cfg = DiskIndexConfig {
+        replay_config: replay.clone(),
+        ..DiskIndexConfig::default()
+    };
+    build_disk_index(&path, &sidecar, &cfg, &cancel).unwrap();
+    let disk = DiskIndexedPgnDatabase::open(&path, &sidecar, replay.clone(), &cancel).unwrap();
+    assert_eq!(disk.len(), 1);
+    let pos = ExactPosition::from_board(&board_after(&[
+        "e4", "e5", "Nf3", "Nc6", "Bb5", "Nf6", "O-O",
+    ]));
+    // Exact position search must see the legal castling move, including disk postings.
+    let query = Query::new(Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(
+            Expr::atom(BoardAtom::Exact(pos)),
+            Window::new(1, 10, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap(),
+        )
+        .unwrap(),
+    )));
+    let expected = canon_db
+        .read(&cancel, |s| SearchCount::query_count(s, &query))
+        .unwrap();
+    assert_eq!(expected, 1);
+    assert_eq!(
+        db.read(&cancel, |s| SearchCount::query_count(s, &query))
+            .unwrap(),
+        expected
+    );
+    assert_eq!(
+        disk.read(&cancel, |s| SearchCount::query_count(s, &query))
+            .unwrap(),
+        expected
+    );
+    assert!(matches!(
+        DiskIndexedPgnDatabase::open(&path, &sidecar, ReplayConfig::compact(), &cancel),
+        Err(DiskIndexError::ConfigMismatch)
+    ));
+    fs::remove_dir_all(dir).unwrap();
+}

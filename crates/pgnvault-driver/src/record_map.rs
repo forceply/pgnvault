@@ -20,7 +20,9 @@ use pgnvault_core::policy::{
     DiagnosticKind, DuplicateTagPolicy, MoveIndicatorPolicy, ParseMode, RecordId, VariantMode,
 };
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::san::{resolve_san_and_play_fast_bytes_with_policy, validate_move_indicator};
+use pgnvault_core::san::{
+    resolve_san_and_play_fast_bytes_with_castling_notation, validate_move_indicator,
+};
 use pgnvault_core::scan::{OwnedTag, RecordSpan, select_tag_value};
 
 /// Native PGN projection coverage receipt (`Inventory::NativeSource`).
@@ -653,11 +655,12 @@ fn build_indexed_record_inner(
                     )?;
                     let frame = stack.last_mut().unwrap();
                     let pre = frame.board;
-                    match resolve_san_and_play_fast_bytes_with_policy(
+                    match resolve_san_and_play_fast_bytes_with_castling_notation(
                         &mut frame.board,
                         text.as_bytes(),
                         config.suffix_policy,
                         config.null_move_policy,
+                        config.parse_options.parse_mode.into(),
                     ) {
                         Ok(res) => {
                             frame.pre_last_move = pre;

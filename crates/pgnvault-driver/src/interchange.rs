@@ -17,10 +17,13 @@ use gigachess::{Board, Color, Move, Variant};
 use pgnvault_core::lex::CommentStyle;
 use pgnvault_core::native_writer::{CanonicalMovetextEmitter, push_canonical_tag_bytes};
 use pgnvault_core::policy::{
-    CancelToken, DiagnosticKind, DuplicateTagPolicy, GameTermination, MoveIndicatorPolicy,
-    NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus, SuffixPolicy, VariantMode,
+    CancelToken, CastlingNotation, DiagnosticKind, DuplicateTagPolicy, GameTermination,
+    MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
+    SuffixPolicy, VariantMode,
 };
-use pgnvault_core::san::{resolve_san_and_play_fast_bytes_with_policy, validate_move_indicator};
+use pgnvault_core::san::{
+    resolve_san_and_play_fast_bytes_with_castling_notation, validate_move_indicator,
+};
 use pgnvault_core::scan::ParseOptions;
 use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_reader};
 use pgnvault_core::writer::CanonicalWriterConfig;
@@ -92,6 +95,7 @@ struct Frame {
 
 struct InterchangeVisitor<'a, F> {
     config: &'a PgnInterchangeConfig,
+    castling_notation: CastlingNotation,
     cancel: &'a Cancel,
     visit: F,
     count: u64,
@@ -104,9 +108,15 @@ struct InterchangeVisitor<'a, F> {
 }
 
 impl<'a, F: FnMut(Game) -> Result<(), Error>> InterchangeVisitor<'a, F> {
-    fn new(config: &'a PgnInterchangeConfig, cancel: &'a Cancel, visit: F) -> Self {
+    fn new(
+        config: &'a PgnInterchangeConfig,
+        castling_notation: CastlingNotation,
+        cancel: &'a Cancel,
+        visit: F,
+    ) -> Self {
         Self {
             config,
+            castling_notation,
             cancel,
             visit,
             count: 0,
@@ -413,11 +423,12 @@ impl<F: FnMut(Game) -> Result<(), Error>> PgnVisitor for InterchangeVisitor<'_, 
         }
         let frame = self.stack.last_mut().unwrap();
         let pre = frame.board;
-        let resolved = match resolve_san_and_play_fast_bytes_with_policy(
+        let resolved = match resolve_san_and_play_fast_bytes_with_castling_notation(
             &mut frame.board,
             san,
             self.config.suffix_policy,
             self.config.null_move_policy,
+            self.castling_notation,
         ) {
             Ok(r) => r,
             Err(e) => {
@@ -653,12 +664,30 @@ pub fn read_pgn_games<R: Read, F: FnMut(Game) -> Result<(), Error>>(
     cancel: &Cancel,
     visit: F,
 ) -> Result<u64, Error> {
+    read_pgn_games_with_castling_notation(
+        reader,
+        config,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        visit,
+    )
+}
+
+/// Read streaming games with an explicit castling spelling policy, independent of
+/// structural parse mode. Existing strict structure and null/suffix checks are retained.
+pub fn read_pgn_games_with_castling_notation<R: Read, F: FnMut(Game) -> Result<(), Error>>(
+    reader: R,
+    config: &PgnInterchangeConfig,
+    castling_notation: CastlingNotation,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
     cancel.check()?;
     let mut opts = config.parse_options.clone();
     if opts.cancel.is_none() {
         opts.cancel = Some(CancelToken::new());
     }
-    let mut visitor = InterchangeVisitor::new(config, cancel, visit);
+    let mut visitor = InterchangeVisitor::new(config, castling_notation, cancel, visit);
     let report =
         visit_pgn_reader(reader, &opts, &mut visitor).map_err(|e| Error::Io(e.to_string()))?;
     finalize_visit(visitor, report, cancel)
@@ -672,8 +701,25 @@ pub fn read_pgn_games_bytes<F: FnMut(Game) -> Result<(), Error>>(
     cancel: &Cancel,
     visit: F,
 ) -> Result<u64, Error> {
+    read_pgn_games_bytes_with_castling_notation(
+        bytes,
+        config,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        visit,
+    )
+}
+
+/// Contiguous-byte equivalent of [read_pgn_games_with_castling_notation].
+pub fn read_pgn_games_bytes_with_castling_notation<F: FnMut(Game) -> Result<(), Error>>(
+    bytes: &[u8],
+    config: &PgnInterchangeConfig,
+    castling_notation: CastlingNotation,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
     cancel.check()?;
-    let mut visitor = InterchangeVisitor::new(config, cancel, visit);
+    let mut visitor = InterchangeVisitor::new(config, castling_notation, cancel, visit);
     let report = visit_pgn_bytes(bytes, &config.parse_options, &mut visitor);
     finalize_visit(visitor, report, cancel)
 }

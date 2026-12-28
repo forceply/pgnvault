@@ -12,7 +12,7 @@ use gigachess::bitboard::{BETWEEN, KING_ATT, KNIGHT_ATT, PAWN_ATT, pop_lsb};
 use gigachess::types::castle_right_bit;
 use gigachess::{Board, Color, Move, Role, Square};
 
-use crate::policy::{NullMovePolicy, SuffixPolicy};
+use crate::policy::{CastlingNotation, NullMovePolicy, SuffixPolicy};
 
 const FILE_A_MASK: u64 = 0x0101_0101_0101_0101;
 const RANK_1_MASK: u64 = 0x0000_0000_0000_00FF;
@@ -1192,6 +1192,65 @@ pub fn resolve_san_and_play_fast_bytes_with_policy(
         });
     }
     resolve_san_strict_and_play_fast_bytes(board, token, suffix_policy)
+}
+
+/// Tolerant mode accepts homogeneous numeric-zero and lowercase castling aliases.
+/// Other SAN, suffix and null-move rules are unchanged. No allocation or case-folding.
+#[inline]
+fn castling_alias(token: &[u8], notation: CastlingNotation) -> Option<&'static str> {
+    if notation == CastlingNotation::Strict {
+        return None;
+    }
+    match token {
+        b"0-0" | b"o-o" => Some("O-O"),
+        b"0-0+" | b"o-o+" => Some("O-O+"),
+        b"0-0#" | b"o-o#" => Some("O-O#"),
+        b"0-0-0" | b"o-o-o" => Some("O-O-O"),
+        b"0-0-0+" | b"o-o-o+" => Some("O-O-O+"),
+        b"0-0-0#" | b"o-o-o#" => Some("O-O-O#"),
+        _ => None,
+    }
+}
+
+/// Resolve SAN using explicit castling, suffix and null-move policies.
+#[inline]
+pub fn resolve_san_with_castling_notation(
+    board: &Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+    notation: CastlingNotation,
+) -> Result<ResolvedSan, SanError> {
+    let token = castling_alias(token.as_bytes(), notation).unwrap_or(token);
+    resolve_san_with_policy(board, token, suffix_policy, null_move_policy)
+}
+
+/// Resolve and play SAN with the requested castling notation, maintaining board caches.
+#[inline]
+pub fn resolve_san_and_play_with_castling_notation(
+    board: &mut Board,
+    token: &str,
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+    notation: CastlingNotation,
+) -> Result<ResolvedSan, SanError> {
+    let token = castling_alias(token.as_bytes(), notation).unwrap_or(token);
+    resolve_san_and_play_with_policy(board, token, suffix_policy, null_move_policy)
+}
+
+/// Resolve and play raw SAN bytes with the requested castling notation and fast board transition.
+#[inline]
+pub fn resolve_san_and_play_fast_bytes_with_castling_notation(
+    board: &mut Board,
+    token: &[u8],
+    suffix_policy: SuffixPolicy,
+    null_move_policy: NullMovePolicy,
+    notation: CastlingNotation,
+) -> Result<ResolvedSan, SanError> {
+    let token = castling_alias(token, notation)
+        .map(str::as_bytes)
+        .unwrap_or(token);
+    resolve_san_and_play_fast_bytes_with_policy(board, token, suffix_policy, null_move_policy)
 }
 
 #[derive(Copy, Clone, Debug)]

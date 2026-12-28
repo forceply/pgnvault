@@ -7,7 +7,7 @@ use gigachess::{Board, Variant};
 use crate::lex::{LexEvent, lex_record};
 use crate::policy::{GameTermination, LexMode, NagPolicy, ParseMode, RecordId, VariantMode};
 use crate::replay::ReplayConfig;
-use crate::san::resolve_san_with_policy;
+use crate::san::resolve_san_with_castling_notation;
 use crate::scan::{OwnedTag, PartitionSummary, select_tag_value};
 
 /// Edwards 1994 §9 Seven Tag Roster (STR) canonical tag order.
@@ -261,11 +261,12 @@ impl CanonicalWriter {
                     }
                     *need_black_num = false;
 
-                    match resolve_san_with_policy(
+                    match resolve_san_with_castling_notation(
                         board,
                         text,
                         replay_config.suffix_policy,
                         replay_config.null_move_policy,
+                        replay_config.parse_options.parse_mode.into(),
                     ) {
                         Ok(res) => {
                             let s = gigachess::san::move_to_san(board, res.mv)

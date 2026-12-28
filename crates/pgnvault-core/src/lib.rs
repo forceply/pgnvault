@@ -46,9 +46,9 @@ pub use parallel::{
     parallel_replay, parallel_replay_with_trace, parallel_stats, parallel_stats_with_trace,
 };
 pub use policy::{
-    AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CommentWhitespace, CoverageLevel,
-    CoverageReport, Diagnostic, DiagnosticKind, DuplicateTagPolicy, GameTermination, LexMode,
-    MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
+    AttachmentPoint, BudgetDimension, ByteSpan, CancelToken, CastlingNotation, CommentWhitespace,
+    CoverageLevel, CoverageReport, Diagnostic, DiagnosticKind, DuplicateTagPolicy, GameTermination,
+    LexMode, MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
     ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
 };
 pub use replay::{
@@ -58,9 +58,11 @@ pub use replay::{
 };
 pub use san::{
     FastReplayBoard, ParsedMoveIndicator, ResolvedSan, SanError, parse_move_indicator,
-    resolve_san_and_play_fast_bytes_with_policy, resolve_san_and_play_with_policy,
-    resolve_san_strict, resolve_san_strict_and_play, resolve_san_strict_and_play_bytes,
-    resolve_san_strict_and_play_fast_bytes, resolve_san_with_policy, validate_move_indicator,
+    resolve_san_and_play_fast_bytes_with_castling_notation,
+    resolve_san_and_play_fast_bytes_with_policy, resolve_san_and_play_with_castling_notation,
+    resolve_san_and_play_with_policy, resolve_san_strict, resolve_san_strict_and_play,
+    resolve_san_strict_and_play_bytes, resolve_san_strict_and_play_fast_bytes,
+    resolve_san_with_castling_notation, resolve_san_with_policy, validate_move_indicator,
 };
 pub use scan::{
     DecodedTag, OwnedTag, ParseOptions, PartitionSummary, RawTag, RecordSpan, SelectedTag,

@@ -56,7 +56,7 @@ jobs:
 
       - name: Strict OpenSpec validation
         run: |
-          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale fix-pgn-collection-record-separator; do
+          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale fix-pgn-collection-record-separator admit-tolerant-castling-notation; do
             npx --yes @fission-ai/openspec@1.16.0 validate "$chg" --strict --no-interactive
           done
 
@@ -163,7 +163,7 @@ jobs:
             '.passed == true and .revision == $sha and .version == $ver and (.publish_order == ["pgnvault-core","pgnvault-driver","pgnvault"])' \
             "$RUNNER_TEMP/rehearsal/rehearsal-report.json" >/dev/null
 
-          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale fix-pgn-collection-record-separator; do
+          for chg in accelerate-native-pgn-emission harden-native-pgn-tag-fidelity complete-shared-pgn-interchange-contract qualify-disk-backed-pgn-query-scale fix-pgn-collection-record-separator admit-tolerant-castling-notation; do
             npx --yes @fission-ai/openspec@1.16.0 validate "$chg" --strict --no-interactive
           done
           cargo fmt --all -- --check

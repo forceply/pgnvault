@@ -53,7 +53,27 @@ pub enum RecordStatus {
 pub enum ParseMode {
     #[default]
     Strict,
+    /// Admits homogeneous 0-0 / 0-0-0 and o-o / o-o-o SAN castling aliases;
+    /// all legal-move, suffix and null-move policies still apply.
     Tolerant,
+}
+
+/// SAN castling spelling policy; legality and suffix checks remain independent.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub enum CastlingNotation {
+    #[default]
+    Strict,
+    /// Also accept homogeneous numeric-zero and lowercase castling aliases.
+    Tolerant,
+}
+
+impl From<ParseMode> for CastlingNotation {
+    fn from(mode: ParseMode) -> Self {
+        match mode {
+            ParseMode::Strict => Self::Strict,
+            ParseMode::Tolerant => Self::Tolerant,
+        }
+    }
 }
 
 /// Duplicate tag resolution policy for scalar predicates (`N02`).

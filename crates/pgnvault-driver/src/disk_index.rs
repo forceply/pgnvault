@@ -63,7 +63,7 @@ use pgnvault_core::policy::{
     SuffixPolicy, VariantMode,
 };
 use pgnvault_core::replay::ReplayConfig;
-use pgnvault_core::san::resolve_san_and_play_fast_bytes_with_policy;
+use pgnvault_core::san::resolve_san_and_play_fast_bytes_with_castling_notation;
 use pgnvault_core::scan::RecordSpan;
 use pgnvault_core::source::scan_partition_reader_with_observer;
 use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes};
@@ -255,6 +255,10 @@ pub fn replay_config_fingerprint(cfg: &ReplayConfig) -> u64 {
     buf.extend_from_slice(&(b.max_rav_depth as u64).to_le_bytes());
     buf.extend_from_slice(&(b.max_moves_per_record as u64).to_le_bytes());
     buf.extend_from_slice(&(b.max_working_memory_bytes as u64).to_le_bytes());
+    // Older tolerant indexes excluded noncanonical castling; rebuild them on upgrade.
+    if cfg.parse_options.parse_mode == ParseMode::Tolerant {
+        buf.extend_from_slice(b"castling-alias-v1");
+    }
     fnv1a_64(&buf)
 }
 
@@ -2386,11 +2390,12 @@ impl PgnVisitor for RecordIndexer<'_> {
         if self.failed {
             return std::ops::ControlFlow::Continue(());
         }
-        match resolve_san_and_play_fast_bytes_with_policy(
+        match resolve_san_and_play_fast_bytes_with_castling_notation(
             &mut self.board,
             san,
             self.suffix_policy,
             self.null_move_policy,
+            self.parse_mode.into(),
         ) {
             Ok(res) => {
                 let ply_idx = self.plies as usize;
