@@ -63,7 +63,7 @@ test('native reference parity when oracle receipt supplied',{skip:!process.env.P
   const oracle=JSON.parse(await readFile(path,'utf8'));
   const actual=parse(source).games.map(g=>g.game);
   assert.deepEqual(actual,oracle.games);
-  assert.deepEqual(actual.map(serialize),oracle.canonical);
+  assert.deepEqual(actual.map(g=>serialize(g)),oracle.canonical);
 });
 
 test('publisher annotations and explicit start fragment use the shared native reader',()=>{
