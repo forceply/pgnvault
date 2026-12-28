@@ -145,6 +145,18 @@ pub fn lex_record(
     let mut move_count = 0usize;
 
     while pos < total {
+        if let Some(ref cancel) = options.cancel
+            && cancel.is_cancelled()
+        {
+            diagnostics.push(Diagnostic {
+                record_id,
+                span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::Cancelled,
+                detail: "cancelled via CancelToken".into(),
+            });
+            return Err(diagnostics);
+        }
+
         let b = record_bytes[pos];
         if b == 0 {
             diagnostics.push(Diagnostic {
@@ -589,16 +601,34 @@ pub fn lex_record(
             continue;
         }
 
-        // Game termination marker (outside RAVs)
-        if rav_depth == 0
-            && let Some((marker, len)) = match_termination_at(record_bytes, pos)
-        {
+        // Game termination marker (outside RAVs emits Result; inside RAVs advances cleanly
+        // without emitting Result/SAN or consuming move budget).
+        if let Some((marker, len)) = match_termination_at(record_bytes, pos) {
             let start = pos;
             pos += len;
-            events.push(LexEvent::Result {
-                marker,
+            if rav_depth == 0 {
+                events.push(LexEvent::Result {
+                    marker,
+                    span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                });
+            }
+            continue;
+        }
+
+        // Stray closing/quote delimiters outside their enclosing constructs (`]`, `}`, `"`)
+        if matches!(b, b']' | b'}' | b'"') {
+            let start = pos;
+            pos += 1;
+            diagnostics.push(Diagnostic {
+                record_id,
                 span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::UnexpectedDelimiter,
+                detail: format!("unexpected delimiter '{}'", b as char),
             });
+            if options.parse_mode == ParseMode::Strict {
+                return Err(diagnostics);
+            }
+            had_error = true;
             continue;
         }
 
@@ -648,6 +678,21 @@ pub fn lex_record(
                 return Err(diagnostics);
             }
             pos += 1;
+        }
+        if pos == start {
+            let c = record_bytes[pos];
+            pos += 1;
+            diagnostics.push(Diagnostic {
+                record_id,
+                span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::UnexpectedDelimiter,
+                detail: format!("unexpected delimiter byte 0x{c:02x}"),
+            });
+            if options.parse_mode == ParseMode::Strict {
+                return Err(diagnostics);
+            }
+            had_error = true;
+            continue;
         }
         // Absorb trailing dots if the token is purely digits (e.g., `1.` or `1...`)
         if record_bytes[start..pos].iter().all(|c| c.is_ascii_digit()) {
@@ -726,6 +771,19 @@ pub fn lex_record(
                 }
             }
         }
+    }
+
+    if rav_depth > 0 {
+        diagnostics.push(Diagnostic {
+            record_id,
+            span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64),
+            kind: DiagnosticKind::UnclosedVariation,
+            detail: format!("{rav_depth} unclosed variation(s) at end of record"),
+        });
+        if options.parse_mode == ParseMode::Strict {
+            return Err(diagnostics);
+        }
+        had_error = true;
     }
 
     Ok(LexedRecord {
@@ -841,6 +899,18 @@ where
     let mut move_count = 0usize;
 
     while pos < total {
+        if let Some(ref cancel) = options.cancel
+            && cancel.is_cancelled()
+        {
+            diagnostics.push(Diagnostic {
+                record_id,
+                span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::Cancelled,
+                detail: "cancelled via CancelToken".into(),
+            });
+            return Err(Err(()));
+        }
+
         let b = record_bytes[pos];
         if b == 0 {
             diagnostics.push(Diagnostic {
@@ -1281,20 +1351,38 @@ where
             continue;
         }
 
-        // Game termination marker (outside RAVs)
-        if rav_depth == 0
-            && let Some((marker, len)) = match_termination_at(record_bytes, pos)
-        {
+        // Game termination marker (outside RAVs emits Result; inside RAVs advances cleanly
+        // without emitting Result/SAN or consuming move budget).
+        if let Some((marker, len)) = match_termination_at(record_bytes, pos) {
             let start = pos;
             pos += len;
-            visit(
-                BorrowedLexEvent::Result {
-                    marker,
-                    span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
-                },
-                diagnostics,
-            )
-            .map_err(Ok)?;
+            if rav_depth == 0 {
+                visit(
+                    BorrowedLexEvent::Result {
+                        marker,
+                        span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                    },
+                    diagnostics,
+                )
+                .map_err(Ok)?;
+            }
+            continue;
+        }
+
+        // Stray closing/quote delimiters outside their enclosing constructs (`]`, `}`, `"`)
+        if matches!(b, b']' | b'}' | b'"') {
+            let start = pos;
+            pos += 1;
+            diagnostics.push(Diagnostic {
+                record_id,
+                span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::UnexpectedDelimiter,
+                detail: format!("unexpected delimiter '{}'", b as char),
+            });
+            if options.parse_mode == ParseMode::Strict {
+                return Err(Err(()));
+            }
+            had_error = true;
             continue;
         }
 
@@ -1346,6 +1434,21 @@ where
                 return Err(Err(()));
             }
             pos += 1;
+        }
+        if pos == start {
+            let c = record_bytes[pos];
+            pos += 1;
+            diagnostics.push(Diagnostic {
+                record_id,
+                span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
+                kind: DiagnosticKind::UnexpectedDelimiter,
+                detail: format!("unexpected delimiter byte 0x{c:02x}"),
+            });
+            if options.parse_mode == ParseMode::Strict {
+                return Err(Err(()));
+            }
+            had_error = true;
+            continue;
         }
         if record_bytes[start..pos].iter().all(|c| c.is_ascii_digit()) {
             while pos < total && record_bytes[pos] == b'.' {
@@ -1443,6 +1546,19 @@ where
             )
             .map_err(Ok)?;
         }
+    }
+
+    if rav_depth > 0 {
+        diagnostics.push(Diagnostic {
+            record_id,
+            span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64),
+            kind: DiagnosticKind::UnclosedVariation,
+            detail: format!("{rav_depth} unclosed variation(s) at end of record"),
+        });
+        if options.parse_mode == ParseMode::Strict {
+            return Err(Err(()));
+        }
+        had_error = true;
     }
 
     Ok(had_error)

@@ -52,3 +52,8 @@ Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, `max_position_plies =
 | **Hot opening tree lookup** (`e4`) | `0.01 ms` / `0.01 ms` | — | **`0.02 ms` / `0.02 ms`** | — | `+0.01 ms` for before/after `FileStamp` + 12 KiB window probe |
 
 - **10M Scale Boundary:** 10M bounded `pgnvault-core` streaming (`7.64 GB`, `2.5–3.7 MiB` overhead) is explicitly separate from **10M `PVIDX002` disk-index qualification**, which remains deferred to a subsequent milestone on a host with `>= 10 GiB` free disk headroom.
+
+## Independent Review Remediation (Post-`242b90a` — `lex.rs` Progress & Delimiters)
+- **Defect 3 — Zero-advance loops, RAV termination tokens, stray delimiters & cancellation (`pgnvault-core`):**
+  - *Before (`242b90a`):* `malformed_delimiter_never_emits_empty_san_or_burns_move_budget` hit zero-advance / empty-SAN / budget-burn behavior on `*` inside RAVs and stray `]`, `}`, `"`.
+  - *After:* Added `DiagnosticKind::UnexpectedDelimiter`, explicitly handled termination markers inside RAVs (advancing without emitting `Result`/`San` or consuming move budget), rejected or recorded stray `]`, `}`, `"` with strict/tolerant parity across `lex_record`, `visit_record_normalized`, and `stream_visit.rs`, added `CancelToken` checks and `UnclosedVariation` at end-of-record, and integrated `independent_lex_progress.rs` (4/4 passing; 119/119 workspace tests passing).

@@ -216,6 +216,7 @@ pub enum DiagnosticKind {
     UnclosedComment,
     UnclosedVariation,
     UnexpectedVariationClose,
+    UnexpectedDelimiter,
     IncompleteRecord,
     FenWithoutSetUp,
     InvalidFen,

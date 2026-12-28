@@ -14,6 +14,7 @@ All notable changes to PgnVault are documented in this file.
   - Qualified at 100K and 1M games (`43.3 MiB` peak RSS vs. `2,395.5 MiB` resident = `55.3×` less RAM; `18.24 ms` vs. `993.44 ms` = `54.5×` faster selective exact position search; `49.00 ms` vs. `116.14 ms` = `2.37×` faster 3VL `NOT(ECO=...)`; `2,598.4 ms` verified open at 1M). 10M disk-index qualification is explicitly deferred and kept separate from 10M bounded `pgnvault-core` streaming.
 
 ### Fixed
+- **Lexical Progress & Delimiter Hardening (`pgnvault-core`):** Added `DiagnosticKind::UnexpectedDelimiter`, fixed zero-advance / empty-SAN loops and move-budget burn in both `lex_record` and `visit_record_normalized` for termination markers inside RAVs (`*`, `1-0`, `0-1`, `1/2-1/2`) and stray `]`, `}`, `"` delimiters, added `CancelToken` checks and `UnclosedVariation` reporting at end-of-record, and aligned `stream_visit.rs` cold delimiter/EOF handling.
 - **Resident `InMemoryMetadataIndex` (`pgnvault-driver`):** Aligned folded exact text keys (`White`, `Black`, `Event`, `Site`, `ECO`) with `chessdb::text::fold_into`, and bypassed candidate pruning when undecodable/unsupported rating, score, or `EcoCode` facts exist so `QueryError::Undecodable` propagates identically to full authoritative evaluation.
 
 ## [0.2.0] — Release Candidate (Pending Independent Review & Owner Release Approval)

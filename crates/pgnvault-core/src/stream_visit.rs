@@ -1812,6 +1812,27 @@ impl StreamState {
                     }
                 }
                 _ => {
+                    if matches!(b, b']' | b'}' | b'"') {
+                        ensure_record_and_movetext!(pos);
+                        let start = pos;
+                        pos += 1;
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span: ByteSpan::new(
+                                stream_offset + start as u64,
+                                stream_offset + pos as u64,
+                            ),
+                            kind: DiagnosticKind::UnexpectedDelimiter,
+                            detail: format!("unexpected delimiter '{}'", b as char),
+                        });
+                        rec_had_error = true;
+                        if strict {
+                            report.error_records += 1;
+                            fatal_stop = true;
+                            break;
+                        }
+                        continue;
+                    }
                     let start = pos;
                     let (rel, non_ascii) = scan_token(&input[pos + 1..]);
                     let end = pos + 1 + rel;
@@ -1851,11 +1872,28 @@ impl StreamState {
         if IS_EOF && in_record && !fatal_stop {
             let id = RecordId(next_record_id);
             let _ = rec_had_unclosed;
+            if rav_depth > 0 {
+                report.diagnostics.push(Diagnostic {
+                    record_id: Some(id),
+                    span: ByteSpan::new(stream_offset + pos as u64, stream_offset + pos as u64),
+                    kind: DiagnosticKind::UnclosedVariation,
+                    detail: format!("{rav_depth} unclosed variation(s) at EOF"),
+                });
+                rec_had_error = true;
+            }
+            if rec_had_error {
+                report.error_records += 1;
+            }
             report.incomplete_records += 1;
             report.committed_records += 1;
             in_record = false;
             in_movetext = false;
-            let _ = visitor.end_game(id, RecordStatus::Incomplete);
+            let status = if rec_had_error && !strict {
+                RecordStatus::RecoveredWithErrors(None)
+            } else {
+                RecordStatus::Incomplete
+            };
+            let _ = visitor.end_game(id, status);
         }
 
         if pos > 0 {
