@@ -76,6 +76,8 @@ test('publisher annotations and explicit start fragment use the shared native re
   const f=parseMovetext('1... c5 2. Nf3','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',opts);
   assert.equal(f.game.line.moves.length,2);
   assert.deepEqual(parseMovetext('1... c5 2. Nf3',f.startFen).game.line,f.game.line);
-  assert.equal(parse('[Result "*"]\n\n1. e4',{allowIncomplete:true}).games[0].game.header.result,'Missing');
+  assert.deepEqual(parse('[Result "*"]\n\n1. e4',{allowIncomplete:true}).games[0].game.header.result,{Value:'Unfinished'});
+  assert.equal(parse('1. e4',{allowIncomplete:true}).games[0].game.header.result,'Missing');
+  assert.throws(()=>parseMovetext('1. e4 *\n\n1. d4 *','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),e=>e instanceof PgnVaultError);
   assert.deepEqual(parse('[Result "*"]\n\n1. e4 *',{allowIncomplete:true}).games[0].game.header.result,{Value:'Unfinished'});assert.equal(f.termination,null);assert.match(f.startFen,/ b /);assert.deepEqual(f.tags,[]);
 });
