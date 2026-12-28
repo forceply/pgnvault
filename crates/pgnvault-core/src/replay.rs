@@ -913,6 +913,26 @@ fn replay_record_impl<const DEFAULT_SAN: bool>(
                     *ord += 1;
                 }
                 BorrowedLexEvent::Result { marker, span } => {
+                    // Bare fragments are exactly one game. Check the tail once
+                    // at its terminal marker, not on the ordinary SAN hot path.
+                    if start_override.is_some() {
+                        let tail = (span.end - base_offset) as usize;
+                        if let Some(extra) = record_bytes[tail..]
+                            .iter()
+                            .position(|&b| !crate::scan::is_pgn_ws(b))
+                        {
+                            diags.push(Diagnostic {
+                                record_id: Some(record_id),
+                                span: ByteSpan::new(
+                                    span.end + extra as u64,
+                                    base_offset + record_bytes.len() as u64,
+                                ),
+                                kind: DiagnosticKind::UnexpectedDelimiter,
+                                detail: "unexpected content after bare movetext result".into(),
+                            });
+                            return Err(());
+                        }
+                    }
                     if initialized
                         && config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
                     {
