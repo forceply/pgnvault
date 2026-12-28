@@ -1,0 +1,73 @@
+name: PgnVault browser WASM qualification (non-publishing)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['bindings/wasm/**', 'crates/pgnvault-core/**', 'crates/pgnvault-driver/**', '.github/workflows/browser-wasm-qualification.yml']
+  pull_request:
+    paths: ['bindings/wasm/**', 'crates/pgnvault-core/**', 'crates/pgnvault-driver/**', '.github/workflows/browser-wasm-qualification.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  browser-and-node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: bindings/wasm
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Rust & locked WASM tooling
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.131 --locked
+      - name: Static contracts
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+      - name: Build and independent native reference
+        run: |
+          mkdir -p "$RUNNER_TEMP/pgnvault-wasm-receipts"
+          npm run build:wasm | tee "$RUNNER_TEMP/pgnvault-wasm-receipts/build.txt"
+          cargo run --locked --example native_parity > "$RUNNER_TEMP/pgnvault-wasm-receipts/native-parity.json"
+      - name: Node parity and cold/warm wire measurements
+        env:
+          PGNVAULT_NATIVE_PARITY: ${{ runner.temp }}/pgnvault-wasm-receipts/native-parity.json
+        run: |
+          set -o pipefail
+          npm test | tee "$RUNNER_TEMP/pgnvault-wasm-receipts/node-tests.txt"
+          node scripts/measure.mjs > "$RUNNER_TEMP/pgnvault-wasm-receipts/measurements.json"
+      - name: Non-publishing archive and dependency notice gates
+        run: |
+          node -e 'if(require("./package.json").private!==true)throw Error("publication gate open")'
+          npm pack --json --pack-destination "$RUNNER_TEMP/pgnvault-wasm-receipts" > "$RUNNER_TEMP/pgnvault-wasm-receipts/npm-pack.json"
+          tar -tzf "$RUNNER_TEMP"/pgnvault-wasm-receipts/*.tgz > "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
+          grep -q 'package/pkg/pgnvault_wasm_bg.wasm' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
+          grep -q 'package/LICENSE' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
+          ! grep -E '/(target|src|fixtures|node_modules)/' "$RUNNER_TEMP/pgnvault-wasm-receipts/archive-files.txt"
+      - name: Packed offline Vite consumer, Chromium and WebKit
+        env:
+          PGNVAULT_NATIVE_PARITY: ${{ runner.temp }}/pgnvault-wasm-receipts/native-parity.json
+        run: |
+          set -o pipefail
+          npm install --ignore-scripts --no-save --package-lock=false playwright@1.52.0 vite@6.3.5
+          npx playwright install --with-deps chromium webkit
+          node scripts/test-package-browser.mjs "$RUNNER_TEMP"/pgnvault-wasm-receipts/*.tgz | tee "$RUNNER_TEMP/pgnvault-wasm-receipts/browser-tests.txt"
+      - name: Upload qualification receipts (no registry publication)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pgnvault-browser-wasm-qualification
+          path: ${{ runner.temp }}/pgnvault-wasm-receipts
+          retention-days: 14

@@ -23,3 +23,13 @@ Limits: 8 MiB source bytes, 4,096 records, 65,536 total resolved moves, native p
 ## Development
 
 From this directory, install Rust's `wasm32-unknown-unknown` target and the locked `wasm-bindgen-cli` (0.2.131), then `npm run build:wasm && npm test`. The generated package is separate from the Rust crates' release workflow. License and provenance notices accompany the package.
+
+With Vite or a similar bundler, use the explicit local asset URL (including packaged desktop webviews):
+
+\`\`\`ts
+import wasmUrl from 'pgnvault/wasm?url';
+import { initialize } from 'pgnvault/web';
+await initialize(wasmUrl);
+\`\`\`
+
+The module can instead be initialized from a caller-provided `ArrayBuffer` or `WebAssembly.Module`. After this one load, all operations work offline. Writer options include `lineEnding: 'lf' | 'crlf'` and `lineWidth: 0` for unwrapped movetext.

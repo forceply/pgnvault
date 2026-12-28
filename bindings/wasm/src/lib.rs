@@ -9,8 +9,8 @@ use pgnvault_core::{
     visit_record_normalized, visit_record_normalized_with_dialect,
 };
 use pgnvault_driver::interchange::{
-    PgnInterchangeConfig, StarResultMapping, read_movetext_game_with_dialect, read_pgn_games_bytes,
-    read_pgn_games_bytes_with_dialect, write_pgn_game, write_pgn_movetext,
+    PgnInterchangeConfig, StarResultMapping, read_movetext_game, read_movetext_game_with_dialect,
+    read_pgn_games_bytes, read_pgn_games_bytes_with_dialect, write_pgn_game, write_pgn_movetext,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -564,10 +564,7 @@ fn parse(bytes: &[u8], o: &Options) -> Result<Parse> {
             .into_iter()
             .map(Tag::from)
             .collect();
-        let mut record_config = cfg.clone();
-        if o.allow_incomplete && r.status == RecordStatus::Incomplete {
-            record_config.star_result_mapping = StarResultMapping::Missing;
-        }
+        let record_config = &cfg;
         let mut game = None;
         let mut visit = |g| {
             if game.is_some() {
@@ -581,9 +578,9 @@ fn parse(bytes: &[u8], o: &Options) -> Result<Parse> {
         let cancel = Cancel::default();
         let parsed = match &dialect {
             Some(d) => {
-                read_pgn_games_bytes_with_dialect(data, &record_config, d, &cancel, &mut visit)
+                read_pgn_games_bytes_with_dialect(data, record_config, d, &cancel, &mut visit)
             }
-            None => read_pgn_games_bytes(data, &record_config, &cancel, &mut visit),
+            None => read_pgn_games_bytes(data, record_config, &cancel, &mut visit),
         };
         if let Err(e) = parsed {
             let mut failure = Failure::native(e);
@@ -662,14 +659,12 @@ fn parse_movetext(bytes: &[u8], o: &Options) -> Result<Parsed> {
             "one bare movetext fragment required",
         ));
     }
-    let dialect = dialect(o)?.ok_or_else(|| {
-        Failure::new(
-            "unsupported",
-            "strict bare fragment awaits coordinated native overload",
-        )
-    })?;
-    let g = read_movetext_game_with_dialect(bytes, &board, &cfg, &dialect, &Cancel::default())
-        .map_err(Failure::native)?;
+    let cancel = Cancel::default();
+    let g = match dialect(o)? {
+        Some(d) => read_movetext_game_with_dialect(bytes, &board, &cfg, &d, &cancel),
+        None => read_movetext_game(bytes, &board, &cfg, &cancel),
+    }
+    .map_err(Failure::native)?;
     let mut moves = 0;
     validate_line(&g.line, 0, &mut moves)?;
     portable(
