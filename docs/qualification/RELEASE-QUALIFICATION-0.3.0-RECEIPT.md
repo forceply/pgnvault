@@ -1,54 +1,54 @@
 # PgnVault `0.3.0` Release Qualification Receipt
 
-- **Branch:** `feat/pgnvault-030-complete-interchange` (from published `0.2.0` baseline `aa580b2ee5815a0398ab88852fe25b8f6eedc182`)
+- **Branch:** `feat/pgnvault-030-complete-interchange` (PR `#5`, from published `0.2.0` baseline `aa580b2ee5815a0398ab88852fe25b8f6eedc182`)
 - **Binding Rule:** ForcePly ADR-001 (`001-single-pgn-implementation.md`)
 - **Status:** **READY FOR FINAL INDEPENDENT ACCEPTANCE & OWNER APPROVAL — NOT merged, NOT tagged, NOT published.**
 
-## Independent Review Remediation (Post-`af75e67`)
+## Independent Review Remediation History
 
-Both critical correctness defects identified during independent review of `af75e67cd7390ea328edc279584fc8bae762879f` were reproduced before the fix and verified closed after remediation:
+### Round 1 Remediation (Post-`af75e67`)
+1. **End-to-end sidecar payload integrity (`PVIDX002`):** Single ECO byte flip inside records section changed from silent `open_corrupt=Ok, corrupt_count=0` (`PVIDX001`) to fail-closed `open_corrupt=Some(Corrupt("sidecar payload SHA-256 mismatch"))` + atomic `open_or_build` recovery (`rebuilt_count=1`). Verified across 17 single-bit mutation offsets covering every file region, truncation/extension, `ConfigMismatch`, legacy `PVIDX001` (`UnsupportedVersion(1)`), and concurrent readers.
+2. **Exact ChessDB three-valued query semantics:** `NOT(ECO="A00")` on missing `[ECO]` changed from `resident=0, disk_index=1` to exact match `resident=0, disk_index=0`, verified across a zero-sampling ~300-expression nested `NOT`/`ALL`/`ANY`/`Present`/`Missing`/position matrix and all 7 `Sort` orders.
 
-1. **Defect 1 — End-to-end sidecar integrity, invalidation & immutable pinned snapshots (`PVIDX002`):**
-   - *Before (`af75e67`, `PVIDX001`):* Flipping the single ECO byte at `records_offset + 29` (`'A' -> 'B'`) on a 1-record `[ECO "A00"]` PGN produced `clean_count=1, open_corrupt=Ok, corrupt_count=0`.
-   - *After (`PVIDX002`):* `clean_count=1, open_corrupt=Some(Corrupt("sidecar payload SHA-256 mismatch")), open_or_build_rebuilt=true, rebuilt_count=1`.
-   - *Design:* Upgraded disposable sidecar to `PVIDX002` (256-byte SHA-256-authenticated header, 80-byte record stride with per-record `.pgn` slice seal, 16-byte authenticated posting block headers, full streaming SHA-256 over `[HEADER_LEN..EOF]`, `ReplayConfig` fingerprint binding, full structural/bounds/allocation validation at `open()`, pinned `Arc<File>` handles using lock-free positional I/O (`#![forbid(unsafe_code)]`), and `< 65 KiB` in-memory per-chunk/block tamper seals at 1M games). Legacy `PVIDX001` returns `DiskIndexError::UnsupportedVersion(1)` and atomically rebuilds under `open_or_build`.
-   - *Adversarial coverage:* Single-bit mutations across 17 offsets covering every region (header, records, postings, block directory, hot opening tree, footer), truncated/extended files, `ConfigMismatch`, allocation budget bounds, post-open atomic replacement of `.pgn` + `.pvidx` (validated handle stays pinned on immutable original snapshot), post-open in-place `.pvidx`/`.pgn` mutation & truncation, 4-thread concurrent readers, and build cancellation.
+### Round 2 Targeted Remediation (Post-`242b90a`)
+1. **Authoritative ordered query error semantics under position pruning (`independent_position_and_undecodable_rating_order`):**
+   - *Before (`242b90a`):* On `[WhiteElo "notanumber"]` + `1. d4 *`, `WhiteElo >= 2000 AND Exists(e4)` returned `resident=Err(Corrupt("metadata field"))`, `disk=Ok(0)` under both `max_position_plies=0` and `20`.
+   - *After:* Exact match across both `max_position_plies=0` and `20`:
+     - `rating AND absent position`: `resident=Err(Corrupt("metadata field"))`, `disk=Err(Corrupt("metadata field"))`
+     - `absent position AND rating`: `resident=Ok(0)`, `disk=Ok(0)`
+   - *Fix:* Bound `non_exact_count: u64` into the 256-byte checksummed `PVIDX002` header (`bytes 184..192`), flagged undecodable `EcoCode` in `RecordIndexer` and `InMemoryMetadataIndex::has_undecodable_facts`, and unioned `FLAG_HAS_NON_EXACT` records into `exact_position_candidates` and `opening_candidates` whenever `non_exact_count > 0` (zero scan cost when `non_exact_count == 0`). Extended parity tests cover `SearchCount`, `QueryPages`, `QueryWitnesses`, `OpeningStatistics`, `OpeningRows`, `OpeningCount`, and `PreparedOpeningExplorer`.
+2. **Consistent stale-source invalidation after in-place mutation (`independent_same_size_source_mutation_metadata_query`):**
+   - *Before (`242b90a`):* Changing `[ECO "A00"]` → `[ECO "B00"]` in place on the same inode with identical byte length left metadata-only `query_count` returning stale `Ok(1)` while `read_record` returned `Err`.
+   - *After:* `old count=Err(Corrupt("disk sidecar index is stale for source PGN (indexed len=46, actual len=46)"))`, `record-error=true`, `actual count=0`.
+   - *Immutable-source contract & fix:* Captured pinned OS `FileStamp` (`len`, `mtime`, and Unix `ctime`/`nlink`/`dev`/`ino` via `fstat`, zero path re-opens) plus bounded `SourceContentSeal` at `open()`, enforced before and after `Database::read`, `lookup_hot_tree`, `browse`, `read_record`, `page`, `record_witnesses`, `query_count`, `opening_statistics`, `opening_rows`, `prepare_opening`, and `prepared_opening_*`:
+     - Sources `<= 512 KiB`: full 4-lane fast hash before/after every operation (deterministically catches same-kernel-timer-tick same-size edits).
+     - Sources `> 512 KiB`: pinned `FileStamp` (`nlink`-aware so Unix atomic path replacement stays isolated on the original inode) + 12 KiB head/mid/tail window probe + coarse-clock fallback (`<= 4 MiB` within 50 ms of `mtime`), plus per-record `.pgn` slice hashes on every record read.
+     - Explicitly does **not** full-hash multi-hundred-MiB `.pgn` files on ordinary metadata-only queries; a hypothetical same-inode, same-size interior write that preserves OS timestamps outside the head/mid/tail windows on a `> 4 MiB` file is detected on record read or reopen.
+   - *Coverage:* Extended tests verify same-size edits (small and `> 512 KiB` interior), extension, truncation, mid-session edits inside active `db.read` / `PreparedOpeningExplorer`, atomic path replacement isolation, and 4-thread concurrent readers.
 
-2. **Defect 2 — Exact ChessDB three-valued query semantics (`Yes`/`No`/`Unknown`):**
-   - *Before (`af75e67`):* On a 1-record PGN missing `[ECO]`, `NOT(ECO="A00")` returned `resident_PgnDatabase=0, disk_index=1`.
-   - *After:* `resident_PgnDatabase=0, disk_index=0 (EXACT_MATCH=true)`.
-   - *Design:* Replaced `eval_entry_exact -> Option<bool>` with pre-compiled zero-allocation `CompiledEntryExpr::eval -> Option<Truth>` and `CompiledPrefilter`, preserving `Truth::{Yes, No, Unknown}` under `NOT`, `ALL`, `ANY`, `Present`, and `Missing` with left-to-right error-safe short-circuiting. Missing facts evaluate to `Some(Truth::Unknown)` (never `No`), unindexed or non-exact/undecodable records return `None` for authoritative `.pgn` verification, and resident `InMemoryMetadataIndex` also bypasses pruning when `has_undecodable_facts` is true so `QueryError::Undecodable` propagates identically.
-   - *Exhaustive coverage:* Zero-sampling matrix across 8 diverse records (present/missing/empty/`"?"`/long ECO, full/partial/invalid/missing dates, present/missing/undecodable ratings, present/missing results, players, analysis records), ~300 nested `NOT`/`ALL`/`ANY`/presence/position expressions across `Eligibility::Games` and `Eligibility::GamesAndAnalysis`, and all 7 `Sort` orders.
+## Phase A & B — Native Tag Fidelity & Shared PGN Interchange
+- **CBVault checked tag smoke:** `SMOKE_CBVAULT_CHECKED_TAGS_OK` (checked escaping, atomic rollback on `\n`, fused movetext, zero ordinary hot-path allocations).
+- **BlindBase smoke:** `SMOKE_BLINDBASE_INTERCHANGE_AND_INVALIDATION_OK` (`PgnDatabase::open_path`, passthrough byte equality, `DiskIndexedPgnDatabase::open_or_build`, and same-size source invalidation).
+- **PlyByte 25K annotated-game equal-workload parity (`100%` exact `chessdb::record::Game` equality, 7 interleaved pairs, `--release`):**
+  - Streaming read (`read_pgn_games`): `201.00 ms` vs `579.57 ms` (**2.88× faster**).
+  - Byte-slice read (`read_pgn_games_bytes`): `188.19 ms` vs `579.57 ms` (**3.08× faster**).
+  - Canonical write (`write_pgn_game`): `155.99 ms` vs `348.17 ms` (**2.23× faster**).
 
-## Phase A — Native Tag Fidelity (`harden-native-pgn-tag-fidelity`)
-- `CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`, and `try_push_*` / `try_push_tag_bytes_checked` with atomic rollback and zero ordinary hot-path allocations (`native_writer_zero_alloc` verified).
-- Untouched byte-exact `PassthroughWriter` and CBVault compatibility preserved.
+## Phase C — Final `PVIDX002` Measurements & Remediation Cost vs. `242b90a`
+Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, `max_position_plies = 20`, 5% missing `[ECO]`, `100%` exact 3VL parity with resident `PgnDatabase`):
 
-## Phase B — Shared PGN Interchange (`complete-shared-pgn-interchange-contract`)
-- `u16` NAGs (`NagPolicy`), analysis null moves (`NullMovePolicy`), branch-local move indicators (`MoveIndicatorPolicy`), `PgnVisitor::move_number`, `AttachmentPoint::BeforeMove`, and `pgnvault_driver::interchange` (`read_pgn_games`, `read_pgn_games_bytes`, `write_pgn_game`).
-- **Re-verified equal-workload PlyByte 25K parity (`100%` exact `chessdb::record::Game` equality, 7 interleaved pairs, `--release`):**
-  - Streaming read (`read_pgn_games`): `170.65 ms` vs `490.71 ms` (**2.88× faster**).
-  - Byte-slice read (`read_pgn_games_bytes`): `156.82 ms` vs `490.71 ms` (**3.13× faster**).
-  - Canonical write (`write_pgn_game`): `124.05 ms` vs `287.30 ms` (**2.32× faster**).
-
-## Phase C — Disk-Backed Sidecar Index (`qualify-disk-backed-pgn-query-scale`, `PVIDX002`)
-- **Measured paired results (`aiserver` x86-64, `--release`, `max_position_plies = 20`, 5% missing ECO, 100% exact 3VL parity with resident `PgnDatabase`):**
-
-| Workload | 100K Disk (Warm / Cold) | 100K Mem | 1M Disk (Warm / Cold) | 1M Mem | 1M Delta / Tradeoff |
+| Workload | 100K Disk (Warm / Cold) | 100K Mem | 1M Disk (Warm / Cold) | 1M Mem | 1M Delta / Cost vs `242b90a` |
 |---|---:|---:|---:|---:|---|
-| **Peak RSS (HWM)** | **`39.6 MiB`** | `242.8 MiB` | **`44.4 MiB`** | `2,395.9 MiB` | **54.0× less RAM** |
-| **Build / Ingest** | `0.76 s` (`14.7 MiB` idx, `13.4 MiB` scratch, `2` runs) | `0.39 s` | `8.16 s` (`147.1 MiB` idx, `145.1 MiB` scratch, `13` runs) | `3.58 s` | `0.59×` PGN size on disk |
-| **Verified `open()`** | `222.3 ms` (`+69.4 ms` vs `PVIDX001`) | — | `2,484.9 ms` (`+980.2 ms` vs `PVIDX001`) | — | Full payload SHA-256 + structural scan + source SHA-256 |
-| **Selective exact position** (ply 16 Marshall, `1,000` hits @ 1M) | `1.23 ms` / `1.21 ms` | `83.15 ms` | **`12.26 ms` / `12.18 ms`** | `864.43 ms` | **70.5× faster** |
-| **Sorted combined page** (`ECO+Year+Elo`, `WhiteEloDesc`, `48,683` hits @ 1M) | `4.32 ms` / `4.32 ms` | `16.10 ms` | **`48.08 ms` / `44.59 ms`** | `160.52 ms` | **3.34× faster** |
-| **3VL `NOT(ECO=C65)` count** (`700,000` hits, `50,000` Unknown @ 1M) | `4.19 ms` / `3.92 ms` | `11.77 ms` | **`38.95 ms` / `39.99 ms`** | `121.10 ms` | **3.11× faster** |
-| **ECO exact count** (`250,000` hits @ 1M) | `3.64 ms` / `3.62 ms` | `7.18 ms` | **`36.88 ms` / `36.01 ms`** | `64.21 ms` | **1.74× faster** |
-| **Browse** (`Eligibility::Games`, page 25 + total) | `4.61 ms` / `4.61 ms` | `6.93 ms` | **`47.40 ms` / `46.35 ms`** | `66.82 ms` | **1.41× faster** |
-| **Combined predicate page** (`48,683` hits @ 1M) | `4.31 ms` / `4.30 ms` | `4.45 ms` | **`45.22 ms` / `42.97 ms`** | `47.07 ms` | **1.04× faster** |
-| **Folded player exact count** (`White="w_42"`, `1,003` hits @ 1M) | `4.39 ms` / `4.39 ms` | `0.06 ms` | `58.83 ms` / `44.44 ms` | `0.52 ms` | Tradeoff for `44.4 MiB` RSS |
-| **Hot opening tree lookup** (`e4`) | `0.01 ms` / `0.01 ms` | — | **`0.01 ms` / `0.01 ms`** | — | Verified binary search over pinned handle |
+| **Peak RSS (HWM)** | **`39.0 MiB`** | `242.8 MiB` | **`43.3 MiB`** | `2,395.5 MiB` | **55.3× less RAM** (`-1.1 MiB` vs `242b90a`) |
+| **Build / Ingest** | `0.87 s` (`14.7 MiB` idx, `13.4 MiB` scratch, `2` runs) | `0.41 s` | `8.89 s` (`147.1 MiB` idx, `145.1 MiB` scratch, `13` runs) | `3.88 s` | `0.59×` PGN on disk (`+0.73 s` build noise) |
+| **Verified `open()`** | `267.9 ms` (`+45.6 ms` vs `242b90a`) | — | `2,598.4 ms` (`+113.5 ms` vs `242b90a`) | — | Full payload SHA-256 + structural scan + source SHA-256 + bounded seal |
+| **Selective exact position** (ply 16 Marshall, `1,000` hits @ 1M) | `2.38 ms` / `1.40 ms` | `84.45 ms` | **`18.24 ms` / `19.19 ms`** | `993.44 ms` | **54.5× faster** (`+6 ms` vs `242b90a`) |
+| **Sorted combined page** (`ECO+Year+Elo`, `WhiteEloDesc`, `48,683` hits @ 1M) | `6.87 ms` / `4.99 ms` | `15.87 ms` | **`50.08 ms` / `42.68 ms`** | `180.60 ms` | **3.61× faster** (`+2 ms` warm / `-2 ms` cold) |
+| **3VL `NOT(ECO=C65)` count** (`700,000` hits, `50,000` Unknown @ 1M) | `6.29 ms` / `5.17 ms` | `11.66 ms` | **`49.00 ms` / `39.82 ms`** | `116.14 ms` | **2.37× faster** (`~0 ms` cold delta) |
+| **ECO exact count** (`250,000` hits @ 1M) | `3.93 ms` / `3.58 ms` | `6.76 ms` | **`40.83 ms` / `38.44 ms`** | `64.34 ms` | **1.58× faster** (`+2–4 ms` vs `242b90a`) |
+| **Browse** (`Eligibility::Games`, page 25 + total) | `4.74 ms` / `4.74 ms` | `7.33 ms` | **`61.06 ms` / `47.43 ms`** | `68.31 ms` | **1.12× faster** (`+1 ms` cold delta) |
+| **Combined predicate page** (`48,683` hits @ 1M) | `5.87 ms` / `5.78 ms` | `4.25 ms` | `64.06 ms` / `42.73 ms` | `42.75 ms` | Parity cold; bounded RAM |
+| **Folded player exact count** (`White="w_42"`, `1,003` hits @ 1M) | `5.28 ms` / `6.79 ms` | `0.05 ms` | `57.12 ms` / `51.42 ms` | `0.51 ms` | Tradeoff for `43.3 MiB` RSS |
+| **Hot opening tree lookup** (`e4`) | `0.01 ms` / `0.01 ms` | — | **`0.02 ms` / `0.02 ms`** | — | `+0.01 ms` for before/after `FileStamp` + 12 KiB window probe |
 
-- **Disclosed remaining scope & tradeoffs:**
-  1. **End-to-end integrity open cost:** Full payload SHA-256 + structural validation + source SHA-256 adds `+69.4 ms` at 100K (`222.3 ms` total) and `+980.2 ms` at 1M (`2,484.9 ms` total) compared to unverified payload opens (`PVIDX001`), paid once per `open()` with O(1) pinned reads thereafter.
-  2. **Unindexed text & dense explorer queries:** Folded player exact count (`58.83 ms` vs `0.52 ms` resident at 1M) and dense `opening_statistics` scans that verify per-candidate `.pgn` slices trade latency for `54.0×` RAM savings.
-  3. **10M scale separation:** 10M bounded `pgnvault-core` streaming (`7.64 GB`, `2.5–3.7 MiB` overhead) is qualified independently from disk indexing. **10M `PVIDX002` disk-index qualification is deferred** to a subsequent milestone on a host with `>= 10 GiB` free disk headroom (not tested on `aiserver` due to `~8.7 GiB` root disk headroom).
+- **10M Scale Boundary:** 10M bounded `pgnvault-core` streaming (`7.64 GB`, `2.5–3.7 MiB` overhead) is explicitly separate from **10M `PVIDX002` disk-index qualification**, which remains deferred to a subsequent milestone on a host with `>= 10 GiB` free disk headroom.

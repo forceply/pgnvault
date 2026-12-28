@@ -321,7 +321,9 @@ impl InMemoryMetadataIndex {
                 Fact::Undecodable | Fact::Unsupported => has_undecodable_facts = true,
                 Fact::Missing => {}
             }
-            if matches!(rec.score(), Fact::Undecodable | Fact::Unsupported) {
+            if matches!(rec.score(), Fact::Undecodable | Fact::Unsupported)
+                || matches!(rec.eco_code(), Fact::Undecodable | Fact::Unsupported)
+            {
                 has_undecodable_facts = true;
             }
         }

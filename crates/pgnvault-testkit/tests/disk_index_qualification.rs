@@ -990,3 +990,539 @@ fn review_reproducer2_and_exhaustive_three_valued_boolean_parity() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn independent_position_and_undecodable_rating_order() {
+    let dir = temp_dir("independent-error-order");
+    let bytes = b"[Event \"bad\"]\n[WhiteElo \"notanumber\"]\n[Result \"*\"]\n\n1. d4 *\n";
+    let p = dir.join("source.pgn");
+    let idx = default_sidecar_path(&p);
+    fs::write(&p, bytes).unwrap();
+    let c = Cancel::default();
+    let mut mismatches = vec![];
+    let r = Expr::atom(RecordAtom::Metadata(MetadataAtom::Rating {
+        side: PlayerSide::White,
+        kind: RatingKind::ELO,
+        min: Some(2000),
+        max: None,
+    }));
+    let pe = Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(
+            Expr::atom(BoardAtom::Exact(ExactPosition::from_board(&board_after(
+                &["e4"],
+            )))),
+            Window::new(1, 1, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap(),
+        )
+        .unwrap(),
+    ));
+    let mem =
+        PgnDatabase::from_bytes_with_config(bytes.to_vec(), DriverIngestConfig::compact()).unwrap();
+    for max_position_plies in [0, 20] {
+        let cfg = DiskIndexConfig {
+            max_position_plies,
+            ..DiskIndexConfig::default()
+        };
+        build_disk_index(&p, &idx, &cfg, &c).unwrap();
+        let disk = DiskIndexedPgnDatabase::open(&p, &idx, ReplayConfig::compact(), &c).unwrap();
+        for (name, e) in [
+            ("rating AND absent position", r.clone().and(pe.clone())),
+            ("absent position AND rating", pe.clone().and(r.clone())),
+        ] {
+            let q = Query::new(e);
+            let m = mem.read(&c, |s| SearchCount::query_count(s, &q));
+            let d = disk.read(&c, |s| SearchCount::query_count(s, &q));
+            println!("max={max_position_plies} {name}: resident={m:?}, disk={d:?}");
+            if format!("{m:?}") != format!("{d:?}") {
+                mismatches.push(name);
+            }
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+    assert!(mismatches.is_empty(), "{mismatches:?}");
+}
+
+#[test]
+fn independent_same_size_source_mutation_metadata_query() {
+    let dir = temp_dir("independent-source-mutation");
+    let bytes = b"[Event \"R\"]\n[ECO \"A00\"]\n[Result \"*\"]\n\n1. e4 *\n";
+    let p = dir.join("source.pgn");
+    let idx = default_sidecar_path(&p);
+    fs::write(&p, bytes).unwrap();
+    let c = Cancel::default();
+    let (db, _) =
+        DiskIndexedPgnDatabase::open_or_build(&p, &idx, &DiskIndexConfig::default(), &c).unwrap();
+    let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "A00".into(),
+    })));
+    let n = db.read(&c, |s| SearchCount::query_count(s, &q)).unwrap();
+    assert_eq!(n, 1);
+    let mut f = OpenOptions::new().write(true).open(&p).unwrap();
+    let offset = bytes.windows(3).position(|x| x == b"A00").unwrap();
+    f.seek(SeekFrom::Start(offset as u64)).unwrap();
+    f.write_all(b"B").unwrap();
+    f.sync_all().unwrap();
+    let old = db.read(&c, |s| SearchCount::query_count(s, &q));
+    let record = db.read(&c, |s| s.read_record(GameId(0), &mut ()));
+    let fresh =
+        PgnDatabase::from_bytes_with_config(fs::read(&p).unwrap(), DriverIngestConfig::compact())
+            .unwrap();
+    let actual = fresh.read(&c, |s| SearchCount::query_count(s, &q)).unwrap();
+    println!(
+        "after same-inode same-size edit: old count={old:?}, record-error={}, actual count={actual}",
+        record.is_err()
+    );
+    fs::remove_dir_all(dir).unwrap();
+    assert!(
+        old.is_err(),
+        "metadata query silently succeeded on invalidated source"
+    );
+}
+
+#[test]
+fn remediation_ordered_error_semantics_across_all_query_and_opening_paths() {
+    use chessdb::metadata::{EcoCode, EcoRange};
+
+    let dir = temp_dir("ordered-error-all-paths");
+    // Record 0: undecodable WhiteElo, plays 1. d4 *
+    // Record 1: clean game, plays 1. e4 e5 1-0, ECO C65, WhiteElo 2500
+    // Record 2: undecodable EcoCode ("Z99"), plays 1. c4 *
+    let corpus = concat!(
+        "[Event \"BadElo\"]\n[ECO \"D00\"]\n[WhiteElo \"notanumber\"]\n[Result \"*\"]\n\n1. d4 *\n\n",
+        "[Event \"Clean\"]\n[ECO \"C65\"]\n[WhiteElo \"2500\"]\n[BlackElo \"2450\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n\n",
+        "[Event \"BadEco\"]\n[ECO \"Z99\"]\n[WhiteElo \"2200\"]\n[Result \"*\"]\n\n1. c4 *\n\n",
+    );
+    let p = dir.join("corpus.pgn");
+    let idx = default_sidecar_path(&p);
+    fs::write(&p, corpus.as_bytes()).unwrap();
+
+    let cancel = Cancel::default();
+    let mem = PgnDatabase::from_bytes_with_config(
+        corpus.as_bytes().to_vec(),
+        DriverIngestConfig::compact(),
+    )
+    .unwrap();
+
+    let e4_pos = ExactPosition::from_board(&board_after(&["e4"]));
+    let d4_pos = ExactPosition::from_board(&board_after(&["d4"]));
+    let e_welo = Expr::atom(RecordAtom::Metadata(MetadataAtom::Rating {
+        side: PlayerSide::White,
+        kind: RatingKind::ELO,
+        min: Some(2000),
+        max: None,
+    }));
+    let e_eco_range = Expr::atom(RecordAtom::Metadata(MetadataAtom::EcoRange(EcoRange {
+        from: "A00".parse::<EcoCode>().unwrap(),
+        to: "E99".parse::<EcoCode>().unwrap(),
+    })));
+    let e_eco_c65 = Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "C65".into(),
+    }));
+    let e_pos_e4 = Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(
+            Expr::atom(BoardAtom::Exact(e4_pos.clone())),
+            Window::new(1, 2, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap(),
+        )
+        .unwrap(),
+    ));
+    let e_pos_d4 = Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(
+            Expr::atom(BoardAtom::Exact(d4_pos)),
+            Window::new(1, 2, 1, MoveNumbering::Fen, VariationScope::Mainline).unwrap(),
+        )
+        .unwrap(),
+    ));
+
+    let query_cases: Vec<(&str, Query)> = vec![
+        (
+            "rating_and_absent_pos",
+            Query::new(e_welo.clone().and(e_pos_e4.clone())),
+        ),
+        (
+            "absent_pos_and_rating",
+            Query::new(e_pos_e4.clone().and(e_welo.clone())),
+        ),
+        (
+            "present_pos_and_rating",
+            Query::new(e_pos_d4.clone().and(e_welo.clone())),
+        ),
+        (
+            "eco_range_and_pos_e4",
+            Query::new(e_eco_range.clone().and(e_pos_e4.clone())),
+        ),
+        (
+            "pos_e4_and_eco_range",
+            Query::new(e_pos_e4.clone().and(e_eco_range.clone())),
+        ),
+        (
+            "eco_c65_shortcircuits_rating",
+            Query::new(e_eco_c65.clone().and(e_welo.clone()).and(e_pos_e4.clone())),
+        ),
+        (
+            "rating_or_eco_c65",
+            Query::new(e_welo.clone().or(e_eco_c65.clone())),
+        ),
+        (
+            "eco_c65_or_rating",
+            Query::new(e_eco_c65.clone().or(e_welo.clone())),
+        ),
+        (
+            "sorted_white_elo_desc_true",
+            Query::new(Expr::True).with_sort(Sort::WhiteEloDescending),
+        ),
+    ];
+
+    let req_with_total = PageRequest::new(10).unwrap().with_total();
+    let req_limit_1 = PageRequest::new(1).unwrap();
+
+    for max_position_plies in [0, 20] {
+        let cfg = DiskIndexConfig {
+            max_position_plies,
+            ..DiskIndexConfig::default()
+        };
+        build_disk_index(&p, &idx, &cfg, &cancel).unwrap();
+        let disk =
+            DiskIndexedPgnDatabase::open(&p, &idx, ReplayConfig::compact(), &cancel).unwrap();
+
+        for (label, q) in &query_cases {
+            // 1. SearchCount
+            let mc = mem.read(&cancel, |s| SearchCount::query_count(s, q));
+            let dc = disk.read(&cancel, |s| SearchCount::query_count(s, q));
+            assert_eq!(
+                format!("{dc:?}"),
+                format!("{mc:?}"),
+                "count mismatch (max={max_position_plies}, {label})"
+            );
+
+            // 2. QueryPages (both with_total and limit=1)
+            for (rname, req) in [("total", &req_with_total), ("lim1", &req_limit_1)] {
+                let mp = mem.read(&cancel, |s| {
+                    QueryPages::page(s, q, req, Cancellation::default())
+                });
+                let dp = disk.read(&cancel, |s| {
+                    QueryPages::page(s, q, req, Cancellation::default())
+                });
+                assert_eq!(
+                    format!(
+                        "{:?}",
+                        dp.as_ref()
+                            .map(|v| (&v.ids, v.exact_total, v.next.is_some()))
+                    ),
+                    format!(
+                        "{:?}",
+                        mp.as_ref()
+                            .map(|v| (&v.ids, v.exact_total, v.next.is_some()))
+                    ),
+                    "page/{rname} mismatch (max={max_position_plies}, {label})"
+                );
+            }
+
+            // 3. QueryWitnesses for every record ID
+            for gid in 0..3u64 {
+                let mw = mem.read(&cancel, |s| {
+                    QueryWitnesses::record_witnesses(s, GameId(gid), q, Cancellation::default())
+                });
+                let dw = disk.read(&cancel, |s| {
+                    QueryWitnesses::record_witnesses(s, GameId(gid), q, Cancellation::default())
+                });
+                assert_eq!(
+                    format!("{dw:?}"),
+                    format!("{mw:?}"),
+                    "witness gid={gid} mismatch (max={max_position_plies}, {label})"
+                );
+            }
+        }
+
+        // 4. OpeningStatistics / OpeningRows / OpeningCount / PreparedOpeningExplorer
+        for (olabel, oq) in [
+            ("opening_rating", Query::new(e_welo.clone())),
+            ("opening_eco_range", Query::new(e_eco_range.clone())),
+            ("opening_true", Query::new(Expr::True)),
+            ("opening_eco_c65", Query::new(e_eco_c65.clone())),
+        ] {
+            let m_st = mem.read(&cancel, |s| {
+                OpeningStatisticsTrait::opening_statistics(s, &oq, &e4_pos)
+            });
+            let d_st = disk.read(&cancel, |s| {
+                OpeningStatisticsTrait::opening_statistics(s, &oq, &e4_pos)
+            });
+            assert_eq!(
+                format!("{:?}", d_st.as_ref().map(|v| (&v.continuations, v.total))),
+                format!("{:?}", m_st.as_ref().map(|v| (&v.continuations, v.total))),
+                "opening_statistics mismatch (max={max_position_plies}, {olabel})"
+            );
+
+            let m_rw = mem.read(&cancel, |s| {
+                OpeningRowsTrait::opening_rows(s, &oq, &e4_pos, &req_with_total)
+            });
+            let d_rw = disk.read(&cancel, |s| {
+                OpeningRowsTrait::opening_rows(s, &oq, &e4_pos, &req_with_total)
+            });
+            assert_eq!(
+                format!(
+                    "{:?}",
+                    d_rw.as_ref()
+                        .map(|v| (&v.rows, v.page.exact_total, v.page.next.is_some()))
+                ),
+                format!(
+                    "{:?}",
+                    m_rw.as_ref()
+                        .map(|v| (&v.rows, v.page.exact_total, v.page.next.is_some()))
+                ),
+                "opening_rows mismatch (max={max_position_plies}, {olabel})"
+            );
+
+            let m_cnt = mem.read(&cancel, |s| OpeningCount::opening_count(s, &oq, &e4_pos));
+            let d_cnt = disk.read(&cancel, |s| OpeningCount::opening_count(s, &oq, &e4_pos));
+            assert_eq!(
+                format!("{d_cnt:?}"),
+                format!("{m_cnt:?}"),
+                "opening_count mismatch (max={max_position_plies}, {olabel})"
+            );
+
+            let m_prep = mem.read(&cancel, |s| {
+                let pr = PreparedOpeningExplorer::prepare_opening(
+                    s,
+                    &oq,
+                    &e4_pos,
+                    OpeningPreparationLimits::default(),
+                )?;
+                s.prepared_opening_count(&pr)
+            });
+            let d_prep = disk.read(&cancel, |s| {
+                let pr = PreparedOpeningExplorer::prepare_opening(
+                    s,
+                    &oq,
+                    &e4_pos,
+                    OpeningPreparationLimits::default(),
+                )?;
+                s.prepared_opening_count(&pr)
+            });
+            assert_eq!(
+                format!("{d_prep:?}"),
+                format!("{m_prep:?}"),
+                "prepare_opening mismatch (max={max_position_plies}, {olabel})"
+            );
+        }
+    }
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn remediation_source_invalidation_across_all_public_paths_and_active_sessions() {
+    let dir = temp_dir("invalidation-all-paths");
+    let p = dir.join("source.pgn");
+    let idx = default_sidecar_path(&p);
+    let orig = b"[Event \"S\"]\n[ECO \"A00\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n";
+    fs::write(&p, orig).unwrap();
+
+    let cfg = DiskIndexConfig {
+        hot_tree_threshold: 1,
+        ..DiskIndexConfig::default()
+    };
+    let cancel = Cancel::default();
+    let e4_pos = ExactPosition::from_board(&board_after(&["e4"]));
+    let q_eco = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "A00".into(),
+    })));
+    let req = PageRequest::new(10).unwrap().with_total();
+
+    let assert_all_paths_err = |db: &DiskIndexedPgnDatabase, label: &str| {
+        assert!(
+            db.read(&cancel, |s| SearchCount::query_count(s, &q_eco))
+                .is_err(),
+            "{label}: query_count must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| QueryPages::page(
+                s,
+                &q_eco,
+                &req,
+                Cancellation::default()
+            ))
+            .is_err(),
+            "{label}: page must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| s.browse(Eligibility::Games, &req))
+                .is_err(),
+            "{label}: browse must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| s.read_record(GameId(0), &mut ()))
+                .is_err(),
+            "{label}: read_record must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| QueryWitnesses::record_witnesses(
+                s,
+                GameId(0),
+                &q_eco,
+                Cancellation::default()
+            ))
+            .is_err(),
+            "{label}: record_witnesses must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| OpeningStatisticsTrait::opening_statistics(
+                s, &q_eco, &e4_pos
+            ))
+            .is_err(),
+            "{label}: opening_statistics must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| OpeningRowsTrait::opening_rows(
+                s, &q_eco, &e4_pos, &req
+            ))
+            .is_err(),
+            "{label}: opening_rows must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| OpeningCount::opening_count(s, &q_eco, &e4_pos))
+                .is_err(),
+            "{label}: opening_count must fail"
+        );
+        assert!(
+            db.read(&cancel, |s| PreparedOpeningExplorer::prepare_opening(
+                s,
+                &q_eco,
+                &e4_pos,
+                OpeningPreparationLimits::default()
+            ))
+            .is_err(),
+            "{label}: prepare_opening must fail"
+        );
+        assert!(
+            db.lookup_hot_tree(&e4_pos).is_err(),
+            "{label}: lookup_hot_tree must fail"
+        );
+    };
+
+    // 1. Same-size in-place edit (A00 -> B00) invalidates EVERY public path
+    let (db, _) = DiskIndexedPgnDatabase::open_or_build(&p, &idx, &cfg, &cancel).unwrap();
+    assert!(db.lookup_hot_tree(&e4_pos).unwrap().is_some());
+    {
+        let mut f = OpenOptions::new().write(true).open(&p).unwrap();
+        let off = orig.windows(3).position(|w| w == b"A00").unwrap();
+        f.seek(SeekFrom::Start(off as u64)).unwrap();
+        f.write_all(b"B").unwrap();
+        f.sync_all().unwrap();
+    }
+    assert_all_paths_err(&db, "same-size-edit");
+    // Atomic rebuild via open_or_build recovers cleanly without touching the source
+    let expected_b00 = fs::read(&p).unwrap();
+    let (rebuilt, built) = DiskIndexedPgnDatabase::open_or_build(&p, &idx, &cfg, &cancel).unwrap();
+    assert!(built.is_some());
+    assert_eq!(fs::read(&p).unwrap(), expected_b00);
+    assert_eq!(
+        rebuilt
+            .read(&cancel, |s| SearchCount::query_count(s, &q_eco))
+            .unwrap(),
+        0
+    );
+
+    // 2. Extension (appending a second game in-place) invalidates EVERY public path
+    fs::write(&p, orig).unwrap();
+    let (db_ext, _) = DiskIndexedPgnDatabase::open_or_build(&p, &idx, &cfg, &cancel).unwrap();
+    {
+        let mut f = OpenOptions::new().append(true).open(&p).unwrap();
+        f.write_all(b"\n[Event \"S2\"]\n[ECO \"C00\"]\n[Result \"*\"]\n\n1. d4 *\n")
+            .unwrap();
+        f.sync_all().unwrap();
+    }
+    assert_all_paths_err(&db_ext, "extension");
+
+    // 3. Truncation in-place invalidates EVERY public path
+    fs::write(&p, orig).unwrap();
+    let (db_trunc, _) = DiskIndexedPgnDatabase::open_or_build(&p, &idx, &cfg, &cancel).unwrap();
+    {
+        let f = OpenOptions::new().write(true).open(&p).unwrap();
+        f.set_len(12).unwrap();
+        f.sync_all().unwrap();
+    }
+    assert_all_paths_err(&db_trunc, "truncation");
+
+    // 4. Mid-session same-size in-place edit inside an ACTIVE `db.read(|s| ...)` session!
+    fs::write(&p, orig).unwrap();
+    let (db_mid, _) = DiskIndexedPgnDatabase::open_or_build(&p, &idx, &cfg, &cancel).unwrap();
+    let mid_res = db_mid.read(&cancel, |s| {
+        let first = SearchCount::query_count(s, &q_eco)?;
+        assert_eq!(first, 1);
+        let prep = PreparedOpeningExplorer::prepare_opening(
+            s,
+            &q_eco,
+            &e4_pos,
+            OpeningPreparationLimits::default(),
+        )?;
+        assert_eq!(s.prepared_opening_count(&prep)?, 1);
+
+        // Mutate source in-place while the session & prepared handle are live
+        let mut f = OpenOptions::new().write(true).open(&p).unwrap();
+        let off = orig.windows(3).position(|w| w == b"A00").unwrap();
+        f.seek(SeekFrom::Start(off as u64)).unwrap();
+        f.write_all(b"B").unwrap();
+        f.sync_all().unwrap();
+
+        // Subsequent queries in the SAME active session MUST fail closed!
+        assert!(SearchCount::query_count(s, &q_eco).is_err());
+        assert!(s.browse(Eligibility::Games, &req).is_err());
+        assert!(s.prepared_opening_count(&prep).is_err());
+        assert!(s.prepared_opening_statistics(&prep).is_err());
+        assert!(
+            s.prepared_opening_rows(&prep, &q_eco, &e4_pos, &req)
+                .is_err()
+        );
+        Ok(())
+    });
+    assert!(
+        mid_res.is_err(),
+        "read() exit check must also reject mid-session mutation"
+    );
+
+    // 5. Large-file (>512 KiB, Sampled seal path) same-size in-place edit is also caught!
+    let large_pgn = dir.join("large.pgn");
+    let large_idx = default_sidecar_path(&large_pgn);
+    let large_bytes = build_fixture_pgn(2_400); // ~680 KiB (> 512 KiB INLINE_VERIFY_MAX_BYTES)
+    assert!(large_bytes.len() > 512 * 1024);
+    fs::write(&large_pgn, &large_bytes).unwrap();
+    let (db_large, _) =
+        DiskIndexedPgnDatabase::open_or_build(&large_pgn, &large_idx, &cfg, &cancel).unwrap();
+    let q_c65 = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "C65".into(),
+    })));
+    assert_eq!(
+        db_large
+            .read(&cancel, |s| SearchCount::query_count(s, &q_c65))
+            .unwrap(),
+        600
+    );
+    {
+        // Mutate an interior byte far from head/mid/tail windows (around 25% offset)
+        let quarter = large_bytes.len() / 4;
+        let off = quarter
+            + large_bytes[quarter..]
+                .windows(3)
+                .position(|w| w == b"C65")
+                .unwrap();
+        let mut f = OpenOptions::new().write(true).open(&large_pgn).unwrap();
+        f.seek(SeekFrom::Start(off as u64)).unwrap();
+        f.write_all(b"D").unwrap();
+        f.sync_all().unwrap();
+    }
+    assert!(
+        db_large
+            .read(&cancel, |s| SearchCount::query_count(s, &q_c65))
+            .is_err(),
+        "same-size edit on >512 KiB file must invalidate metadata-only query"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}

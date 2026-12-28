@@ -42,7 +42,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 | --- | --- |
 | **Complete shared PGN interchange (`0.3.0`)** | Full `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}` for `--`/`Z0`), branch-local move-indicator validation (`MoveIndicatorPolicy`), `AttachmentPoint::BeforeMove`, and streaming `read_pgn_games` / `write_pgn_game` over `chessdb::record::Game`. |
 | **Checked native PGN emission (`0.2.0` + `0.3.0`)** | Zero-allocation hot-path writer (`NativePgnWriter`), fused mainline + zero-replay branch pivot, and checked tag APIs (`CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`) with atomic rollback. |
-| **Bounded-RAM disk-indexed PGN queries (`0.3.0`)** | Optional, disposable, SHA-256-verified `PVIDX002` sidecar index (`DiskIndexedPgnDatabase`, `build_disk_index`) over the original immutable `.pgn`, with pinned file descriptors, end-to-end payload integrity, exact ChessDB three-valued logic, and `44.4 MiB` peak RSS at 1M games. |
+| **Bounded-RAM disk-indexed PGN queries (`0.3.0`)** | Optional, disposable, SHA-256-verified `PVIDX002` sidecar index (`DiskIndexedPgnDatabase`, `build_disk_index`) over the original immutable `.pgn`, with pinned file descriptors, end-to-end payload integrity, consistent source invalidation, exact ChessDB three-valued + ordered-error semantics, and `43.3 MiB` peak RSS at 1M games. |
 | **Fast PGN processing & compressed streaming** | Single-pass record scanning, `split_game_ranges`, tag extraction, seven structural counters, legal Standard/Chess960 replay, and bounded streaming over raw PGN, gzip (`flate2` pure-Rust), and Zstandard (`ruzstd`) qualified up to 10M games. |
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
@@ -54,9 +54,9 @@ Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, 7 alternating interle
 extended `u16` NAGs, and `--` analysis null moves with **100% exact `chessdb::record::Game` equality**
 against PlyByte's private PGN parser (`plybyte-core`):
 
-- **Streaming read (`read_pgn_games`):** `170.65 ms` vs. `490.71 ms` (**2.88× faster**).
-- **Resident byte-slice read (`read_pgn_games_bytes`):** `156.82 ms` vs. `490.71 ms` (**3.13× faster**).
-- **Canonical write (`write_pgn_game`):** `124.05 ms` vs. `287.30 ms` (**2.32× faster**).
+- **Streaming read (`read_pgn_games`):** `201.00 ms` vs. `579.57 ms` (**2.88× faster**).
+- **Resident byte-slice read (`read_pgn_games_bytes`):** `188.19 ms` vs. `579.57 ms` (**3.08× faster**).
+- **Canonical write (`write_pgn_game`):** `155.99 ms` vs. `348.17 ms` (**2.23× faster**).
 
 ## Performance: disk-backed `PVIDX002` sidecar vs. resident `PgnDatabase` (1M games)
 
@@ -66,21 +66,23 @@ parity** across counts, page IDs, and sorted pages:
 
 | Workload (1M games) | `DiskIndexedPgnDatabase` (`PVIDX002`) | Resident `PgnDatabase` | Delta / Tradeoff |
 | --- | ---: | ---: | --- |
-| **Peak RSS (HWM)** | **`44.4 MiB`** | `2,395.9 MiB` | **54.0× less RAM** |
-| **Build / Ingest** | `8.16 s` (`147.1 MiB` sidecar, `145.1 MiB` scratch, 13 runs) | `3.58 s` | Disposable `0.59×` PGN sidecar |
-| **Verified `open()`** | `2,484.9 ms` (`222.3 ms` at 100K) | — | Full payload SHA-256 + structural scan + source SHA-256 (`+980 ms` vs. unverified payload) |
-| **Selective exact position** (ply 16 Marshall, 1,000 hits) | **`12.26 ms`** warm / `12.18 ms` cold | `864.43 ms` | **70.5× faster** |
-| **Sorted combined page** (`ECO+Year+Elo`, `WhiteEloDesc`, 48,683 hits) | **`48.08 ms`** warm / `44.59 ms` cold | `160.52 ms` | **3.34× faster** |
-| **3VL negated ECO count** (`NOT(ECO=C65)`, 700,000 hits, 50K Unknown) | **`38.95 ms`** warm / `39.99 ms` cold | `121.10 ms` | **3.11× faster** |
-| **ECO exact count** (250,000 hits) | **`36.88 ms`** warm / `36.01 ms` cold | `64.21 ms` | **1.74× faster** |
-| **Browse** (`Eligibility::Games`, page 25 + exact total) | **`47.40 ms`** warm / `46.35 ms` cold | `66.82 ms` | **1.41× faster** |
-| **Combined predicate page** (48,683 hits) | **`45.22 ms`** warm / `42.97 ms` cold | `47.07 ms` | **1.04× faster** |
-| **Hot opening tree lookup** (`e4`) | **`0.01 ms`** | — | Verified binary search over pinned handle |
-| **Folded player exact count** (`White="w_42"`, 1,003 hits) | `58.83 ms` warm / `44.44 ms` cold | `0.52 ms` | **Tradeoff:** scans 80-byte record entries to keep `44.4 MiB` RSS |
+| **Peak RSS (HWM)** | **`43.3 MiB`** | `2,395.5 MiB` | **55.3× less RAM** |
+| **Build / Ingest** | `8.89 s` (`147.1 MiB` sidecar, `145.1 MiB` scratch, 13 runs) | `3.88 s` | Disposable `0.59×` PGN sidecar |
+| **Verified `open()`** | `2,598.4 ms` (`267.9 ms` at 100K) | — | Full payload SHA-256 + structural scan + source SHA-256 + bounded seal |
+| **Selective exact position** (ply 16 Marshall, 1,000 hits) | **`18.24 ms`** warm / `19.19 ms` cold | `993.44 ms` | **54.5× faster** |
+| **Sorted combined page** (`ECO+Year+Elo`, `WhiteEloDesc`, 48,683 hits) | **`50.08 ms`** warm / `42.68 ms` cold | `180.60 ms` | **3.61× faster** |
+| **3VL negated ECO count** (`NOT(ECO=C65)`, 700,000 hits, 50K Unknown) | **`49.00 ms`** warm / `39.82 ms` cold | `116.14 ms` | **2.37× faster** |
+| **ECO exact count** (250,000 hits) | **`40.83 ms`** warm / `38.44 ms` cold | `64.34 ms` | **1.58× faster** |
+| **Browse** (`Eligibility::Games`, page 25 + exact total) | **`61.06 ms`** warm / `47.43 ms` cold | `68.31 ms` | **1.12× faster** |
+| **Combined predicate page** (48,683 hits) | `64.06 ms` warm / `42.73 ms` cold | `42.75 ms` | Parity cold; bounded RAM |
+| **Hot opening tree lookup** (`e4`) | **`0.02 ms`** | — | Verified binary search + pinned source stamp/window check |
+| **Folded player exact count** (`White="w_42"`, 1,003 hits) | `57.12 ms` warm / `51.42 ms` cold | `0.51 ms` | **Tradeoff:** scans 80-byte record entries to keep `43.3 MiB` RSS |
 
-**Disclosed sidecar tradeoffs:**
-- `DiskIndexedPgnDatabase::open` verifies the full sidecar payload SHA-256, structural offsets/counts/bounds, `ReplayConfig` fingerprint, and source `.pgn` SHA-256 on pinned file handles (`222.3 ms` at 100K; `2,484.9 ms` at 1M).
-- Unindexed text lookups (such as folded exact player name at `58.83 ms` vs. `0.52 ms` resident) and dense `opening_statistics` scans that verify per-candidate `.pgn` slices trade query latency for `54×` lower peak RAM.
+**Immutable-source contract & disclosed sidecar tradeoffs:**
+- `DiskIndexedPgnDatabase` requires an immutable source `.pgn` file while open; atomic path replacement (`rename`) preserves an already-opened handle on its pinned original inode, while in-place edits, truncation, or extension of the pinned file are rejected fail-closed.
+- `open()` verifies the full sidecar payload SHA-256, structural offsets/counts/bounds, `ReplayConfig` fingerprint, and full source `.pgn` SHA-256 on pinned `Arc<File>` handles (`267.9 ms` at 100K; `2,598.4 ms` at 1M).
+- Before and after every read/query/browse/witness/opening/hot-tree operation, `verify_pinned_integrity()` checks pinned OS metadata (`len`, `mtime`, and Unix `ctime` when `nlink` is unchanged) plus a bounded content seal: full 4-lane fast hash for sources `<= 512 KiB` (and `<= 4 MiB` within a 50 ms coarse timer-tick window), or a 12 KiB head/mid/tail window probe for larger files, alongside per-record `.pgn` slice hashes on every record read. Large multi-hundred-MiB `.pgn` files are deliberately **not** full-hashed on every metadata-only query: a hypothetical same-inode, same-size interior write that explicitly preserves OS timestamps outside the head/mid/tail windows on a `> 4 MiB` file is detected on record read or reopen rather than on metadata-only scan.
+- Unindexed text lookups (such as folded exact player name at `57.12 ms` vs. `0.51 ms` resident) and dense `opening_statistics` scans trade latency for `55×` lower peak RAM.
 - The `PVIDX002` format is disposable and rebuildable via `open_or_build`; the original `.pgn` remains the sole authoritative durable source.
 
 ## Performance: native PGN emission (`0.2.0` + `0.3.0`)
@@ -118,8 +120,8 @@ Higher is better.
 | Resident-input legal replay, four workers (`P8`) | `pgn-reader + shakmaty` (1w) | **3.18×** | **4.32×** |
 
 **Disclosed tradeoffs (no universal superiority claim):** PgnVault's pure skip-only scanner (`P0 file`
-and `P0 resident`) is slower than `pgn-reader` at 1M games on both architectures (`0.82× / 0.87×` on
-x86-64; `0.94× / 1.04×` on ARM64 in the `0.3.0` hosted matrix) — the same 4 pure-skip tradeoffs
+and `P0 resident`) is slower than `pgn-reader` at 1M games on both architectures (`0.81× / 0.83×` on
+x86-64; `0.83× / 0.93×` on ARM64 in the `0.3.0` hosted matrix) — the same 4 pure-skip tradeoffs
 disclosed since `0.1.0`. Mainline move counts and canonical `moves2` digests match across legal-replay
 comparators; no complete-record equivalence is inferred from mainline digests alone.
 
@@ -132,7 +134,7 @@ Streaming, resident database, and disk-indexed query envelopes are qualified and
   - `CertifiedGzipReader` / `CertifiedZstdReader`: `60.24 s` (`166k/s`) / `57.91 s` (`173k/s`), `~3.0 MiB` overhead (`0` errors).
   - `visit_pgn_reader` (legal replay, `671.7M` plies): `52.15 s` (`192k/s`), `~3.7 MiB` overhead (`0` errors).
   - `NativePgnWriter` (fused emission, `640M` plies / `5.80 GB`): `15.02 s` (`666k/s`), `32 B` writer capacity (`0` hot-path heap allocations).
-- **1M-game disk-backed `DiskIndexedPgnDatabase` (`pgnvault-driver`, `PVIDX002`):** qualified at **100K and 1M games** (`44.4 MiB` peak RSS at 1M, `147.1 MiB` sidecar, `145.1 MiB` merge scratch, full end-to-end SHA-256 verification and exact 3VL parity). **10M-game disk-index qualification is explicitly deferred** to a subsequent qualification milestone on a host with sufficient disk headroom (`~10+ GiB` for a 10M `.pgn` + sidecar + merge scratch); it was **not** executed in `0.3.0`.
+- **1M-game disk-backed `DiskIndexedPgnDatabase` (`pgnvault-driver`, `PVIDX002`):** qualified at **100K and 1M games** (`43.3 MiB` peak RSS at 1M, `147.1 MiB` sidecar, `145.1 MiB` merge scratch, full end-to-end SHA-256 verification and exact 3VL + ordered-error parity). **10M-game disk-index qualification is explicitly deferred** to a subsequent qualification milestone on a host with sufficient disk headroom (`~10+ GiB` for a 10M `.pgn` + sidecar + merge scratch); it was **not** executed in `0.3.0`.
 - **1M-game resident `PgnDatabase` (`pgnvault-driver`):** qualified at **1M games** (`~2.4 GiB` compact / `~5.3 GiB` full ingest + edit + export + reopen on 16 GiB hosted runners).
 
 See [docs/qualification/RELEASE-QUALIFICATION-0.3.0-RECEIPT.md](docs/qualification/RELEASE-QUALIFICATION-0.3.0-RECEIPT.md)
@@ -231,9 +233,9 @@ adjacent workspace. `DiskIndexedPgnDatabase` is read-only and never modifies the
 
 - Legal replay, canonical streaming, and deterministic parallel execution verified on 1M games on
   x86-64 and ARM64, plus 100k regression, dense/messy/Chess960 fixtures, and 10M bounded streaming.
-- End-to-end `PVIDX002` payload SHA-256, pinned file-descriptor snapshot isolation, per-chunk tamper
-  seals, and exhaustive ChessDB three-valued Boolean parity (`Yes`/`No`/`Unknown` + undecodable fact
-  error propagation) verified against resident `PgnDatabase`.
+- End-to-end `PVIDX002` payload SHA-256, pinned file-descriptor snapshot isolation, consistent
+  pre/post-operation source invalidation, per-chunk tamper seals, and exhaustive ChessDB three-valued
+  Boolean + ordered-error parity verified against resident `PgnDatabase`.
 - Byte-exact passthrough, canonical Edwards 1994 export, and ChessBase-compatible native emission
   are strictly separated contracts.
 - Explicit resource limits and strict/tolerant parsing. Unsupported values are rejected rather than

@@ -86,6 +86,14 @@ const RECORD_CHUNK_LEN: usize = 128;
 const BLOCK_DIR_CHUNK_LEN: usize = 1024;
 const TREE_CHUNK_LEN: usize = 1024;
 const END_MOVE_WORD: u16 = 0xFFFF;
+/// Files at or below 512 KiB undergo full fast-hash verification on their pinned handle
+/// before/after every operation, deterministically catching even same-timer-tick same-size
+/// in-place edits. Larger files combine pinned OS metadata (`len`, `mtime`, and Unix `ctime`
+/// when `nlink` is unchanged) with bounded head/mid/tail window probes and per-slice seals.
+const INLINE_VERIFY_MAX_BYTES: u64 = 512 * 1024;
+/// Upper bound for coarse-clock ambiguity fallback when a file's mtime is within 50 ms of now.
+const COARSE_CLOCK_VERIFY_MAX_BYTES: u64 = 4 * 1024 * 1024;
+const SAMPLE_WINDOW_BYTES: usize = 4096;
 
 const FLAG_HAS_COMMENTS: u32 = 1 << 3;
 const FLAG_HAS_NAGS: u32 = 1 << 4;
@@ -318,6 +326,144 @@ fn sync_parent_dir(path: &Path) {
     }
 }
 
+/// OS metadata stamp captured from an already-opened pinned `File` descriptor (`fstat` on Unix,
+/// `GetFileInformationByHandle` on Windows). Never re-opens by path, so atomic path replacement
+/// preserves the pinned original inode while in-place edits, truncation, or extension are detected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileStamp {
+    len: u64,
+    mtime_secs: i64,
+    mtime_nanos: u32,
+    #[cfg(unix)]
+    ctime_secs: i64,
+    #[cfg(unix)]
+    ctime_nanos: u32,
+    #[cfg(unix)]
+    nlink: u64,
+    #[cfg(unix)]
+    dev: u64,
+    #[cfg(unix)]
+    ino: u64,
+}
+
+impl FileStamp {
+    fn from_file(file: &File) -> io::Result<Self> {
+        let meta = file.metadata()?;
+        let len = meta.len();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            Ok(Self {
+                len,
+                mtime_secs: meta.mtime(),
+                mtime_nanos: meta.mtime_nsec() as u32,
+                ctime_secs: meta.ctime(),
+                ctime_nanos: meta.ctime_nsec() as u32,
+                nlink: meta.nlink(),
+                dev: meta.dev(),
+                ino: meta.ino(),
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            let (mtime_secs, mtime_nanos) = match meta.modified() {
+                Ok(st) => match st.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(d) => (d.as_secs() as i64, d.subsec_nanos()),
+                    Err(e) => (
+                        -(e.duration().as_secs() as i64),
+                        e.duration().subsec_nanos(),
+                    ),
+                },
+                Err(_) => (0, 0),
+            };
+            Ok(Self {
+                len,
+                mtime_secs,
+                mtime_nanos,
+            })
+        }
+    }
+
+    /// Returns `true` if `current` is consistent with the pinned immutable snapshot captured at
+    /// `open()`. On Unix, atomic path replacement (`rename`) decrements `nlink` and updates
+    /// `ctime` without altering `len`, `mtime`, or inode contents; in-place writes preserve
+    /// `nlink` and advance `mtime` and `ctime`.
+    fn matches_immutable(&self, current: &Self) -> bool {
+        if self.len != current.len
+            || self.mtime_secs != current.mtime_secs
+            || self.mtime_nanos != current.mtime_nanos
+        {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            if self.dev != current.dev || self.ino != current.ino {
+                return false;
+            }
+            if self.nlink == current.nlink
+                && (self.ctime_secs != current.ctime_secs
+                    || self.ctime_nanos != current.ctime_nanos)
+            {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// True if `mtime` falls within a 50 ms coarse OS timer-tick window of wall-clock `now`.
+    fn within_coarse_clock_window(&self) -> bool {
+        let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+            return true;
+        };
+        let now_ns = (now.as_secs() as i128) * 1_000_000_000 + (now.subsec_nanos() as i128);
+        let mtime_ns = (self.mtime_secs as i128) * 1_000_000_000 + (self.mtime_nanos as i128);
+        (now_ns - mtime_ns).abs() <= 50_000_000
+    }
+}
+
+/// Bounded content seal for the pinned `.pgn` source file computed during `open()`'s single-pass
+/// SHA-256 verification without extra I/O.
+#[derive(Clone, Copy, Debug)]
+enum SourceContentSeal {
+    /// Exact 4-lane 64-bit hash over the full file (`len <= INLINE_VERIFY_MAX_BYTES`).
+    Full(u64),
+    /// Bounded 3-window probe (`head 4 KiB || mid 4 KiB || tail 4 KiB`) for larger files,
+    /// plus an optional full fast-hash when `len <= COARSE_CLOCK_VERIFY_MAX_BYTES`.
+    Sampled {
+        mid_offset: u64,
+        window_hash: u64,
+        coarse_full_hash: Option<u64>,
+    },
+}
+
+fn compute_sampled_window_hash(
+    file: &File,
+    len: u64,
+    mid_offset: u64,
+) -> Result<u64, DiskIndexError> {
+    let mut combined = [0u8; SAMPLE_WINDOW_BYTES * 3];
+    read_exact_at(file, 0, &mut combined[0..SAMPLE_WINDOW_BYTES])?;
+    read_exact_at(
+        file,
+        mid_offset,
+        &mut combined[SAMPLE_WINDOW_BYTES..SAMPLE_WINDOW_BYTES * 2],
+    )?;
+    read_exact_at(
+        file,
+        len - SAMPLE_WINDOW_BYTES as u64,
+        &mut combined[SAMPLE_WINDOW_BYTES * 2..SAMPLE_WINDOW_BYTES * 3],
+    )?;
+    Ok(fnv1a_64(&combined))
+}
+
+fn compute_full_fast_hash(file: &File, len: u64) -> Result<u64, DiskIndexError> {
+    let mut buf = vec![0u8; len as usize];
+    if len > 0 {
+        read_exact_at(file, 0, &mut buf)?;
+    }
+    Ok(fnv1a_64(&buf))
+}
+
 #[derive(Clone, Copy, Debug)]
 struct IndexHeader {
     format_version: u32,
@@ -338,6 +484,7 @@ struct IndexHeader {
     total_file_len: u64,
     max_record_bytes: u64,
     total_postings: u64,
+    non_exact_count: u64,
 }
 
 impl IndexHeader {
@@ -362,7 +509,8 @@ impl IndexHeader {
         buf[160..168].copy_from_slice(&self.total_file_len.to_le_bytes());
         buf[168..176].copy_from_slice(&self.max_record_bytes.to_le_bytes());
         buf[176..184].copy_from_slice(&self.total_postings.to_le_bytes());
-        // 184..224 reserved zero bytes
+        buf[184..192].copy_from_slice(&self.non_exact_count.to_le_bytes());
+        // 192..224 reserved zero bytes
         let hdr_sha = sha256_slice(&buf[0..224]);
         buf[224..256].copy_from_slice(&hdr_sha);
         buf
@@ -385,7 +533,7 @@ impl IndexHeader {
         if expected_hdr_sha != actual_hdr_sha {
             return Err(DiskIndexError::Corrupt("header SHA-256 mismatch".into()));
         }
-        if buf[184..224].iter().any(|&b| b != 0) {
+        if buf[192..224].iter().any(|&b| b != 0) {
             return Err(DiskIndexError::Corrupt(
                 "non-zero reserved header bytes".into(),
             ));
@@ -413,6 +561,7 @@ impl IndexHeader {
             total_file_len: u64::from_le_bytes(buf[160..168].try_into().unwrap()),
             max_record_bytes: u64::from_le_bytes(buf[168..176].try_into().unwrap()),
             total_postings: u64::from_le_bytes(buf[176..184].try_into().unwrap()),
+            non_exact_count: u64::from_le_bytes(buf[184..192].try_into().unwrap()),
         })
     }
 
@@ -483,6 +632,11 @@ impl IndexHeader {
         if self.custom_start_count > self.record_count {
             return Err(DiskIndexError::Corrupt(
                 "custom_start_count exceeds record_count".into(),
+            ));
+        }
+        if self.non_exact_count > self.record_count {
+            return Err(DiskIndexError::Corrupt(
+                "non_exact_count exceeds record_count".into(),
             ));
         }
         if self.max_record_bytes > max_allowed_record_bytes {
@@ -2175,6 +2329,9 @@ impl PgnVisitor for RecordIndexer<'_> {
                         self.eco[0] = b.len() as u8;
                         self.eco[1..1 + b.len()].copy_from_slice(b);
                         self.flags |= FLAG_HAS_ECO;
+                        if val.parse::<EcoCode>().is_err() {
+                            self.flags |= FLAG_HAS_NON_EXACT;
+                        }
                     } else {
                         self.eco = [0; 4];
                         self.flags |= FLAG_HAS_ECO;
@@ -2363,6 +2520,7 @@ fn build_disk_index_inner(
 
     let mut record_count = 0u64;
     let mut custom_start_count = 0u64;
+    let mut non_exact_count = 0u64;
     let mut max_record_bytes = 0u64;
     let mut parse_err: Option<DiskIndexError> = None;
 
@@ -2399,6 +2557,9 @@ fn build_disk_index_inner(
             let entry = indexer.finish(off, len as u32, slice_hash);
             if (entry.flags & FLAG_CUSTOM_START) != 0 {
                 custom_start_count += 1;
+            }
+            if (entry.flags & FLAG_HAS_NON_EXACT) != 0 {
+                non_exact_count += 1;
             }
             if let Err(e) = rec_writer.write_all(&entry.encode()) {
                 parse_err = Some(e.into());
@@ -2670,6 +2831,7 @@ fn build_disk_index_inner(
         total_file_len,
         max_record_bytes,
         total_postings,
+        non_exact_count,
     };
     raw_file.seek(SeekFrom::Start(0))?;
     raw_file.write_all(&header.encode())?;
@@ -2919,6 +3081,9 @@ pub struct DiskIndexedPgnDatabase {
     sidecar_path: PathBuf,
     pgn_file: Arc<File>,
     sidecar_file: Arc<File>,
+    pgn_stamp: FileStamp,
+    sidecar_stamp: FileStamp,
+    source_seal: SourceContentSeal,
     header: IndexHeader,
     seals: Arc<SidecarIntegritySeals>,
     snapshot: Snapshot,
@@ -2978,9 +3143,12 @@ impl DiskIndexedPgnDatabase {
             replay_config.parse_options.budget.max_working_memory_bytes as u64,
         )?;
 
+        let sidecar_stamp_before = FileStamp::from_file(&sidecar_file)?;
+
         // Open and verify source PGN on its pinned handle (zero TOCTOU)
         let pgn_file = File::open(&pgn_path)?;
-        let actual_len = pgn_file.metadata()?.len();
+        let pgn_stamp_before = FileStamp::from_file(&pgn_file)?;
+        let actual_len = pgn_stamp_before.len;
         if actual_len != header.source_len {
             return Err(DiskIndexError::StaleSource {
                 expected_len: header.source_len,
@@ -3000,16 +3168,40 @@ impl DiskIndexedPgnDatabase {
             });
         }
 
-        // Re-check file lengths on pinned handles to catch concurrent in-place truncation during open
-        if sidecar_file.metadata()?.len() != header.total_file_len {
+        // Build bounded source content seal for runtime same-size mutation detection
+        let source_seal = if actual_len <= INLINE_VERIFY_MAX_BYTES {
+            SourceContentSeal::Full(compute_full_fast_hash(&pgn_file, actual_len)?)
+        } else {
+            let mid_offset = (actual_len - SAMPLE_WINDOW_BYTES as u64) / 2;
+            let window_hash = compute_sampled_window_hash(&pgn_file, actual_len, mid_offset)?;
+            let coarse_full_hash = if actual_len <= COARSE_CLOCK_VERIFY_MAX_BYTES {
+                Some(compute_full_fast_hash(&pgn_file, actual_len)?)
+            } else {
+                None
+            };
+            SourceContentSeal::Sampled {
+                mid_offset,
+                window_hash,
+                coarse_full_hash,
+            }
+        };
+
+        // Re-check pinned file stamps to catch concurrent in-place edits or truncation during open
+        let sidecar_stamp_after = FileStamp::from_file(&sidecar_file)?;
+        if !sidecar_stamp_before.matches_immutable(&sidecar_stamp_after)
+            || sidecar_stamp_after.len != header.total_file_len
+        {
             return Err(DiskIndexError::Corrupt(
-                "sidecar file length changed during open".into(),
+                "sidecar file mutated during open".into(),
             ));
         }
-        if pgn_file.metadata()?.len() != header.source_len {
+        let pgn_stamp_after = FileStamp::from_file(&pgn_file)?;
+        if !pgn_stamp_before.matches_immutable(&pgn_stamp_after)
+            || pgn_stamp_after.len != header.source_len
+        {
             return Err(DiskIndexError::StaleSource {
                 expected_len: header.source_len,
-                actual_len: pgn_file.metadata()?.len(),
+                actual_len: pgn_stamp_after.len,
             });
         }
 
@@ -3025,6 +3217,9 @@ impl DiskIndexedPgnDatabase {
             sidecar_path,
             pgn_file: Arc::new(pgn_file),
             sidecar_file: Arc::new(sidecar_file),
+            pgn_stamp: pgn_stamp_after,
+            sidecar_stamp: sidecar_stamp_after,
+            source_seal,
             header,
             seals: Arc::new(seals),
             snapshot,
@@ -3092,20 +3287,65 @@ impl DiskIndexedPgnDatabase {
         self.header.payload_sha256
     }
 
-    fn verify_pinned_lengths(&self) -> Result<(), DiskIndexError> {
-        let sc_len = self.sidecar_file.metadata()?.len();
-        if sc_len != self.header.total_file_len {
+    /// Verify that neither the pinned sidecar descriptor nor the pinned source `.pgn`
+    /// descriptor was mutated, truncated, or extended in place since `open()`.
+    ///
+    /// Preserves pinned-handle isolation under atomic path replacement (`rename`), because
+    /// all checks operate exclusively on the pinned `Arc<File>` descriptors (zero path re-opens).
+    fn verify_pinned_integrity(&self) -> Result<(), DiskIndexError> {
+        let cur_sc = FileStamp::from_file(&self.sidecar_file)?;
+        if !self.sidecar_stamp.matches_immutable(&cur_sc) {
             return Err(DiskIndexError::Corrupt(format!(
-                "pinned sidecar length changed (expected {}, got {sc_len})",
-                self.header.total_file_len
+                "pinned sidecar modified or truncated after open (expected len {}, got {})",
+                self.header.total_file_len, cur_sc.len
             )));
         }
-        let pgn_len = self.pgn_file.metadata()?.len();
-        if pgn_len != self.header.source_len {
+        let cur_pgn = FileStamp::from_file(&self.pgn_file)?;
+        if !self.pgn_stamp.matches_immutable(&cur_pgn) {
             return Err(DiskIndexError::StaleSource {
                 expected_len: self.header.source_len,
-                actual_len: pgn_len,
+                actual_len: cur_pgn.len,
             });
+        }
+        match self.source_seal {
+            SourceContentSeal::Full(expected_hash) => {
+                let actual_hash = compute_full_fast_hash(&self.pgn_file, self.header.source_len)?;
+                if actual_hash != expected_hash {
+                    return Err(DiskIndexError::StaleSource {
+                        expected_len: self.header.source_len,
+                        actual_len: cur_pgn.len,
+                    });
+                }
+            }
+            SourceContentSeal::Sampled {
+                mid_offset,
+                window_hash,
+                coarse_full_hash,
+            } => {
+                let actual_win = compute_sampled_window_hash(
+                    &self.pgn_file,
+                    self.header.source_len,
+                    mid_offset,
+                )?;
+                if actual_win != window_hash {
+                    return Err(DiskIndexError::StaleSource {
+                        expected_len: self.header.source_len,
+                        actual_len: cur_pgn.len,
+                    });
+                }
+                if let Some(expected_full) = coarse_full_hash
+                    && self.pgn_stamp.within_coarse_clock_window()
+                {
+                    let actual_full =
+                        compute_full_fast_hash(&self.pgn_file, self.header.source_len)?;
+                    if actual_full != expected_full {
+                        return Err(DiskIndexError::StaleSource {
+                            expected_len: self.header.source_len,
+                            actual_len: cur_pgn.len,
+                        });
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -3139,7 +3379,7 @@ impl DiskIndexedPgnDatabase {
         &self,
         target: &ExactPosition,
     ) -> Result<Option<Vec<HotTreeEntry>>, DiskIndexError> {
-        self.verify_pinned_lengths()?;
+        self.verify_pinned_integrity()?;
         if self.header.tree_count == 0 {
             return Ok(None);
         }
@@ -3183,6 +3423,7 @@ impl DiskIndexedPgnDatabase {
             rows.push(e);
             idx += 1;
         }
+        self.verify_pinned_integrity()?;
         if rows.is_empty() {
             Ok(None)
         } else {
@@ -3205,6 +3446,11 @@ impl<'a> DiskIndexedPgnSession<'a> {
         self.cancel.check()?;
         q_cancel.check().map_err(Error::from)?;
         Ok(())
+    }
+
+    #[inline]
+    fn verify_snapshot_intact(&self) -> Result<(), Error> {
+        self.db.verify_pinned_integrity().map_err(Error::from)
     }
 
     fn read_verified_record_chunk(
@@ -3467,18 +3713,26 @@ impl<'a> DiskIndexedPgnSession<'a> {
                 let window_covered_full = max_p == 0;
                 let window_covered_standard =
                     max_p > 0 && u32::from(ps.window.last()).saturating_mul(2) <= u32::from(max_p);
-                if !window_covered_full {
-                    if window_covered_standard {
-                        if self.db.header.custom_start_count > 0 {
-                            self.append_uncovered_games(&mut ids, max_p, true, q_cancel)?;
-                            ids.sort_unstable();
-                            ids.dedup();
-                        }
-                    } else {
-                        self.append_uncovered_games(&mut ids, max_p, false, q_cancel)?;
+                let has_non_exact = self.db.header.non_exact_count > 0;
+                if window_covered_full {
+                    // Preserve ChessDB ordered short-circuit & error propagation: records with
+                    // non-exact/undecodable metadata must never be pruned before an earlier
+                    // sibling metadata predicate has evaluated.
+                    if has_non_exact {
+                        self.append_uncovered_games(&mut ids, max_p, false, false, q_cancel)?;
                         ids.sort_unstable();
                         ids.dedup();
                     }
+                } else if window_covered_standard {
+                    if self.db.header.custom_start_count > 0 || has_non_exact {
+                        self.append_uncovered_games(&mut ids, max_p, true, false, q_cancel)?;
+                        ids.sort_unstable();
+                        ids.dedup();
+                    }
+                } else {
+                    self.append_uncovered_games(&mut ids, max_p, true, true, q_cancel)?;
+                    ids.sort_unstable();
+                    ids.dedup();
                 }
                 sets.push(ids);
             }
@@ -3514,13 +3768,15 @@ impl<'a> DiskIndexedPgnSession<'a> {
         &self,
         out: &mut Vec<u64>,
         max_p: u16,
-        custom_only: bool,
+        include_custom: bool,
+        include_deep: bool,
         q_cancel: Cancellation<'_>,
     ) -> Result<(), Error> {
         self.stream_record_entries(0, q_cancel, |gid, entry| {
-            let is_custom = (entry.flags & FLAG_CUSTOM_START) != 0;
             let is_non_exact = (entry.flags & FLAG_HAS_NON_EXACT) != 0;
-            if is_custom || is_non_exact || (!custom_only && entry.mainline_plies > max_p) {
+            let is_custom = include_custom && (entry.flags & FLAG_CUSTOM_START) != 0;
+            let is_deep = include_deep && entry.mainline_plies > max_p;
+            if is_non_exact || is_custom || is_deep {
                 out.push(gid);
             }
             Ok(false)
@@ -3665,14 +3921,16 @@ impl Database for DiskIndexedPgnDatabase {
         f: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        self.verify_pinned_lengths().map_err(Error::from)?;
+        self.verify_pinned_integrity().map_err(Error::from)?;
         let session = DiskIndexedPgnSession {
             db: self,
             cancel,
             rec_chunk_cache: RefCell::new(None),
             bd_chunk_cache: RefCell::new(None),
         };
-        f(&session)
+        let out = f(&session)?;
+        self.verify_pinned_integrity().map_err(Error::from)?;
+        Ok(out)
     }
 }
 
@@ -3711,6 +3969,7 @@ impl RecordBrowse for DiskIndexedPgnSession<'_> {
 
     fn browse(&self, scope: Eligibility, request: &PageRequest) -> Result<Page, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         if !self.supports_eligibility(scope) {
             return Err(Error::Unsupported("eligibility scope"));
         }
@@ -3745,7 +4004,9 @@ impl RecordBrowse for DiskIndexedPgnSession<'_> {
             }
             Ok(false)
         })?;
-        collector.finish().map_err(Error::from)
+        let page = collector.finish().map_err(Error::from)?;
+        self.verify_snapshot_intact()?;
+        Ok(page)
     }
 }
 
@@ -3759,7 +4020,9 @@ impl RecordRead for DiskIndexedPgnSession<'_> {
         _scratch: &mut Self::Scratch,
     ) -> Result<ReadRecord<Self::Coverage>, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         let rec = self.load_indexed_record(id.0, true)?;
+        self.verify_snapshot_intact()?;
         Ok(ReadRecord {
             record: rec.playable,
             state: RecordState::Active,
@@ -3780,6 +4043,7 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
         cancel: Cancellation<'_>,
     ) -> Result<Page, Self::Error> {
         self.check_cancel(cancel)?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let plan = ReplayPlan::new(query, &caps).map_err(Error::from)?;
         let mut collector =
@@ -3872,7 +4136,9 @@ impl QueryPages for DiskIndexedPgnSession<'_> {
                 Ok(false)
             })?;
         }
-        collector.finish().map_err(Error::from)
+        let page = collector.finish().map_err(Error::from)?;
+        self.verify_snapshot_intact()?;
+        Ok(page)
     }
 }
 
@@ -3888,16 +4154,19 @@ impl QueryWitnesses for DiskIndexedPgnSession<'_> {
         cancel: Cancellation<'_>,
     ) -> Result<Option<Vec<Witness>>, Self::Error> {
         self.check_cancel(cancel)?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let plan = ReplayPlan::new(query, &caps).map_err(Error::from)?;
         let rec = self.load_indexed_record(id.0, true)?;
         if !query.eligibility().accepts(rec.playable.attributes.kind) {
+            self.verify_snapshot_intact()?;
             return Ok(None);
         }
         let mut state = plan.state();
         let mut scratch = String::new();
         let (truth, witnesses) =
             self.evaluate_record(&rec, &plan, &mut state, &mut scratch, cancel)?;
+        self.verify_snapshot_intact()?;
         if truth == Truth::Yes {
             Ok(Some(witnesses))
         } else {
@@ -3909,6 +4178,7 @@ impl QueryWitnesses for DiskIndexedPgnSession<'_> {
 impl SearchCount for DiskIndexedPgnSession<'_> {
     fn query_count(&self, query: &Query) -> Result<u64, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let plan = ReplayPlan::new(query, &caps).map_err(Error::from)?;
         let mut state = plan.state();
@@ -3989,6 +4259,7 @@ impl SearchCount for DiskIndexedPgnSession<'_> {
                 Ok(false)
             })?;
         }
+        self.verify_snapshot_intact()?;
         Ok(count.total())
     }
 }
@@ -4000,7 +4271,11 @@ impl DiskIndexedPgnSession<'_> {
         let mut ids: Vec<u64> = postings.into_iter().map(|(g, _)| g).collect();
         let max_p = self.db.header.max_position_plies;
         if max_p > 0 {
-            self.append_uncovered_games(&mut ids, max_p, false, Cancellation::default())?;
+            self.append_uncovered_games(&mut ids, max_p, true, true, Cancellation::default())?;
+            ids.sort_unstable();
+            ids.dedup();
+        } else if self.db.header.non_exact_count > 0 {
+            self.append_uncovered_games(&mut ids, max_p, false, false, Cancellation::default())?;
             ids.sort_unstable();
             ids.dedup();
         }
@@ -4015,6 +4290,7 @@ impl OpeningStatisticsTrait for DiskIndexedPgnSession<'_> {
         target: &ExactPosition,
     ) -> Result<OpeningStatistics, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let req = PageRequest::count_only();
         let mut collector = ExplorerCollector::new_mode(
@@ -4054,10 +4330,12 @@ impl OpeningStatisticsTrait for DiskIndexedPgnSession<'_> {
                     .map_err(Error::from)?;
             }
         }
-        Ok(collector
+        let out = collector
             .finish()
             .map_err(Error::from)?
-            .into_statistics(query, target))
+            .into_statistics(query, target);
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 }
 
@@ -4069,6 +4347,7 @@ impl OpeningRowsTrait for DiskIndexedPgnSession<'_> {
         request: &PageRequest,
     ) -> Result<OpeningRows, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let mut collector = ExplorerCollector::new_mode(
             self.snapshot(),
@@ -4115,7 +4394,9 @@ impl OpeningRowsTrait for DiskIndexedPgnSession<'_> {
                 }
             }
         }
-        Ok(collector.finish().map_err(Error::from)?.into_rows())
+        let out = collector.finish().map_err(Error::from)?.into_rows();
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 }
 
@@ -4135,6 +4416,7 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
         limits: OpeningPreparationLimits,
     ) -> Result<Self::Prepared, Self::Error> {
         self.cancel.check()?;
+        self.verify_snapshot_intact()?;
         let caps = PgnCapabilities;
         let (mut builder, metadata) = PreparedOpeningRowsBuilder::with_metadata(
             self.snapshot(),
@@ -4173,23 +4455,29 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
                     .map_err(Error::from)?;
             }
         }
-        Ok(builder.finish())
+        let out = builder.finish();
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 
     fn prepared_opening_count(&self, prepared: &Self::Prepared) -> Result<u64, Self::Error> {
+        self.verify_snapshot_intact()?;
         let cancel_fn = || self.cancel.check().is_err();
-        prepared
+        let out = prepared
             .count(self.snapshot(), Cancellation(Some(&cancel_fn)))
-            .map_err(Error::from)
+            .map_err(Error::from)?;
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 
     fn prepared_opening_statistics(
         &self,
         prepared: &Self::Prepared,
     ) -> Result<OpeningStatistics, Self::Error> {
+        self.verify_snapshot_intact()?;
         let cancel_fn = || self.cancel.check().is_err();
         let caps = PgnCapabilities;
-        prepared
+        let out = prepared
             .statistics(
                 self.snapshot(),
                 &caps,
@@ -4201,7 +4489,9 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
                     stats.observe(&rec)
                 },
             )
-            .map_err(Error::from)
+            .map_err(Error::from)?;
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 
     fn prepared_opening_rows(
@@ -4211,9 +4501,10 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
         target: &ExactPosition,
         request: &PageRequest,
     ) -> Result<OpeningRows, Self::Error> {
+        self.verify_snapshot_intact()?;
         let cancel_fn = || self.cancel.check().is_err();
         let caps = PgnCapabilities;
-        prepared
+        let out = prepared
             .rows(
                 self.snapshot(),
                 query,
@@ -4228,6 +4519,8 @@ impl PreparedOpeningExplorer for DiskIndexedPgnSession<'_> {
                     sort.key(id, &rec)
                 },
             )
-            .map_err(Error::from)
+            .map_err(Error::from)?;
+        self.verify_snapshot_intact()?;
+        Ok(out)
     }
 }
