@@ -38,6 +38,7 @@ jobs:
           cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - name: Build and independent native reference
         run: |
+          set -o pipefail
           mkdir -p "$RUNNER_TEMP/pgnvault-wasm-receipts"
           npm run build:wasm | tee "$RUNNER_TEMP/pgnvault-wasm-receipts/build.txt"
           cargo run --locked --example native_parity > "$RUNNER_TEMP/pgnvault-wasm-receipts/native-parity.json"
