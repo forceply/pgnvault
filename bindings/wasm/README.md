@@ -14,7 +14,7 @@ const canonical = serialize(record.game);
 console.log(split(text).records[0].range, headers(text).tags);
 ```
 
-`parseMovetext(text, fen, options)` admits bare fragments via the native explicit-start API. Optional tolerant publisher rules, numeric castling and missing result policies are explicit; unsupported/malformed input raises `PgnVaultError` rather than silently dropping a move. `serializeMovetext(game, {includeResult:false})` emits a line/tree without tag section or result. The typed `Game` is the existing ChessDB logical representation: alternatives on a node replace that node's move; comments are attached before/after and initial on each line. A display adapter can use GigaChess board/move primitives without reparsing PGN.
+`parseMovetext(text, fen, options)` admits bare fragments via the native explicit-start API. Optional publisher annotation rules, tolerant numeric castling and missing result policies are explicit; unsupported/malformed input raises `PgnVaultError` rather than silently dropping a move. `serializeMovetext(game, {includeResult:false})` emits a line/tree without tag section or result. The typed `Game` is the existing ChessDB logical representation: alternatives on a node replace that node's move; comments are attached before/after and initial on each line. A display adapter can use GigaChess board/move primitives without reparsing PGN.
 
 After initializing, calls are synchronous. Use `Uint8Array` input or a JavaScript string; the latter must be well-formed UTF-16 and is UTF-8 encoded. Returned offsets are **UTF-8 byte offsets**, so slice encoded bytes rather than UTF-16 code units. `split` preserves exact record bytes, preceding/trailing gap ranges, and diagnostics. `headers` inspects one record; original ordered tags are separate from typed metadata, which is normalized. Canonical serialization deliberately changes formatting; it is not a byte-identical source replacement. Keep source spans for lossless edits.
 
@@ -33,3 +33,5 @@ await initialize(wasmUrl);
 ```
 
 The module can instead be initialized from a caller-provided `ArrayBuffer` or `WebAssembly.Module`. After this one load, all operations work offline. Writer options include `lineEnding: 'lf' | 'crlf'` and `lineWidth: 0` for unwrapped movetext.
+
+`headerFromTags(tags, mainlinePlies)` normalizes a structured tag edit via the native validated tag encoder and header-only interchange parser. It creates the same typed header used by `parse`, preserves additional tags, checks invalid dates, ratings, results and source start tags, and requires no synthetic tag logic in callers. Result is Missing if omitted; set `Result: '*'` for an unfinished game intended for writing. The caller owns the game start and move tree.

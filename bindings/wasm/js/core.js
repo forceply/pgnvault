@@ -73,3 +73,6 @@ function gameJson(game) {
 }
 export const serialize = (game, options={}) => call('serialize',gameJson(game),options,MAX_JSON_BYTES);
 export const serializeMovetext = (game, {includeResult=true,...options}={}) => call(includeResult?'serializeMovetext':'serializeLine',gameJson(game),options,MAX_JSON_BYTES);
+
+/** Normalize structured header edits using native PGN admission; no JS tag grammar. */
+export const headerFromTags = (tags, mainlinePlies=0) => call('headerFromTags',gameJson({tags,mainlinePlies}));

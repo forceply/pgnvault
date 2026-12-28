@@ -81,3 +81,13 @@ test('publisher annotations and explicit start fragment use the shared native re
   assert.throws(()=>parseMovetext('1. e4 *\n\n1. d4 *','rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),e=>e instanceof PgnVaultError);
   assert.deepEqual(parse('[Result "*"]\n\n1. e4 *',{allowIncomplete:true}).games[0].game.header.result,{Value:'Unfinished'});assert.equal(f.termination,null);assert.match(f.startFen,/ b /);assert.deepEqual(f.tags,[]);
 });
+
+test('structured header edits use native tag validation and normalization',async()=>{
+  const {headerFromTags}=await import('../pkg/node.js');
+  const h=headerFromTags({White:'Alpha',Black:'Beta',Date:'2026.12.??',WhiteElo:'2450',Result:'*',XNote:'quote \" and \\ slash'},7);
+  assert.equal(h.white.name,'Alpha');assert.equal(h.date.year,2026);assert.deepEqual(h.white_elo,{Value:2450});assert.deepEqual(h.result,{Value:'Unfinished'});assert.equal(h.mainline_plies,7);assert.equal(h.tags.XNote,'quote \" and \\ slash');
+  assert.equal(headerFromTags({}).result,'Missing');
+  assert.throws(()=>headerFromTags({Date:'bad'}),e=>e instanceof PgnVaultError);
+  assert.throws(()=>headerFromTags({'Bad]':'x'}),e=>e instanceof PgnVaultError);
+  assert.throws(()=>headerFromTags({XNote:'bad\nvalue'}),e=>e instanceof PgnVaultError);
+});

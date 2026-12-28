@@ -754,6 +754,59 @@ fn serialize(
     })?;
     String::from_utf8(out.bytes).map_err(|_| Failure::new("internal", "invalid native output"))
 }
+// Construct typed metadata from structured UI tag edits using the existing
+// canonical tag encoder and native header-only interchange admission.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct HeaderInput {
+    tags: std::collections::BTreeMap<String, String>,
+    mainline_plies: u32,
+}
+fn header_from_tags(bytes: &[u8]) -> Result<chessdb::record::Header> {
+    use pgnvault_core::native_writer::{push_canonical_tag_bytes, validate_canonical_tag_name};
+    let input: HeaderInput =
+        serde_json::from_slice(bytes).map_err(|e| Failure::new("invalid_game", e.to_string()))?;
+    if input.mainline_plies as usize > MAX_TOTAL_MOVES {
+        return Err(Failure::new("resource_limit", "move limit"));
+    }
+    let mut encoded = Vec::new();
+    if input.tags.is_empty() {
+        // Native "?" is the missing Event fact. Ensure one header-only record,
+        // including the empty editing case, without inventing a result.
+        push_canonical_tag_bytes(&mut encoded, "Event", "?", b"\n")
+            .map_err(|e| Failure::new("invalid_game", e.to_string()))?;
+    }
+    for (name, value) in input.tags {
+        validate_canonical_tag_name(&name)
+            .map_err(|e| Failure::new("invalid_game", e.to_string()))?;
+        push_canonical_tag_bytes(&mut encoded, &name, &value, b"\n")
+            .map_err(|e| Failure::new("invalid_game", e.to_string()))?;
+        if encoded.len() > MAX_INPUT_BYTES {
+            return Err(Failure::new(
+                "resource_limit",
+                "header byte budget exceeded",
+            ));
+        }
+    }
+    let cfg = PgnInterchangeConfig {
+        require_termination: false,
+        ..PgnInterchangeConfig::default()
+    };
+    let mut header = None;
+    read_pgn_games_bytes(&encoded, &cfg, &Cancel::default(), |g| {
+        if header.is_some() {
+            return Err(Error::Invalid("multiple header records".into()));
+        }
+        header = Some(g.header);
+        Ok(())
+    })
+    .map_err(Failure::native)?;
+    let mut header =
+        header.ok_or_else(|| Failure::new("invalid_game", "native header admission failed"))?;
+    header.mainline_plies = input.mainline_plies;
+    Ok(header)
+}
+
 fn run(op: &str, bytes: &[u8], opts: &str) -> Result<String> {
     let max = if matches!(op, "serialize" | "serializeMovetext" | "serializeLine") {
         MAX_JSON_BYTES
@@ -772,6 +825,15 @@ fn run(op: &str, bytes: &[u8], opts: &str) -> Result<String> {
             op != "serializeLine",
             cfg,
         )?);
+    }
+    if op == "headerFromTags" {
+        if opts != "{}" {
+            return Err(Failure::new(
+                "invalid_options",
+                "header options must be empty",
+            ));
+        }
+        return json_result(header_from_tags(bytes)?);
     }
     let o = options(opts)?;
     match op {

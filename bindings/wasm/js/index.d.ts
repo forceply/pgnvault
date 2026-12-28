@@ -35,3 +35,6 @@ export function parseMovetext(movetext:PgnInput,fen:string,options?:ParseOptions
 export interface WriteOptions {lineWidth?:number;lineEnding?:'lf'|'crlf'}
 export function serialize(game:Game,options?:WriteOptions):string;
 export function serializeMovetext(game:Game,options?:WriteOptions & {includeResult?:boolean}):string;
+
+/** Strict native metadata normalization; invalid facts fail, missing Result stays Missing. */
+export function headerFromTags(tags:Record<string,string>, mainlinePlies?:number):GameHeader;
