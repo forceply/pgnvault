@@ -1526,3 +1526,175 @@ fn remediation_source_invalidation_across_all_public_paths_and_active_sessions()
 
     let _ = fs::remove_dir_all(&dir);
 }
+#[test]
+#[cfg(unix)]
+fn independent_stamp_preserving_interior_write_under_4mib() {
+    let dir = temp_dir("stamp-preserve-600k");
+    let p = dir.join("source.pgn");
+    let link = dir.join("linked.pgn");
+    let idx = default_sidecar_path(&p);
+    let record = b"[Event \"R\"]\n[ECO \"B00\"]\n[Result \"*\"]\n\n1. e4 *\n\n";
+    let n = 14000usize;
+    let target = 3500usize;
+    let mut bytes = record.repeat(n);
+    let off = target * record.len() + record.windows(3).position(|x| x == b"B00").unwrap();
+    bytes[off] = b'A';
+    assert!(bytes.len() > 512 * 1024 && bytes.len() < 4 * 1024 * 1024);
+    fs::write(&p, &bytes).unwrap();
+    let original_time = std::time::SystemTime::now() - std::time::Duration::from_secs(120);
+    OpenOptions::new()
+        .write(true)
+        .open(&p)
+        .unwrap()
+        .set_modified(original_time)
+        .unwrap();
+    let c = Cancel::default();
+    let (db, _) =
+        DiskIndexedPgnDatabase::open_or_build(&p, &idx, &DiskIndexConfig::default(), &c).unwrap();
+    let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "A00".into(),
+    })));
+    assert_eq!(db.read(&c, |s| SearchCount::query_count(s, &q)).unwrap(), 1);
+    fs::hard_link(&p, &link).unwrap();
+    let mut f = OpenOptions::new().write(true).open(&link).unwrap();
+    f.seek(SeekFrom::Start(off as u64)).unwrap();
+    f.write_all(b"B").unwrap();
+    f.sync_all().unwrap();
+    f.set_modified(original_time).unwrap();
+    f.sync_all().unwrap();
+    drop(f);
+    let old = db.read(&c, |s| SearchCount::query_count(s, &q));
+    let direct = db.read(&c, |s| s.read_record(GameId(target as u64), &mut ()));
+    let fresh =
+        PgnDatabase::from_bytes_with_config(fs::read(&p).unwrap(), DriverIngestConfig::compact())
+            .unwrap();
+    let actual = fresh.read(&c, |s| SearchCount::query_count(s, &q)).unwrap();
+    println!(
+        "len={} offset={off} old_count={old:?} record_error={} actual={actual}",
+        bytes.len(),
+        direct.is_err()
+    );
+    fs::remove_dir_all(dir).unwrap();
+    assert!(
+        old.is_err(),
+        "same-length time-preserving write under 4 MiB not detected"
+    );
+}
+
+/// An unlink is not proof of immutable bytes. Verify once before accepting the
+/// new stamp; after acceptance, a subsequent write to the old still-open inode
+/// must not be concealed by the original link-count transition.
+#[test]
+#[cfg(unix)]
+fn atomic_replacement_revalidates_and_rebaselines_large_pinned_source() {
+    for verify_before_edit in [false, true] {
+        let dir = temp_dir(if verify_before_edit {
+            "rebaseline-after-unlink"
+        } else {
+            "edit-during-unlink"
+        });
+        let p = dir.join("source.pgn");
+        let replacement = dir.join("replacement.pgn");
+        let idx = default_sidecar_path(&p);
+        let record = b"[Event \"R\"]\n[ECO \"B00\"]\n[Result \"*\"]\n\n1. e4 *\n\n";
+        let mut bytes = record.repeat(14_000);
+        let offset = 3500 * record.len() + record.windows(3).position(|w| w == b"B00").unwrap();
+        bytes[offset] = b'A';
+        fs::write(&p, &bytes).unwrap();
+        let original_time = std::time::SystemTime::now() - std::time::Duration::from_secs(120);
+        let mut old_writer = OpenOptions::new().write(true).open(&p).unwrap();
+        old_writer.set_modified(original_time).unwrap();
+        let cancel = Cancel::default();
+        let (db, _) =
+            DiskIndexedPgnDatabase::open_or_build(&p, &idx, &DiskIndexConfig::default(), &cancel)
+                .unwrap();
+        let clone = db.clone();
+        let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+            field: TextField::Eco,
+            mode: TextMatch::Exact,
+            value: "A00".into(),
+        })));
+        assert_eq!(
+            db.read(&cancel, |s| SearchCount::query_count(s, &q))
+                .unwrap(),
+            1
+        );
+        fs::write(&replacement, record).unwrap();
+        fs::rename(&replacement, &p).unwrap();
+        if verify_before_edit {
+            assert_eq!(
+                db.read(&cancel, |s| SearchCount::query_count(s, &q))
+                    .unwrap(),
+                1
+            );
+            // The shared stamp must be accepted by a second database handle.
+            assert_eq!(
+                clone
+                    .read(&cancel, |s| SearchCount::query_count(s, &q))
+                    .unwrap(),
+                1
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        old_writer.seek(SeekFrom::Start(offset as u64)).unwrap();
+        old_writer.write_all(b"B").unwrap();
+        old_writer.sync_all().unwrap();
+        old_writer.set_modified(original_time).unwrap();
+        old_writer.sync_all().unwrap();
+        assert!(
+            db.read(&cancel, |s| SearchCount::query_count(s, &q))
+                .is_err()
+        );
+        assert!(
+            clone
+                .read(&cancel, |s| SearchCount::query_count(s, &q))
+                .is_err()
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+/// On platforms without exposed inode change-time, <=4 MiB requires a full
+/// fast-hash rather than trusting restored last-write time plus samples.
+#[test]
+fn time_preserving_interior_write_without_link_change_under_4mib() {
+    let dir = temp_dir("same-mtime-no-links");
+    let p = dir.join("source.pgn");
+    let idx = default_sidecar_path(&p);
+    let record = b"[Event \"R\"]\n[ECO \"B00\"]\n[Result \"*\"]\n\n1. e4 *\n\n";
+    let mut bytes = record.repeat(14_000);
+    let offset = 3500 * record.len() + record.windows(3).position(|w| w == b"B00").unwrap();
+    bytes[offset] = b'A';
+    fs::write(&p, &bytes).unwrap();
+    let original_time = std::time::SystemTime::now() - std::time::Duration::from_secs(120);
+    let mut writer = OpenOptions::new().write(true).open(&p).unwrap();
+    writer.set_modified(original_time).unwrap();
+    let cancel = Cancel::default();
+    let (db, _) =
+        DiskIndexedPgnDatabase::open_or_build(&p, &idx, &DiskIndexConfig::default(), &cancel)
+            .unwrap();
+    let q = Query::new(Expr::atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: TextField::Eco,
+        mode: TextMatch::Exact,
+        value: "A00".into(),
+    })));
+    assert_eq!(
+        db.read(&cancel, |s| SearchCount::query_count(s, &q))
+            .unwrap(),
+        1
+    );
+    writer.seek(SeekFrom::Start(offset as u64)).unwrap();
+    writer.write_all(b"B").unwrap();
+    writer.sync_all().unwrap();
+    writer.set_modified(original_time).unwrap();
+    writer.sync_all().unwrap();
+    drop(writer);
+    assert!(
+        db.read(&cancel, |s| SearchCount::query_count(s, &q))
+            .is_err()
+    );
+    drop(db);
+    fs::remove_dir_all(dir).unwrap();
+}

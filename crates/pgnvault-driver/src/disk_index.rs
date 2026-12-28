@@ -30,7 +30,7 @@ use std::collections::BinaryHeap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use chessdb::GameId;
 use chessdb::annotation::Criterion as AnnotationCriterion;
@@ -89,7 +89,8 @@ const END_MOVE_WORD: u16 = 0xFFFF;
 /// Files at or below 512 KiB undergo full fast-hash verification on their pinned handle
 /// before/after every operation, deterministically catching even same-timer-tick same-size
 /// in-place edits. Larger files combine pinned OS metadata (`len`, `mtime`, and Unix `ctime`
-/// when `nlink` is unchanged) with bounded head/mid/tail window probes and per-slice seals.
+/// and `nlink`) with bounded head/mid/tail window probes and per-slice seals.
+/// A legitimate Unix unlink/replacement needs full revalidation before accepting its new stamp.
 const INLINE_VERIFY_MAX_BYTES: u64 = 512 * 1024;
 /// Upper bound for coarse-clock ambiguity fallback when a file's mtime is within 50 ms of now.
 const COARSE_CLOCK_VERIFY_MAX_BYTES: u64 = 4 * 1024 * 1024;
@@ -366,16 +367,14 @@ impl FileStamp {
         }
         #[cfg(not(unix))]
         {
-            let (mtime_secs, mtime_nanos) = match meta.modified() {
-                Ok(st) => match st.duration_since(std::time::UNIX_EPOCH) {
+            let (mtime_secs, mtime_nanos) =
+                match meta.modified()?.duration_since(std::time::UNIX_EPOCH) {
                     Ok(d) => (d.as_secs() as i64, d.subsec_nanos()),
                     Err(e) => (
                         -(e.duration().as_secs() as i64),
                         e.duration().subsec_nanos(),
                     ),
-                },
-                Err(_) => (0, 0),
-            };
+                };
             Ok(Self {
                 len,
                 mtime_secs,
@@ -384,30 +383,24 @@ impl FileStamp {
         }
     }
 
-    /// Returns `true` if `current` is consistent with the pinned immutable snapshot captured at
-    /// `open()`. On Unix, atomic path replacement (`rename`) decrements `nlink` and updates
-    /// `ctime` without altering `len`, `mtime`, or inode contents; in-place writes preserve
-    /// `nlink` and advance `mtime` and `ctime`.
-    fn matches_immutable(&self, current: &Self) -> bool {
-        if self.len != current.len
-            || self.mtime_secs != current.mtime_secs
-            || self.mtime_nanos != current.mtime_nanos
-        {
-            return false;
-        }
+    /// A decreased link count can be caused by atomic path replacement. It
+    /// is NOT itself proof of immutability: a complete content check and
+    /// a second exact stamp observation are required before rebaselining.
+    fn can_revalidate_unlink(&self, current: &Self) -> bool {
         #[cfg(unix)]
         {
-            if self.dev != current.dev || self.ino != current.ino {
-                return false;
-            }
-            if self.nlink == current.nlink
-                && (self.ctime_secs != current.ctime_secs
-                    || self.ctime_nanos != current.ctime_nanos)
-            {
-                return false;
-            }
+            self.len == current.len
+                && self.mtime_secs == current.mtime_secs
+                && self.mtime_nanos == current.mtime_nanos
+                && self.dev == current.dev
+                && self.ino == current.ino
+                && current.nlink < self.nlink
         }
-        true
+        #[cfg(not(unix))]
+        {
+            let _ = current;
+            false
+        }
     }
 
     /// True if `mtime` falls within a 50 ms coarse OS timer-tick window of wall-clock `now`.
@@ -425,7 +418,7 @@ impl FileStamp {
 /// SHA-256 verification without extra I/O.
 #[derive(Clone, Copy, Debug)]
 enum SourceContentSeal {
-    /// Exact 4-lane 64-bit hash over the full file (`len <= INLINE_VERIFY_MAX_BYTES`).
+    /// Full-file 64-bit fast hash (`len <= INLINE_VERIFY_MAX_BYTES`).
     Full(u64),
     /// Bounded 3-window probe (`head 4 KiB || mid 4 KiB || tail 4 KiB`) for larger files,
     /// plus an optional full fast-hash when `len <= COARSE_CLOCK_VERIFY_MAX_BYTES`.
@@ -1927,14 +1920,22 @@ fn sha256_pinned_file(
     expected_len: u64,
     cancel: &Cancel,
 ) -> Result<[u8; 32], DiskIndexError> {
+    sha256_pinned_range(file, 0, expected_len, cancel)
+}
+
+fn sha256_pinned_range(
+    file: &File,
+    mut off: u64,
+    expected_len: u64,
+    cancel: &Cancel,
+) -> Result<[u8; 32], DiskIndexError> {
     let mut hasher = Sha256State::new();
     let mut buf = vec![0u8; 64 * 1024];
-    let mut off = 0u64;
     while off < expected_len {
         if cancel.check().is_err() {
             return Err(DiskIndexError::Cancelled);
         }
-        let take = ((expected_len - off) as usize).min(buf.len());
+        let take = (expected_len - off).min(buf.len() as u64) as usize;
         read_exact_at(file, off, &mut buf[..take])?;
         hasher.update(&buf[..take]);
         off += take as u64;
@@ -3073,6 +3074,12 @@ fn verify_sidecar_payload_and_build_seals(
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PinnedStamps {
+    pgn: FileStamp,
+    sidecar: FileStamp,
+}
+
 /// Bounded-memory, disk-indexed ChessDB database backed by pinned open descriptors to an
 /// immutable `.pgn` file and a cryptographically verified `PVIDX002` sidecar index.
 #[derive(Clone, Debug)]
@@ -3081,8 +3088,7 @@ pub struct DiskIndexedPgnDatabase {
     sidecar_path: PathBuf,
     pgn_file: Arc<File>,
     sidecar_file: Arc<File>,
-    pgn_stamp: FileStamp,
-    sidecar_stamp: FileStamp,
+    stamps: Arc<RwLock<PinnedStamps>>,
     source_seal: SourceContentSeal,
     header: IndexHeader,
     seals: Arc<SidecarIntegritySeals>,
@@ -3114,7 +3120,8 @@ impl DiskIndexedPgnDatabase {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(DiskIndexError::Missing),
             Err(e) => return Err(e.into()),
         };
-        let file_len = sidecar_file.metadata()?.len();
+        let sidecar_stamp_before = FileStamp::from_file(&sidecar_file)?;
+        let file_len = sidecar_stamp_before.len;
         if file_len < (HEADER_LEN + END_MAGIC.len()) as u64 {
             // Check legacy PVIDX001 prefix if at least 8 bytes exist
             if file_len >= 8 {
@@ -3142,8 +3149,6 @@ impl DiskIndexedPgnDatabase {
             file_len,
             replay_config.parse_options.budget.max_working_memory_bytes as u64,
         )?;
-
-        let sidecar_stamp_before = FileStamp::from_file(&sidecar_file)?;
 
         // Open and verify source PGN on its pinned handle (zero TOCTOU)
         let pgn_file = File::open(&pgn_path)?;
@@ -3188,7 +3193,7 @@ impl DiskIndexedPgnDatabase {
 
         // Re-check pinned file stamps to catch concurrent in-place edits or truncation during open
         let sidecar_stamp_after = FileStamp::from_file(&sidecar_file)?;
-        if !sidecar_stamp_before.matches_immutable(&sidecar_stamp_after)
+        if sidecar_stamp_before != sidecar_stamp_after
             || sidecar_stamp_after.len != header.total_file_len
         {
             return Err(DiskIndexError::Corrupt(
@@ -3196,9 +3201,7 @@ impl DiskIndexedPgnDatabase {
             ));
         }
         let pgn_stamp_after = FileStamp::from_file(&pgn_file)?;
-        if !pgn_stamp_before.matches_immutable(&pgn_stamp_after)
-            || pgn_stamp_after.len != header.source_len
-        {
+        if pgn_stamp_before != pgn_stamp_after || pgn_stamp_after.len != header.source_len {
             return Err(DiskIndexError::StaleSource {
                 expected_len: header.source_len,
                 actual_len: pgn_stamp_after.len,
@@ -3217,8 +3220,10 @@ impl DiskIndexedPgnDatabase {
             sidecar_path,
             pgn_file: Arc::new(pgn_file),
             sidecar_file: Arc::new(sidecar_file),
-            pgn_stamp: pgn_stamp_after,
-            sidecar_stamp: sidecar_stamp_after,
+            stamps: Arc::new(RwLock::new(PinnedStamps {
+                pgn: pgn_stamp_after,
+                sidecar: sidecar_stamp_after,
+            })),
             source_seal,
             header,
             seals: Arc::new(seals),
@@ -3287,26 +3292,92 @@ impl DiskIndexedPgnDatabase {
         self.header.payload_sha256
     }
 
-    /// Verify that neither the pinned sidecar descriptor nor the pinned source `.pgn`
-    /// descriptor was mutated, truncated, or extended in place since `open()`.
-    ///
-    /// Preserves pinned-handle isolation under atomic path replacement (`rename`), because
-    /// all checks operate exclusively on the pinned `Arc<File>` descriptors (zero path re-opens).
-    fn verify_pinned_integrity(&self) -> Result<(), DiskIndexError> {
-        let cur_sc = FileStamp::from_file(&self.sidecar_file)?;
-        if !self.sidecar_stamp.matches_immutable(&cur_sc) {
-            return Err(DiskIndexError::Corrupt(format!(
-                "pinned sidecar modified or truncated after open (expected len {}, got {})",
-                self.header.total_file_len, cur_sc.len
-            )));
+    fn current_stamps(&self) -> Result<PinnedStamps, DiskIndexError> {
+        Ok(PinnedStamps {
+            pgn: FileStamp::from_file(&self.pgn_file)?,
+            sidecar: FileStamp::from_file(&self.sidecar_file)?,
+        })
+    }
+
+    fn stale_source(&self, current: FileStamp) -> DiskIndexError {
+        DiskIndexError::StaleSource {
+            expected_len: self.header.source_len,
+            actual_len: current.len,
         }
-        let cur_pgn = FileStamp::from_file(&self.pgn_file)?;
-        if !self.pgn_stamp.matches_immutable(&cur_pgn) {
-            return Err(DiskIndexError::StaleSource {
-                expected_len: self.header.source_len,
-                actual_len: cur_pgn.len,
-            });
+    }
+
+    /// Usually only two pinned fstats under a shared lock. On Unix a link
+    /// count decrease (e.g. atomic replacement at the path) may change ctime.
+    /// Revalidate the exact original contents once and install the fresh
+    /// stamp, shared by clones. Never ignore ctime indefinitely after unlink.
+    /// Link count increases and all other unexplained changes fail closed.
+    fn verify_stamps(&self, cancel: &Cancel) -> Result<FileStamp, DiskIndexError> {
+        {
+            let expected = self
+                .stamps
+                .read()
+                .map_err(|_| DiskIndexError::Corrupt("pinned stamp lock poisoned".into()))?;
+            let current = self.current_stamps()?;
+            if *expected == current {
+                return Ok(current.pgn);
+            }
         }
+        let mut expected = self
+            .stamps
+            .write()
+            .map_err(|_| DiskIndexError::Corrupt("pinned stamp lock poisoned".into()))?;
+        // Another reader may already have verified this transition.
+        let current = self.current_stamps()?;
+        let sidecar_changed = expected.sidecar != current.sidecar;
+        let pgn_changed = expected.pgn != current.pgn;
+        if sidecar_changed && !expected.sidecar.can_revalidate_unlink(&current.sidecar) {
+            return Err(DiskIndexError::Corrupt(
+                "pinned sidecar stamp changed".into(),
+            ));
+        }
+        if pgn_changed && !expected.pgn.can_revalidate_unlink(&current.pgn) {
+            return Err(self.stale_source(current.pgn));
+        }
+        if sidecar_changed {
+            let mut header = [0u8; HEADER_LEN];
+            read_exact_at(&self.sidecar_file, 0, &mut header)?;
+            if header != self.header.encode()
+                || sha256_pinned_range(
+                    &self.sidecar_file,
+                    HEADER_LEN as u64,
+                    self.header.total_file_len,
+                    cancel,
+                )? != self.header.payload_sha256
+            {
+                return Err(DiskIndexError::Corrupt(
+                    "pinned sidecar changed during unlink transition".into(),
+                ));
+            }
+        }
+        if pgn_changed
+            && sha256_pinned_file(&self.pgn_file, self.header.source_len, cancel)?
+                != self.header.source_sha256
+        {
+            return Err(self.stale_source(current.pgn));
+        }
+        let after = self.current_stamps()?;
+        if after.sidecar != current.sidecar {
+            return Err(DiskIndexError::Corrupt(
+                "pinned sidecar changed during revalidation".into(),
+            ));
+        }
+        if after.pgn != current.pgn {
+            return Err(self.stale_source(after.pgn));
+        }
+        *expected = after;
+        Ok(after.pgn)
+    }
+
+    /// Verify both pinned stamps and bounded source content seals. Large-file
+    /// metadata scans require an immutable source; they are not cryptographic
+    /// checks of every source byte on every query.
+    fn verify_pinned_integrity(&self, cancel: &Cancel) -> Result<(), DiskIndexError> {
+        let cur_pgn = self.verify_stamps(cancel)?;
         match self.source_seal {
             SourceContentSeal::Full(expected_hash) => {
                 let actual_hash = compute_full_fast_hash(&self.pgn_file, self.header.source_len)?;
@@ -3334,7 +3405,7 @@ impl DiskIndexedPgnDatabase {
                     });
                 }
                 if let Some(expected_full) = coarse_full_hash
-                    && self.pgn_stamp.within_coarse_clock_window()
+                    && (!cfg!(unix) || cur_pgn.within_coarse_clock_window())
                 {
                     let actual_full =
                         compute_full_fast_hash(&self.pgn_file, self.header.source_len)?;
@@ -3379,7 +3450,7 @@ impl DiskIndexedPgnDatabase {
         &self,
         target: &ExactPosition,
     ) -> Result<Option<Vec<HotTreeEntry>>, DiskIndexError> {
-        self.verify_pinned_integrity()?;
+        self.verify_pinned_integrity(&Cancel::default())?;
         if self.header.tree_count == 0 {
             return Ok(None);
         }
@@ -3411,6 +3482,7 @@ impl DiskIndexedPgnDatabase {
             }
         }
         if lo >= self.header.tree_count {
+            self.verify_pinned_integrity(&Cancel::default())?;
             return Ok(None);
         }
         let mut rows = Vec::new();
@@ -3423,7 +3495,7 @@ impl DiskIndexedPgnDatabase {
             rows.push(e);
             idx += 1;
         }
-        self.verify_pinned_integrity()?;
+        self.verify_pinned_integrity(&Cancel::default())?;
         if rows.is_empty() {
             Ok(None)
         } else {
@@ -3450,7 +3522,9 @@ impl<'a> DiskIndexedPgnSession<'a> {
 
     #[inline]
     fn verify_snapshot_intact(&self) -> Result<(), Error> {
-        self.db.verify_pinned_integrity().map_err(Error::from)
+        self.db
+            .verify_pinned_integrity(self.cancel)
+            .map_err(Error::from)
     }
 
     fn read_verified_record_chunk(
@@ -3921,7 +3995,7 @@ impl Database for DiskIndexedPgnDatabase {
         f: impl FnOnce(&Self::Session<'_>) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error> {
         cancel.check()?;
-        self.verify_pinned_integrity().map_err(Error::from)?;
+        self.verify_pinned_integrity(cancel).map_err(Error::from)?;
         let session = DiskIndexedPgnSession {
             db: self,
             cancel,
@@ -3929,7 +4003,7 @@ impl Database for DiskIndexedPgnDatabase {
             bd_chunk_cache: RefCell::new(None),
         };
         let out = f(&session)?;
-        self.verify_pinned_integrity().map_err(Error::from)?;
+        self.verify_pinned_integrity(cancel).map_err(Error::from)?;
         Ok(out)
     }
 }

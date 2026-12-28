@@ -21,9 +21,9 @@
    - *Before (`242b90a`):* Changing `[ECO "A00"]` → `[ECO "B00"]` in place on the same inode with identical byte length left metadata-only `query_count` returning stale `Ok(1)` while `read_record` returned `Err`.
    - *After:* `old count=Err(Corrupt("disk sidecar index is stale for source PGN (indexed len=46, actual len=46)"))`, `record-error=true`, `actual count=0`.
    - *Immutable-source contract & fix:* Captured pinned OS `FileStamp` (`len`, `mtime`, and Unix `ctime`/`nlink`/`dev`/`ino` via `fstat`, zero path re-opens) plus bounded `SourceContentSeal` at `open()`, enforced before and after `Database::read`, `lookup_hot_tree`, `browse`, `read_record`, `page`, `record_witnesses`, `query_count`, `opening_statistics`, `opening_rows`, `prepare_opening`, and `prepared_opening_*`:
-     - Sources `<= 512 KiB`: full 4-lane fast hash before/after every operation (deterministically catches same-kernel-timer-tick same-size edits).
+     - Sources `<= 512 KiB`: full FNV-1a fast hash before/after every operation (deterministically catches same-kernel-timer-tick same-size edits).
      - Sources `> 512 KiB`: pinned `FileStamp` (`nlink`-aware so Unix atomic path replacement stays isolated on the original inode) + 12 KiB head/mid/tail window probe + coarse-clock fallback (`<= 4 MiB` within 50 ms of `mtime`), plus per-record `.pgn` slice hashes on every record read.
-     - Explicitly does **not** full-hash multi-hundred-MiB `.pgn` files on ordinary metadata-only queries; a hypothetical same-inode, same-size interior write that preserves OS timestamps outside the head/mid/tail windows on a `> 4 MiB` file is detected on record read or reopen.
+     - Explicitly does **not** full-hash multi-hundred-MiB `.pgn` files on ordinary metadata-only queries; a same-inode, same-size interior write that preserves all available OS stamps outside the head/mid/tail windows on a sampled-only file may be detected only on record read or reopen. The immutable-source contract is mandatory.
    - *Coverage:* Extended tests verify same-size edits (small and `> 512 KiB` interior), extension, truncation, mid-session edits inside active `db.read` / `PreparedOpeningExplorer`, atomic path replacement isolation, and 4-thread concurrent readers.
 
 ## Phase A & B — Native Tag Fidelity & Shared PGN Interchange
@@ -57,3 +57,30 @@ Measured on `aiserver` (x86-64, Rust `1.97.1` `--release`, `max_position_plies =
 - **Defect 3 — Zero-advance loops, RAV termination tokens, stray delimiters & cancellation (`pgnvault-core`):**
   - *Before (`242b90a`):* `malformed_delimiter_never_emits_empty_san_or_burns_move_budget` hit zero-advance / empty-SAN / budget-burn behavior on `*` inside RAVs and stray `]`, `}`, `"`.
   - *After:* Added `DiagnosticKind::UnexpectedDelimiter`, explicitly handled termination markers inside RAVs (advancing without emitting `Result`/`San` or consuming move budget), rejected or recorded stray `]`, `}`, `"` with strict/tolerant parity across `lex_record`, `visit_record_normalized`, and `stream_visit.rs`, added `CancelToken` checks and `UnclosedVariation` at end-of-record, and integrated `independent_lex_progress.rs` (4/4 passing; 119/119 workspace tests passing).
+
+
+### Final independent stamp-transitions remediation (after 2b1b1470)
+
+A 658,000-byte generated PGN with one A00 interior record (offset 164518),
+followed by hard-link creation, same-length write through that link and restored
+mtime, previously returned stale count 1; direct-record integrity failed and
+fresh count was 0. The initial fix treated every Unix link-count difference
+as permission to ignore change time. Final implementation requires exact
+stamps for ordinary queries; only a decrease in links is eligible for one-time
+complete original-descriptor SHA-256 revalidation and shared stamp rebasing
+under a lock. Increased links or other unexplained transitions fail closed.
+Both source and sidecar transitions are verified; no path reopen. On
+non-Unix platforms without an exposed change-time witness, sources <=4 MiB
+always compare the full fast content seal. Unix retains the existing bounded
+coarse-clock fallback. Existing 1M workloads do not perform added full
+hashes on unchanged large files. Added regressions cover the original
+658 KB case, atomic replacement with write before and after rebaseline
+(including cloned handles), and timestamp-preserving writes without link
+changes. The sampled-only limitation and immutable source contract still
+apply; no arbitrary concurrent writer or adversarial timestamp guarantee is
+claimed.
+
+The earlier 2b1b1470 hosted results below remain historical evidence. The final
+release must use fresh same-commit CI, paired benchmarks and non-publishing
+package rehearsal for the remediated revision; no comparison result is
+silently transferred.
