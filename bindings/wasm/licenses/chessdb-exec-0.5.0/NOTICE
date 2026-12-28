@@ -1,0 +1,12 @@
+ChessDB is MIT-licensed. The original common fragment/query contracts were
+extracted from CBVault v0.4.0 (MIT) and subsequently developed and qualified
+in PlyByte. Original copyright notices and contributor authorship are preserved.
+
+Original qualified common source:
+https://github.com/itshak/plybyte/tree/0d36b3067bfe9f429ba80cf29b4bb76607020c51/research/shared-api-poc
+Source tree: 53cbbbc4c6a440007b0837784d64bd85e24ab690
+The filtered Git history includes source, manifest, README and license changes.
+Historical backend benchmark receipts remain in the original repositories.
+
+GigaChess is an independent MIT-licensed dependency. Unicode normalization
+is provided by unicode-normalization under MIT OR Apache-2.0.

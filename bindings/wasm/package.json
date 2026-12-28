@@ -1,0 +1,61 @@
+{
+  "name": "pgnvault",
+  "version": "0.3.2",
+  "private": true,
+  "type": "module",
+  "description": "Bounded native PgnVault WebAssembly PGN parser and writer with shared moves2 and Board96 chess records.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forceply/pgnvault.git",
+    "directory": "bindings/wasm"
+  },
+  "homepage": "https://forceply.com/libraries/pgnvault",
+  "keywords": [
+    "chess",
+    "pgn",
+    "wasm",
+    "parser",
+    "gigachess",
+    "moves2",
+    "board96"
+  ],
+  "main": "./pkg/node.js",
+  "types": "./pkg/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./pkg/index.d.ts",
+        "import": "./pkg/node.js",
+        "default": "./pkg/node.js"
+      },
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/web.js",
+      "default": "./pkg/web.js"
+    },
+    "./node": {
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/node.js"
+    },
+    "./web": {
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/web.js"
+    },
+    "./wasm": "./pkg/pgnvault_wasm_bg.wasm"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "pkg/",
+    "licenses/"
+  ],
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "test": "node --test scripts/test-wasm.mjs"
+  }
+}
