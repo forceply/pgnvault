@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic non-publishing release rehearsal for PgnVault (0.3.0)."""
+"""Deterministic non-publishing release rehearsal for PgnVault."""
 
 from __future__ import annotations
 
@@ -169,8 +169,8 @@ def simulate_publish_plan(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path("."))
-    parser.add_argument("--version", default="0.3.0")
-    parser.add_argument("--ref-name", default="refs/tags/v0.3.0")
+    parser.add_argument("--version")
+    parser.add_argument("--ref-name")
     parser.add_argument("--package-dir", type=Path, default=None)
     parser.add_argument("--skip-package", action="store_true")
     parser.add_argument("--expected-sha-map", type=Path, default=None)
@@ -179,6 +179,8 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = args.repo_root.resolve()
+    args.version = args.version or tomllib.loads((repo_root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    args.ref_name = args.ref_name or f"refs/tags/v{args.version}"
     validate_tag_version(args.ref_name, args.version)
     packages = inspect_workspace(repo_root, args.version)
 

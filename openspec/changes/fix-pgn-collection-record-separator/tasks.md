@@ -1,0 +1,3 @@
+- [x] Emit one blank separator line in shared Game writer and test successive records under LF and CRLF; no changes to native ChessBase/pass-through.
+- [ ] Verify independent reader parses each record, tags, moves and variations without errors; strict cross-platform CI and release rehearsal.
+- [ ] Publish only after separate owner approval, verify registry archives and repin downstream PlyByte without local workaround.

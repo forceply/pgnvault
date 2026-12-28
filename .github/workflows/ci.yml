@@ -30,6 +30,16 @@ jobs:
         run: cargo +1.97.1 test --workspace --locked
       - name: Test workspace (all features)
         run: cargo +1.97.1 test --workspace --locked --all-features
+      - name: Independent PGN collection reader (python-chess)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/collection"
+          cargo +1.97.1 run --locked -p pgnvault-testkit --example collection_framing_oracle -- "$RUNNER_TEMP/collection"
+          python3 -m venv "$RUNNER_TEMP/pgn-oracle"
+          "$RUNNER_TEMP/pgn-oracle/bin/pip" install 'chess==1.11.2'
+          "$RUNNER_TEMP/pgn-oracle/bin/python" scripts/check_collection_oracle.py "$RUNNER_TEMP/collection"
       - name: Single-nominal-identity check
         shell: bash
         run: |

@@ -555,3 +555,35 @@ fn driver_durable_commit_and_reopen_roundtrip_before_comments_null_moves_and_u16
     assert_eq!(loaded.record.game.header.event.name, g.header.event.name);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn canonical_collection_frames_every_game_lf_and_crlf() {
+    use pgnvault_core::writer::LineEnding;
+    let games =
+        parse_plybyte_strict("[Event \"First\"]\n\n1. e4 e5 *\n\n[Event \"Second\"]\n\n1. d4 d5 *")
+            .unwrap();
+    for (line_ending, newline) in [(LineEnding::Lf, "\n"), (LineEnding::CrLf, "\r\n")] {
+        let cfg = CanonicalWriterConfig {
+            line_ending,
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        for g in &games {
+            write_pgn_game(
+                g,
+                &mut out,
+                &cfg,
+                NullMovePolicy::AllowAnalysis,
+                &Cancel::default(),
+            )
+            .unwrap();
+        }
+        let s = std::str::from_utf8(&out).unwrap();
+        assert!(
+            s.contains(&format!("*{newline}{newline}[Event \"Second\"]")),
+            "{s:?}"
+        );
+        assert!(s.ends_with(&format!("*{newline}{newline}")));
+        assert_eq!(games, parse_plybyte_strict(s).unwrap());
+    }
+}

@@ -688,8 +688,10 @@ const RESERVED_INTERCHANGE_TAGS: &[&str] = &[
 ///
 /// Preserves before-move comments (`1. {before} e4`), after-move comments, initial
 /// comments, `u16` NAGs (respecting `config.nag_policy`), analysis null moves (`--`),
-/// nested variations, custom `SetUp`/`FEN`/`Variant`, and `u32` ratings; rejects
-/// unrepresentable values (entity IDs, reserved tag collisions, `0`/`Undecodable` ratings,
+/// nested variations, custom `SetUp`/`FEN`/`Variant`, and `u32` ratings.
+/// Writes an additional configured line ending after the termination line, so successive
+/// calls form a PGN collection with a blank line between records.
+/// Rejects unrepresentable values (entity IDs, reserved tag collisions, `0`/`Undecodable` ratings,
 /// `BothLost`, comments containing `}`, illegal moves, empty variations) explicitly.
 pub fn write_pgn_game<W: Write>(
     game: &Game,
@@ -901,6 +903,10 @@ pub fn write_pgn_game<W: Write>(
         0,
     )?;
     em.finish(res_str);
+    // A complete PGN game ends with a blank separator line. Readers such
+    // as python-chess use blank lines to delimit games in a stream. Keep
+    // this document-level contract here, not in downstream format drivers.
+    buf.extend_from_slice(nl);
 
     out.write_all(&buf).map_err(|e| Error::Io(e.to_string()))
 }

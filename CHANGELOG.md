@@ -2,6 +2,12 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.3.1]
+
+### Fixed
+- Shared `write_pgn_game` output now ends with a blank separator line using the configured LF or CRLF. Successive calls produce interoperable PGN collections for independent readers. No downstream framing workaround is needed; ChessBase-compatible and untouched passthrough writers remain unchanged.
+- Release rehearsal derives its package version from the workspace manifest rather than a hardcoded tag.
+
 ## [0.3.0] — 2026-12-28
 
 ### Added

@@ -36,7 +36,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs (`u16` supported), analysis null moves (`--`), strict rejections, and line wrapping.
 3. **ChessBase-compatible native serialization** (`NativePgnWriter`, `ChessBaseTagWriter`, `CheckedTagPolicy`, `FusedChessBaseSink`, `TreeChessBaseSink`, `NativeAnnotationArena`) — direct borrowed emission from already-validated GigaChess before/after boards with checked tag validation (`try_push_*`) and atomic rollback, zero hot-path allocations, and zero intermediate PGN reparsing.
 
-## Why PgnVault `0.3.0`?
+## Why PgnVault `0.3.1`?
 
 | What your application needs | What PgnVault gives you |
 | --- | --- |
@@ -46,6 +46,8 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 | **Fast PGN processing & compressed streaming** | Single-pass record scanning, `split_game_ranges`, tag extraction, seven structural counters, legal Standard/Chess960 replay, and bounded streaming over raw PGN, gzip (`flate2` pure-Rust), and Zstandard (`ruzstd`) qualified up to 10M games. |
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
+
+**0.3.1 patch:** successive `write_pgn_game` calls now emit blank-line-separated PGN records with LF or CRLF. The shared writer owns this interoperability contract.
 
 ## Performance: shared `Game` interchange (`0.3.0`)
 
@@ -156,9 +158,9 @@ adversarial integrity/3VL evidence, and downstream migration guidance.
 Edition 2024. Tested on Linux (x86-64 & ARM64), macOS, and Windows.
 
 ```sh
-cargo add pgnvault@0.3.0
+cargo add pgnvault@0.3.1
 # Or include the native ChessDB driver, Game interchange, and PVIDX002 sidecar:
-cargo add pgnvault@0.3.0 --features driver
+cargo add pgnvault@0.3.1 --features driver
 ```
 
 ### Quick start: analyze and replay a PGN

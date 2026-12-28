@@ -1,0 +1,3 @@
+# Fix PGN collection record separator
+
+PgnVault 0.3.0 shared Game writer produces one newline after each result; concatenated calls may be read incorrectly by external parsers expecting blank-line separation. Correct the owning library per ForcePly [ADR-006](https://github.com/forceply/.github/blob/main/docs/adr/006-native-upstream-first-and-versioning.md), without downstream workarounds. Patch version 0.3.1, LF and CRLF; preserve logical facts, canonical record content, native ChessBase formatting and passthrough. Qualify with native and independent parser regression tests, exact package rehearsal and release evidence.
