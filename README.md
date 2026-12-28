@@ -57,10 +57,10 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 
 ## Browser and Node.js — same native engine
 
-`pgnvault@0.4.0` is also available on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.0) as the same checked Rust PGN parser and writer compiled to WebAssembly. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
+`pgnvault@0.4.1` is available on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.1) as the same checked native PgnVault 0.4.0 Rust PGN parser and writer compiled to WebAssembly. This binding-only patch admits valid cross-realm unsigned-byte views (for example, iframe or test-environment input) without changing the native crate versions. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
 
 ```sh
-npm install pgnvault@0.4.0
+npm install pgnvault@0.4.1
 ```
 
 ```ts
