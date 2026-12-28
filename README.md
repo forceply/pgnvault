@@ -5,13 +5,14 @@
 <h1 align="center">PgnVault</h1>
 
 <p align="center">
-  <strong>Fast, lossless PGN processing for Rust chess applications.</strong><br />
+  <strong>Fast, lossless PGN processing for Rust, JavaScript and TypeScript chess applications.</strong><br />
   Parse · validate · stream · index · search · edit · export games directly from PGN.
 </p>
 
 <p align="center">
   <a href="https://github.com/forceply/pgnvault/actions/workflows/ci.yml"><img src="https://github.com/forceply/pgnvault/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://crates.io/crates/pgnvault"><img src="https://img.shields.io/crates/v/pgnvault?style=flat-square&color=blue" alt="crates.io version"></a>
+  <a href="https://www.npmjs.com/package/pgnvault"><img src="https://img.shields.io/npm/v/pgnvault?style=flat-square&color=blue" alt="npm version"></a>
   <a href="https://docs.rs/pgnvault"><img src="https://img.shields.io/docsrs/pgnvault?style=flat-square" alt="API documentation"></a>
   <a href="https://github.com/forceply/pgnvault/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.88%2B-orange?style=flat-square" alt="Rust 1.88+ core / 1.89+ driver"></a>
@@ -53,6 +54,24 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 **0.3.2:** Opt-in numeric-zero and lowercase castling SAN aliases; strict legality, suffix checks and canonical uppercase output are preserved. The default strict replay path is specialized once per game; all 24 final 100K regression guardrails pass. [Release notes and measured tradeoffs](https://github.com/forceply/pgnvault/releases/tag/v0.3.2).
 
 **0.3.1 patch:** successive `write_pgn_game` calls now emit blank-line-separated PGN records with LF or CRLF. The shared writer owns this interoperability contract.
+
+## Browser and Node.js — same native engine
+
+`pgnvault@0.4.0` is also available on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.0) as the same checked Rust PGN parser and writer compiled to WebAssembly. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
+
+```sh
+npm install pgnvault@0.4.0
+```
+
+```ts
+import { initialize, parse, serialize } from 'pgnvault';
+await initialize(); // once per JavaScript realm
+const { game } = parse('1. e4 e5 *').games[0];
+console.log(game.line.moves[0].word); // moves2
+console.log(serialize(game));
+```
+
+For Vite and packaged webviews, explicitly pass the local WASM asset URL. After one initialization, document operations are synchronous and offline. The browser package is bounded to interactive documents; native Rust streaming and database APIs remain the right choice for large collections. Qualified on Node 20/24 and packed Chromium/WebKit consumers with native tree and canonical byte parity. [JavaScript documentation](bindings/wasm/README.md) · [Browser qualification and npm receipt](docs/qualification/browser-wasm/README.md).
 
 ## Performance: shared `Game` interchange (`0.3.0`)
 

@@ -1,0 +1,17 @@
+{
+  "pgnvault-core": {
+    "version": "0.4.0",
+    "sha256": "6f4ff0814d06919a9f4f06d92788814ced55e373c34490f62b793e91d9bfca81",
+    "git_sha": "9e63e018fe5be55bae7132c815b9a9462a278155"
+  },
+  "pgnvault-driver": {
+    "version": "0.4.0",
+    "sha256": "3d102b258a1ec73375f5101e5602279931a7bd1f9c06b607dbf7dffba950490f",
+    "git_sha": "9e63e018fe5be55bae7132c815b9a9462a278155"
+  },
+  "pgnvault": {
+    "version": "0.4.0",
+    "sha256": "f00414f73da0eef0f3f64edc70e21b59e46e04268f299a6da9367f9963305abf",
+    "git_sha": "9e63e018fe5be55bae7132c815b9a9462a278155"
+  }
+}

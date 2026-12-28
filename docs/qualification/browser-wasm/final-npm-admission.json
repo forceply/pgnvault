@@ -1,0 +1,13 @@
+{
+  "version": "0.4.0",
+  "candidate_sha": "337a556104eb5f4eea1b0471f20ef8e7556ce122",
+  "npm_integrity": "sha512-9+5f9JZCvYLSU8gK36+HdjzdVk8lFNYlr0pcX6PvmlHEqblAGMzVH6uRf9qa4cQLMy6b1KNdaSRJxOS13i3Ciw==",
+  "npm_sha256": "86e497b4d6a85df2a4e3494c1de696b8e48c231256dcbdbb4a6d929b272156c1",
+  "wasm_sha256": "6631f211b6d07992d1523a2306d09b5eef801815a94b38419dc26589f2019f8d",
+  "archive_bytes": 400818,
+  "browser_gates": [
+    "chromium",
+    "webkit"
+  ],
+  "entry_count": 80
+}

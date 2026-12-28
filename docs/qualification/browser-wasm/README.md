@@ -33,3 +33,15 @@ Hosted Chromium 136 init 20.4ms; WebKit 18.4 init 36ms. Both fetched the local W
 ## Remaining release gates
 
  Real-device desktop WKWebView qualification and application integration remain separate. npm publication requires owner authorization, name ownership and publisher credentials; npm `pgnvault` currently returns 404, which is not proof of registration rights. No npm publication, release tag or OpenSpec archival has occurred.
+
+## Final npm 0.4.0 publication — PASS, December 28, 2026
+
+Native release `v0.4.0` resolves to `9e63e018fe5be55bae7132c815b9a9462a278155`; all three native registry archives were independently matched to the release tag and SHA-256. Browser publication candidate `337a556104eb5f4eea1b0471f20ef8e7556ce122` contains the approved npm manifest and frozen native source.
+
+- [Same-main browser qualification 52357359212](https://github.com/forceply/pgnvault/actions/runs/52357359212): all checks green, including native oracle, Node, Chromium, WebKit and archive checks.
+- [Non-publishing rehearsal 52358135000](https://github.com/forceply/pgnvault/actions/runs/52358135000): all checks green.
+- [npm publication 52358821541](https://github.com/forceply/pgnvault/actions/runs/52358821541): published, then registry verification initially encountered a transient 404 propagation delay. Independent registry bytes matched exactly and a clean npm consumer passed. The idempotent rerun (job `161946394515`) verified the already-published package, actual registry download and fresh external consumer; all checks green. No republish or tag change.
+- [Published package](https://www.npmjs.com/package/pgnvault/v/0.4.0), 400,818 B, tarball SHA-256 `86e497b4d6a85df2a4e3494c1de696b8e48c231256dcbdbb4a6d929b272156c1`, SRI `sha512-9+5f9JZCvYLSU8gK36+HdjzdVk8lFNYlr0pcX6PvmlHEqblAGMzVH6uRf9qa4cQLMy6b1KNdaSRJxOS13i3Ciw==`. The qualified branch and same-main archives were identical byte for byte.
+- Independent clean-cache registry consumer verified full tree parse/serialization parity, record splitting, typed header edits, bare fragments and movetext-only emission.
+
+The publication workflow is intentionally separated from native tags and uses an explicitly authorized npm publisher; no publication credential is retained in source or artifacts. Following first registration, configure a narrowly scoped package publisher or trusted publishing for future releases.
