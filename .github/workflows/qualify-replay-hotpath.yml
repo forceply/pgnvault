@@ -1,7 +1,5 @@
-name: Focused paired compact replay vs published 0.3.0
+name: Focused paired compact replay vs published 0.3.2
 on:
-  push:
-    branches: ['feat/tolerant-castling-current']
   workflow_dispatch:
 
 permissions:
@@ -76,8 +74,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli
-          BASE="$RUNNER_TEMP/base-v030"
-          git worktree add --detach "$BASE" a786749627c198a305ad579e314a74118ea02e58
+          BASE="$RUNNER_TEMP/base-v032"
+          git worktree add --detach "$BASE" 80a9afdf59f10754ad64880544331a5fb3f42b98
           (cd "$BASE" && cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli)
           echo "BASE_PV_BIN=$BASE/target/release/pgnvault_bench_cli" >> "$GITHUB_ENV"
       - name: Measure eight interleaved pairs, checking semantic parity
@@ -87,7 +85,7 @@ jobs:
         run: |
           python3 scripts/qualify_replay_hotpath.py --corpus "$BENCH_CORPUS" \
             --candidate "$PWD/target/release/pgnvault_bench_cli" \
-            --reference "v030=$BASE_PV_BIN" --rounds 8 \
+            --reference "v032=$BASE_PV_BIN" --rounds 8 \
             --output bench-out/replay-hotpath.json
       - name: Upload raw and summary measurements
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
