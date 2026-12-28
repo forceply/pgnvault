@@ -2,6 +2,19 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.4.0] — 2026-12-28
+
+### Added
+- Explicit, finite publisher annotation policy (`PublisherDialect`) for owned, borrowed, streamed, replayed, indexed and canonical PGN. Evaluation symbols become their documented numeric NAGs; other admitted exact marks retain their text. Unknown SAN remains an error; arbitrary prose is not silently accepted.
+- Bare movetext replay and full `Game` tree interchange from a caller-supplied valid board; shared checked fragment writer and exact source tag/body spans support native editing without synthesizing headers or duplicating the parser.
+- Opt-in resident and read-only disk-sidecar queries bind the annotation policy to their replay identity; canonical writing preserves typed annotations, and original-byte passthrough remains exact.
+- Explicit incomplete-game admission honors a valid header Result without conflating an actual terminated star with missing data. Castling aliases remain independently selectable.
+
+### Compatibility
+- Default strict paths, existing configuration literals and existing default sidecar fingerprints remain unchanged. The new `CommentStyle::Publisher` variant is an intentional minor-version API addition for exhaustive enum consumers.
+- Opt-in dialect indexed databases require a matching fingerprint. Existing durable mutable workspaces retain the standard admission policy; dialect workspaces are read-only.
+- See [Publisher dialect and fragment APIs](docs/PUBLISHER-DIALECT.md), including the bounded vocabulary and source-preserving editing contract.
+
 ## [0.3.2] — 2026-12-28
 
 ### Added

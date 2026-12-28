@@ -36,16 +36,19 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs (`u16` supported), analysis null moves (`--`), strict rejections, and line wrapping.
 3. **ChessBase-compatible native serialization** (`NativePgnWriter`, `ChessBaseTagWriter`, `CheckedTagPolicy`, `FusedChessBaseSink`, `TreeChessBaseSink`, `NativeAnnotationArena`) — direct borrowed emission from already-validated GigaChess before/after boards with checked tag validation (`try_push_*`) and atomic rollback, zero hot-path allocations, and zero intermediate PGN reparsing.
 
-## Why PgnVault `0.3.2`?
+## Why PgnVault `0.4.0`?
 
 | What your application needs | What PgnVault gives you |
 | --- | --- |
+| **Publisher annotations and portable fragments (0.4.0)** | Explicit finite symbolic annotation vocabulary, exact source spans, typed numeric NAGs, full variation trees, bare movetext from a caller-supplied position, and shared movetext emission without a second parser. [Dialect guide](docs/PUBLISHER-DIALECT.md). |
 | **Complete shared PGN interchange (`0.3.0`)** | Full `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}` for `--`/`Z0`), branch-local move-indicator validation (`MoveIndicatorPolicy`), `AttachmentPoint::BeforeMove`, and streaming `read_pgn_games` / `write_pgn_game` over `chessdb::record::Game`. |
 | **Checked native PGN emission (`0.2.0` + `0.3.0`)** | Zero-allocation hot-path writer (`NativePgnWriter`), fused mainline + zero-replay branch pivot, and checked tag APIs (`CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`) with atomic rollback. |
 | **Bounded-RAM disk-indexed PGN queries (`0.3.0`)** | Optional, disposable, SHA-256-verified `PVIDX002` sidecar index (`DiskIndexedPgnDatabase`, `build_disk_index`) over the original immutable `.pgn`, with pinned file descriptors, end-to-end payload integrity, consistent source invalidation, exact ChessDB three-valued + ordered-error semantics, and `43.3 MiB` peak RSS at 1M games. |
 | **Fast PGN processing & compressed streaming** | Single-pass record scanning, `split_game_ranges`, tag extraction, seven structural counters, legal Standard/Chess960 replay, and bounded streaming over raw PGN, gzip (`flate2` pure-Rust), and Zstandard (`ruzstd`) qualified up to 10M games. |
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
+
+**0.4.0:** Opt in to documented publisher annotations rather than treating arbitrary malformed moves as comments. Source layout and fragment APIs support native editing workflows while the default strict parser remains unchanged.
 
 **0.3.2:** Opt-in numeric-zero and lowercase castling SAN aliases; strict legality, suffix checks and canonical uppercase output are preserved. The default strict replay path is specialized once per game; all 24 final 100K regression guardrails pass. [Release notes and measured tradeoffs](https://github.com/forceply/pgnvault/releases/tag/v0.3.2).
 
@@ -160,9 +163,9 @@ adversarial integrity/3VL evidence, and downstream migration guidance.
 Edition 2024. Tested on Linux (x86-64 & ARM64), macOS, and Windows.
 
 ```sh
-cargo add pgnvault@0.3.2
+cargo add pgnvault@0.4.0
 # Or include the native ChessDB driver, Game interchange, and PVIDX002 sidecar:
-cargo add pgnvault@0.3.2 --features driver
+cargo add pgnvault@0.4.0 --features driver
 ```
 
 ### Quick start: analyze and replay a PGN
