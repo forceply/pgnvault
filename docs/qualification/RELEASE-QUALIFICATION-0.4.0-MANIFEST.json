@@ -1,0 +1,160 @@
+{
+  "revision": "9e63e018fe5be55bae7132c815b9a9462a278155",
+  "paired_native": [
+    {
+      "file": "100k-arm/results-100k.json",
+      "sha256": "a53d0a17ca7ce66169222115b0090d80ca665d2e0fd8397e15e7459267b11076",
+      "tier": "100k",
+      "runner": "GitHub Actions 1000008811",
+      "wins": 12,
+      "nonwins": [],
+      "history_guardrail_pass": 10,
+      "history_guardrail_total": 12,
+      "history_nonwins": [
+        {
+          "candidate": "pgnvault-core (compact B96 1w)",
+          "primary_metric": "internal_ns",
+          "p95_wall_ratio": 1.074,
+          "p95_internal_ratio": 1.0817,
+          "rss_ratio": 1.0006
+        },
+        {
+          "candidate": "pgnvault-core (compact B96 par)",
+          "primary_metric": "wall_ns",
+          "p95_wall_ratio": 1.099,
+          "p95_internal_ratio": 1.1294,
+          "rss_ratio": 1.0009
+        }
+      ]
+    },
+    {
+      "file": "100k-x64/results-100k.json",
+      "sha256": "c65e393b7e661b3111a07167e601560e0df66aba08dacb9bde6a4a93d96e197d",
+      "tier": "100k",
+      "runner": "GitHub Actions 1000008815",
+      "wins": 12,
+      "nonwins": [],
+      "history_guardrail_pass": 10,
+      "history_guardrail_total": 12,
+      "history_nonwins": [
+        {
+          "candidate": "pgnvault-core (compact B96 1w)",
+          "primary_metric": "internal_ns",
+          "p95_wall_ratio": 1.05,
+          "p95_internal_ratio": 1.0564,
+          "rss_ratio": 1.0
+        },
+        {
+          "candidate": "pgnvault-core (compact B96 par)",
+          "primary_metric": "wall_ns",
+          "p95_wall_ratio": 1.0511,
+          "p95_internal_ratio": 1.067,
+          "rss_ratio": 1.0004
+        }
+      ]
+    },
+    {
+      "file": "1m-ubuntu-24.04-arm/results-1m.json",
+      "sha256": "be3ee1970247702e7b56c67d69d0a8f076cff8381305035ac9a5248d787adc3d",
+      "tier": "1m",
+      "runner": "GitHub Actions 1000008812",
+      "wins": 10,
+      "nonwins": [
+        {
+          "pgnvault": "pgnvault-core (P0 file)",
+          "comparator": "pgn-reader (file)",
+          "group": "skip",
+          "metric": "wall_ns",
+          "ratio_point": 0.8245,
+          "ci95_low": 0.8083,
+          "ci95_high": 0.8411,
+          "passes_5pct_gate": false
+        },
+        {
+          "pgnvault": "pgnvault-core (P0 resident)",
+          "comparator": "pgn-reader (resident)",
+          "group": "skip",
+          "metric": "internal_ns",
+          "ratio_point": 0.9377,
+          "ci95_low": 0.9359,
+          "ci95_high": 0.9395,
+          "passes_5pct_gate": false
+        }
+      ],
+      "history_guardrail_pass": 0,
+      "history_guardrail_total": 0,
+      "history_nonwins": []
+    },
+    {
+      "file": "1m-ubuntu-latest/results-1m.json",
+      "sha256": "a5b4a01778b0754507ea842aa36088e30b8531d8050d539c9fd3e760211aa62e",
+      "tier": "1m",
+      "runner": "GitHub Actions 1000008814",
+      "wins": 10,
+      "nonwins": [
+        {
+          "pgnvault": "pgnvault-core (P0 file)",
+          "comparator": "pgn-reader (file)",
+          "group": "skip",
+          "metric": "wall_ns",
+          "ratio_point": 0.7484,
+          "ci95_low": 0.7382,
+          "ci95_high": 0.7588,
+          "passes_5pct_gate": false
+        },
+        {
+          "pgnvault": "pgnvault-core (P0 resident)",
+          "comparator": "pgn-reader (resident)",
+          "group": "skip",
+          "metric": "internal_ns",
+          "ratio_point": 0.8029,
+          "ci95_low": 0.8,
+          "ci95_high": 0.8058,
+          "passes_5pct_gate": false
+        }
+      ],
+      "history_guardrail_pass": 0,
+      "history_guardrail_total": 0,
+      "history_nonwins": []
+    }
+  ],
+  "direct": [
+    {
+      "runner": "GitHub Actions 1000008813",
+      "mode": "replay-compact",
+      "paired_median_ratio": 1.0395507402238628,
+      "median_ratio": 1.038183996816412,
+      "p95_ratio": 1.0328324704470355,
+      "rss_ratio": 1.0
+    },
+    {
+      "runner": "GitHub Actions 1000008813",
+      "mode": "replay-compact-par",
+      "paired_median_ratio": 1.0226324077368867,
+      "median_ratio": 1.0231532378009012,
+      "p95_ratio": 0.9612893508145091,
+      "rss_ratio": 0.9999884098284655
+    },
+    {
+      "runner": "GitHub Actions 1000008817",
+      "mode": "replay-compact",
+      "paired_median_ratio": 1.0186523487486383,
+      "median_ratio": 1.0219843547269971,
+      "p95_ratio": 1.0196471511530238,
+      "rss_ratio": 0.9996033782837945
+    },
+    {
+      "runner": "GitHub Actions 1000008817",
+      "mode": "replay-compact-par",
+      "paired_median_ratio": 0.97454377048938,
+      "median_ratio": 1.0133633705798355,
+      "p95_ratio": 0.8392352888130177,
+      "rss_ratio": 0.9998040820089661
+    }
+  ],
+  "archives": {
+    "pgnvault-core": "6f4ff0814d06919a9f4f06d92788814ced55e373c34490f62b793e91d9bfca81",
+    "pgnvault-driver": "3d102b258a1ec73375f5101e5602279931a7bd1f9c06b607dbf7dffba950490f",
+    "pgnvault": "f00414f73da0eef0f3f64edc70e21b59e46e04268f299a6da9367f9963305abf"
+  }
+}

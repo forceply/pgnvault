@@ -8,5 +8,5 @@
 - [x] Wire resident/disk admission and policy fingerprint; preserve default sidecar compatibility or explicitly qualify any required migration.
 ## 3. Qualification
 - [x] Run synthetic regression cases, split matrix, full owned/borrowed/stream/driver parity and roundtrip; preserve baseline default behavior.
-- [ ] Run native correctness, benchmark guardrails, all platforms/MSRV and package consumer rehearsal. Record provenance and exact revision.
-- [ ] Report owner release readiness; do not publish without authorization.
+- [x] Run native correctness, benchmark guardrails, all platforms/MSRV and package consumer rehearsal. Record provenance and exact revision.
+- [x] Report owner release readiness; do not publish without authorization.
