@@ -16,6 +16,7 @@ pub mod nag;
 pub mod native_writer;
 pub mod parallel;
 pub mod policy;
+pub mod publisher;
 pub mod replay;
 pub mod san;
 pub mod scan;
@@ -31,8 +32,9 @@ pub use chessbase_comments::{
 };
 pub use gigachess;
 pub use lex::{
-    BorrowedLexEvent, CommentStyle, LexEvent, LexedRecord, lex_record, split_symbolic_nag,
-    visit_record_normalized,
+    BorrowedLexEvent, CommentStyle, LexEvent, LexedRecord, RecordLayout, lex_record,
+    lex_record_with_dialect, record_layout, split_symbolic_nag, visit_record_normalized,
+    visit_record_normalized_with_dialect,
 };
 pub use nag::{SYMBOLIC_NAGS, SymbolicNag, nag_to_symbolic, symbolic_to_nag};
 pub use native_writer::{
@@ -51,10 +53,12 @@ pub use policy::{
     LexMode, MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
     ResourceBudget, SemanticLevel, SuffixPolicy, VariantMode,
 };
+pub use publisher::{DialectError, PublisherAnnotation, PublisherDialect};
 pub use replay::{
     AnnotationPayload, AttachedAnnotation, ReplayConfig, ReplayedRecord, ResolvedPly,
-    VariationLine, canonical_board96, canonical_board96_refresh, normalize_legal_ep, replay_pgn,
-    replay_record, startpos_board96,
+    VariationLine, canonical_board96, canonical_board96_refresh, normalize_legal_ep,
+    replay_movetext_with_dialect, replay_pgn, replay_pgn_with_dialect, replay_record,
+    replay_record_with_dialect, startpos_board96,
 };
 pub use san::{
     FastReplayBoard, ParsedMoveIndicator, ResolvedSan, SanError, parse_move_indicator,
@@ -76,5 +80,8 @@ pub use source::{
     scan_zstd_stream, scan_zstd_stream_with_limits,
 };
 pub use stats::{StatsCounters, compute_stats, count_record_stats};
-pub use stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_checked, visit_pgn_reader};
+pub use stream_visit::{
+    PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_checked, visit_pgn_bytes_with_dialect,
+    visit_pgn_reader, visit_pgn_reader_with_dialect,
+};
 pub use writer::{CanonicalWriter, CanonicalWriterConfig, LineEnding, PassthroughWriter};

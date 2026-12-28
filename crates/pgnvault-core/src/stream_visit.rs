@@ -20,6 +20,7 @@ use crate::policy::{
     BudgetDimension, ByteSpan, CoverageReport, Diagnostic, DiagnosticKind, GameTermination,
     ParseMode, RecordId, RecordStatus,
 };
+use crate::publisher::{PublisherAnnotation, PublisherDialect};
 use crate::scan::{ParseOptions, UTF8_BOM, match_termination_at};
 
 /// Zero-allocation single-pass PGN visitor receiving borrowed `&[u8]` slices.
@@ -90,6 +91,22 @@ pub trait PgnVisitor {
     #[inline(always)]
     fn comment(&mut self, _style: CommentStyle, _body: &[u8]) -> ControlFlow<()> {
         ControlFlow::Continue(())
+    }
+
+    /// Exact opt-in publisher token and its original decoded source span.
+    /// The default implementation forwards canonical NAGs or typed raw comments
+    /// through the existing semantic callbacks, so current visitors retain meaning.
+    #[inline]
+    fn publisher_annotation(
+        &mut self,
+        kind: PublisherAnnotation,
+        raw: &[u8],
+        _span: ByteSpan,
+    ) -> ControlFlow<()> {
+        match kind {
+            PublisherAnnotation::Nag(code) => self.nag(code),
+            PublisherAnnotation::Raw => self.comment(CommentStyle::Publisher, raw),
+        }
     }
 
     /// Called on `(` entering a RAV.
@@ -192,10 +209,11 @@ impl StreamState {
     /// When `IS_EOF == true`, all remaining bytes are consumed and any open record is
     /// finalized; the `!IS_EOF` branches compile out completely for resident slices.
     #[inline]
-    fn feed<const IS_EOF: bool, V: PgnVisitor>(
+    fn feed<const IS_EOF: bool, const DIALECT: bool, V: PgnVisitor>(
         &mut self,
         input: &[u8],
         options: &ParseOptions,
+        dialect: Option<&PublisherDialect>,
         visitor: &mut V,
         report: &mut CoverageReport,
     ) -> usize {
@@ -240,6 +258,33 @@ impl StreamState {
         let mut move_count = self.move_count;
         let mut fatal_stop = self.fatal_stop;
 
+        macro_rules! admit_publisher {
+            ($tok:expr,$start:expr) => {
+                if DIALECT && let Some(mark) = dialect.and_then(|p| p.classify($tok)) {
+                    let span =
+                        ByteSpan::new(stream_offset + $start as u64, stream_offset + pos as u64);
+                    if $tok.len() > max_comment {
+                        report.diagnostics.push(Diagnostic {
+                            record_id: Some(RecordId(next_record_id)),
+                            span,
+                            kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
+                            detail: "publisher annotation exceeds max_comment_bytes".into(),
+                        });
+                        report.error_records += 1;
+                        fatal_stop = true;
+                        break;
+                    }
+                    if (rav_depth == 0 || wants_vars)
+                        && visitor.publisher_annotation(mark, $tok, span).is_break()
+                    {
+                        report.observer_stopped = true;
+                        fatal_stop = true;
+                        break;
+                    }
+                    continue;
+                }
+            };
+        }
         macro_rules! ensure_record_only {
             ($start_pos:expr) => {
                 if !in_record {
@@ -470,7 +515,13 @@ impl StreamState {
 
             // Tight inner ASCII movetext loop at rav_depth == 0 when visitor wants movetext:
             // eliminates per-token outer-loop dispatch, cancel checks, and cold diagnostic code.
-            if wants_movetext && in_record && in_movetext && rav_depth == 0 && cancel.is_none() {
+            if !DIALECT
+                && wants_movetext
+                && in_record
+                && in_movetext
+                && rav_depth == 0
+                && cancel.is_none()
+            {
                 let limit = if IS_EOF {
                     total
                 } else {
@@ -614,6 +665,7 @@ impl StreamState {
                         fatal_stop = true;
                         break;
                     }
+                    admit_publisher!(tok, start);
                     move_count += 1;
                     if move_count > max_moves {
                         report.diagnostics.push(Diagnostic {
@@ -1803,6 +1855,26 @@ impl StreamState {
                         fatal_stop = true;
                         break;
                     }
+                    admit_publisher!(&input[start..pos], start);
+                    if DIALECT {
+                        move_count += 1;
+                        if move_count > max_moves {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + pos as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(
+                                    BudgetDimension::MovesPerRecord,
+                                ),
+                                detail: "move count exceeds max_moves_per_record".into(),
+                            });
+                            report.error_records += 1;
+                            fatal_stop = true;
+                            break;
+                        }
+                    }
                     if (rav_depth == 0 || wants_vars)
                         && visitor.san(&input[start..pos], None).is_break()
                     {
@@ -1856,6 +1928,26 @@ impl StreamState {
                         report.error_records += 1;
                         fatal_stop = true;
                         break;
+                    }
+                    admit_publisher!(tok, start);
+                    if DIALECT {
+                        move_count += 1;
+                        if move_count > max_moves {
+                            report.diagnostics.push(Diagnostic {
+                                record_id: Some(RecordId(next_record_id)),
+                                span: ByteSpan::new(
+                                    stream_offset + start as u64,
+                                    stream_offset + pos as u64,
+                                ),
+                                kind: DiagnosticKind::BudgetExceeded(
+                                    BudgetDimension::MovesPerRecord,
+                                ),
+                                detail: "move count exceeds max_moves_per_record".into(),
+                            });
+                            report.error_records += 1;
+                            fatal_stop = true;
+                            break;
+                        }
                     }
                     if rav_depth == 0 || wants_vars {
                         let (san_bytes, sym_nag) = split_symbolic_nag_bytes(tok);
@@ -1935,9 +2027,26 @@ pub fn visit_pgn_bytes_checked<V: PgnVisitor>(
     options: &ParseOptions,
     visitor: &mut V,
 ) -> (CoverageReport, bool) {
+    visit_pgn_bytes_impl::<false, V>(input, options, None, visitor)
+}
+/// Visit decoded bytes with an explicit publisher dialect.
+pub fn visit_pgn_bytes_with_dialect<V: PgnVisitor>(
+    input: &[u8],
+    options: &ParseOptions,
+    dialect: &PublisherDialect,
+    visitor: &mut V,
+) -> CoverageReport {
+    visit_pgn_bytes_impl::<true, V>(input, options, Some(dialect), visitor).0
+}
+fn visit_pgn_bytes_impl<const DIALECT: bool, V: PgnVisitor>(
+    input: &[u8],
+    options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
+    visitor: &mut V,
+) -> (CoverageReport, bool) {
     let mut state = StreamState::new();
     let mut report = CoverageReport::default();
-    let _ = state.feed::<true, V>(input, options, visitor, &mut report);
+    let _ = state.feed::<true, DIALECT, V>(input, options, dialect, visitor, &mut report);
     report.consumed_bytes = state.stream_offset;
     report.decoder_verified = !state.fatal_stop;
     let ended_clean = !state.in_record
@@ -1954,8 +2063,25 @@ pub fn visit_pgn_bytes_checked<V: PgnVisitor>(
 /// Stream a PGN `io::Read` source in a true single pass using a 128 KiB refillable
 /// buffer (~2–3 MiB peak RSS) with zero pre-scanning and zero per-token heap allocations.
 pub fn visit_pgn_reader<R: Read, V: PgnVisitor>(
+    reader: R,
+    options: &ParseOptions,
+    visitor: &mut V,
+) -> io::Result<CoverageReport> {
+    visit_pgn_reader_impl::<false, R, V>(reader, options, None, visitor)
+}
+/// Bounded rolling-window visitor with explicit publisher annotations.
+pub fn visit_pgn_reader_with_dialect<R: Read, V: PgnVisitor>(
+    reader: R,
+    options: &ParseOptions,
+    dialect: &PublisherDialect,
+    visitor: &mut V,
+) -> io::Result<CoverageReport> {
+    visit_pgn_reader_impl::<true, R, V>(reader, options, Some(dialect), visitor)
+}
+fn visit_pgn_reader_impl<const DIALECT: bool, R: Read, V: PgnVisitor>(
     mut reader: R,
     options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
     visitor: &mut V,
 ) -> io::Result<CoverageReport> {
     const INITIAL_CAP: usize = 128 * 1024;
@@ -1987,14 +2113,21 @@ pub fn visit_pgn_reader<R: Read, V: PgnVisitor>(
         };
 
         if n == 0 {
-            let _ = state.feed::<true, V>(&buf[..valid], options, visitor, &mut report);
+            let _ = state.feed::<true, DIALECT, V>(
+                &buf[..valid],
+                options,
+                dialect,
+                visitor,
+                &mut report,
+            );
             report.consumed_bytes = state.stream_offset;
             report.decoder_verified = !state.fatal_stop;
             break;
         }
 
         valid += n;
-        let consumed = state.feed::<false, V>(&buf[..valid], options, visitor, &mut report);
+        let consumed =
+            state.feed::<false, DIALECT, V>(&buf[..valid], options, dialect, visitor, &mut report);
         if state.fatal_stop {
             report.consumed_bytes = state.stream_offset;
             report.decoder_verified = false;

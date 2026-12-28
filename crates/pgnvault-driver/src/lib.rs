@@ -51,6 +51,7 @@ use chessdb_exec::query::{
 use gigachess::{BOARD96_SIZE, Board, Move};
 use pgnvault_core::parallel::find_speculative_game_splits;
 use pgnvault_core::policy::{ByteSpan, RecordId};
+use pgnvault_core::publisher::PublisherDialect;
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::scan::scan_partition;
 use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig};
@@ -114,6 +115,15 @@ fn fingerprint_128(bytes: &[u8]) -> [u8; 16] {
         hash = hash.wrapping_mul(PRIME);
     }
     hash.to_le_bytes()
+}
+
+fn policy_snapshot(source: [u8; 16], cfg: &ReplayConfig, dialect: &PublisherDialect) -> [u8; 16] {
+    let mut bytes = Vec::with_capacity(24);
+    bytes.extend_from_slice(&source);
+    bytes.extend_from_slice(
+        &disk_index::replay_config_fingerprint_with_dialect(cfg, dialect).to_le_bytes(),
+    );
+    fingerprint_128(&bytes)
 }
 
 /// Capabilities advertised by [`PgnSession`] for `Q0`–`Q4` queries.
@@ -444,6 +454,7 @@ struct DatabaseState {
 pub struct PgnDatabase {
     source: Arc<[u8]>,
     replay_config: ReplayConfig,
+    dialect: Option<PublisherDialect>,
     snapshot_policy: SnapshotPolicy,
     state: Arc<RwLock<DatabaseState>>,
     storage: Option<Arc<FileStorage>>,
@@ -485,6 +496,7 @@ fn build_anchors_for_records(
 fn parse_bytes_to_records(
     vec: &[u8],
     config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
 ) -> Result<(Vec<IndexedPgnRecord>, ByteSpan), Error> {
     let workers = std::thread::available_parallelism()
         .map(|n| n.get())
@@ -525,8 +537,8 @@ fn parse_bytes_to_records(
                             start_off as u64 + span.trimmed_range.start,
                             start_off as u64 + span.trimmed_range.end,
                         );
-                        local.push(record_map::build_indexed_record_compact(
-                            rslice, span, config,
+                        local.push(record_map::build_indexed_record_with_optional_dialect(
+                            rslice, span, config, dialect, false,
                         )?);
                     }
                     let trailing = ByteSpan::new(
@@ -607,8 +619,8 @@ fn parse_bytes_to_records(
                     for &span in chunk {
                         let slice = &vec
                             [span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-                        local.push(record_map::build_indexed_record_compact(
-                            slice, span, config,
+                        local.push(record_map::build_indexed_record_with_optional_dialect(
+                            slice, span, config, dialect, false,
                         )?);
                     }
                     Ok::<_, Error>(local)
@@ -627,8 +639,8 @@ fn parse_bytes_to_records(
         let mut out = Vec::with_capacity(partition.records.len());
         for span in partition.records {
             let slice = &vec[span.trimmed_range.start as usize..span.trimmed_range.end as usize];
-            out.push(record_map::build_indexed_record_compact(
-                slice, span, config,
+            out.push(record_map::build_indexed_record_with_optional_dialect(
+                slice, span, config, dialect, false,
             )?);
         }
         out
@@ -658,7 +670,7 @@ fn state_from_manifest(
     replay_config: &ReplayConfig,
     policy: SnapshotPolicy,
 ) -> Result<DatabaseState, Error> {
-    let (parsed, trailing_gap) = parse_bytes_to_records(&active_bytes, replay_config)?;
+    let (parsed, trailing_gap) = parse_bytes_to_records(&active_bytes, replay_config, None)?;
     if parsed.len() != manifest.active_ids.len() {
         return Err(Error::Corrupt(format!(
             "manifest active_ids count ({}) does not match active PGN record count ({})",
@@ -833,6 +845,7 @@ fn export_passthrough_state<W: Write>(
 fn export_canonical_state<W: Write>(
     state: &DatabaseState,
     replay_config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
     config: CanonicalWriterConfig,
     out: &mut W,
 ) -> Result<(), Error> {
@@ -849,14 +862,15 @@ fn export_canonical_state<W: Write>(
         let record_bytes = if is_untouched {
             let start = rec.span.trimmed_range.start as usize;
             let end = rec.span.trimmed_range.end as usize;
-            writer
-                .format_record_bytes(
-                    &backing[start..end],
-                    rec.span.trimmed_range.start,
-                    RecordId(rec.id.0),
-                    replay_config,
-                )
-                .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?
+            let raw = &backing[start..end];
+            let offset = rec.span.trimmed_range.start;
+            let id = RecordId(rec.id.0);
+            if let Some(dialect) = dialect {
+                writer.format_record_bytes_with_dialect(raw, offset, id, replay_config, dialect)
+            } else {
+                writer.format_record_bytes(raw, offset, id, replay_config)
+            }
+            .map_err(|e| Error::Corrupt(format!("canonical export failed: {e}")))?
         } else {
             serializer::format_playable_record_pgn(&rec.playable, config)?
         };
@@ -920,12 +934,32 @@ impl PgnDatabase {
         ingest: DriverIngestConfig,
         generation: u64,
     ) -> Result<Self, Error> {
+        Self::from_bytes_with_optional_dialect(bytes, ingest, generation, None)
+    }
+    /// Immutable read-only resident snapshot with explicit publisher admission.
+    /// This policy is not accepted by mutable workspace constructors.
+    pub fn from_bytes_with_dialect(
+        bytes: impl Into<Vec<u8>>,
+        ingest: DriverIngestConfig,
+        dialect: PublisherDialect,
+    ) -> Result<Self, Error> {
+        Self::from_bytes_with_optional_dialect(bytes, ingest, 1, Some(dialect))
+    }
+    fn from_bytes_with_optional_dialect(
+        bytes: impl Into<Vec<u8>>,
+        ingest: DriverIngestConfig,
+        generation: u64,
+        dialect: Option<PublisherDialect>,
+    ) -> Result<Self, Error> {
         let config = ingest.replay;
         let policy = ingest.snapshot_policy;
         let vec = bytes.into();
-        let source_hash = fingerprint_128(&vec);
+        let mut source_hash = fingerprint_128(&vec);
+        if let Some(dialect) = dialect.as_ref() {
+            source_hash = policy_snapshot(source_hash, &config, dialect);
+        }
 
-        let (parsed, trailing_gap) = parse_bytes_to_records(&vec, &config)?;
+        let (parsed, trailing_gap) = parse_bytes_to_records(&vec, &config, dialect.as_ref())?;
         let leading_gap = parsed
             .first()
             .map_or(trailing_gap, |r| r.span.preceding_gap);
@@ -940,6 +974,7 @@ impl PgnDatabase {
         Ok(Self {
             source: Arc::clone(&source_arc),
             replay_config: config,
+            dialect,
             snapshot_policy: policy,
             state: Arc::new(RwLock::new(DatabaseState {
                 snapshot: Snapshot {
@@ -1025,7 +1060,7 @@ impl PgnDatabase {
         let state = if let Some((manifest, active_bytes)) = loaded_manifest {
             state_from_manifest(&source_arc, active_bytes, &manifest, &config, policy)?
         } else {
-            let (parsed, trailing_gap) = parse_bytes_to_records(&source_arc, &config)?;
+            let (parsed, trailing_gap) = parse_bytes_to_records(&source_arc, &config, None)?;
             let leading_gap = parsed
                 .first()
                 .map_or(trailing_gap, |r| r.span.preceding_gap);
@@ -1058,6 +1093,7 @@ impl PgnDatabase {
         Ok(Self {
             source: source_arc,
             replay_config: config,
+            dialect: None,
             snapshot_policy: policy,
             state: Arc::new(RwLock::new(state)),
             storage: Some(storage),
@@ -1202,7 +1238,13 @@ impl PgnDatabase {
         if expected != state.snapshot {
             return Err(Error::Conflict);
         }
-        export_canonical_state(&state, &self.replay_config, config, out)
+        export_canonical_state(
+            &state,
+            &self.replay_config,
+            self.dialect.as_ref(),
+            config,
+            out,
+        )
     }
 
     /// Clone an `Arc` to the disposable in-memory metadata and ECO lookup index.
@@ -1545,6 +1587,7 @@ pub struct PgnSession<'a> {
     records: Arc<Vec<Option<Arc<IndexedPgnRecord>>>>,
     active_backing: Arc<[u8]>,
     replay_config: ReplayConfig,
+    dialect: Option<PublisherDialect>,
     metadata_index: Arc<InMemoryMetadataIndex>,
     board96_anchors: Arc<Vec<(u16, Vec<[u8; BOARD96_SIZE]>)>>,
     cancel: &'a Cancel,
@@ -1578,10 +1621,12 @@ impl<'a> PgnSession<'a> {
                 rec.id.0
             )));
         }
-        let mut full = record_map::build_indexed_record(
+        let mut full = record_map::build_indexed_record_with_optional_dialect(
             &self.active_backing[start..end],
             rec.span,
             &self.replay_config,
+            self.dialect.as_ref(),
+            true,
         )?;
         full.playable.game.header.id = rec.id;
         Ok(full.playable)
@@ -1982,6 +2027,7 @@ impl Database for PgnDatabase {
             records,
             active_backing,
             replay_config: self.replay_config.clone(),
+            dialect: self.dialect.clone(),
             metadata_index,
             board96_anchors,
             cancel,
@@ -2522,13 +2568,15 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
 pub type DriverPlayableRecord = PlayableRecord;
 
 pub use interchange::{
-    PgnInterchangeConfig, StarResultMapping, read_pgn_games, read_pgn_games_bytes,
-    read_pgn_games_bytes_with_castling_notation, read_pgn_games_with_castling_notation,
-    write_pgn_game,
+    PgnInterchangeConfig, StarResultMapping, read_movetext_game_with_dialect, read_pgn_games,
+    read_pgn_games_bytes, read_pgn_games_bytes_with_castling_notation,
+    read_pgn_games_bytes_with_dialect, read_pgn_games_with_castling_notation,
+    read_pgn_games_with_dialect, write_pgn_game, write_pgn_movetext,
 };
 
 pub use disk_index::{
     DiskIndexBuildStats, DiskIndexConfig, DiskIndexError, DiskIndexedPgnDatabase,
-    DiskIndexedPgnSession, HotTreeEntry, build_disk_index, default_sidecar_path,
-    position_key_from_board, position_key_from_exact, replay_config_fingerprint,
+    DiskIndexedPgnSession, HotTreeEntry, build_disk_index, build_disk_index_with_dialect,
+    default_sidecar_path, position_key_from_board, position_key_from_exact,
+    replay_config_fingerprint, replay_config_fingerprint_with_dialect,
 };

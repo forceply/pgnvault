@@ -62,14 +62,15 @@ use pgnvault_core::policy::{
     CoverageLevel, DuplicateTagPolicy, GameTermination, ParseMode, RecordId, RecordStatus,
     SuffixPolicy, VariantMode,
 };
+use pgnvault_core::publisher::PublisherDialect;
 use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::san::resolve_san_and_play_fast_bytes_with_castling_notation;
 use pgnvault_core::scan::RecordSpan;
 use pgnvault_core::source::scan_partition_reader_with_observer;
-use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes};
+use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_with_dialect};
 
 use crate::PgnCapabilities;
-use crate::record_map::{IndexedPgnRecord, build_indexed_record, build_indexed_record_compact};
+use crate::record_map::{IndexedPgnRecord, build_indexed_record_with_optional_dialect};
 
 const MAGIC: [u8; 8] = *b"PVIDX002";
 const END_MAGIC: [u8; 8] = *b"ENDPVIDX";
@@ -260,6 +261,27 @@ pub fn replay_config_fingerprint(cfg: &ReplayConfig) -> u64 {
         buf.extend_from_slice(b"castling-alias-v1");
     }
     fnv1a_64(&buf)
+}
+
+/// Stable domain-separated fingerprint for opted-in publisher indexes. Includes
+/// the sorted, deduplicated caller vocabulary. The legacy default fingerprint stays unchanged.
+pub fn replay_config_fingerprint_with_dialect(
+    cfg: &ReplayConfig,
+    dialect: &PublisherDialect,
+) -> u64 {
+    let mut bytes = b"publisher-dialect-v1\0".to_vec();
+    bytes.extend_from_slice(&replay_config_fingerprint(cfg).to_le_bytes());
+    for word in dialect.words() {
+        bytes.push(word.len() as u8);
+        bytes.extend_from_slice(word.as_bytes());
+    }
+    fnv1a_64(&bytes)
+}
+fn optional_fingerprint(cfg: &ReplayConfig, dialect: Option<&PublisherDialect>) -> u64 {
+    dialect.map_or_else(
+        || replay_config_fingerprint(cfg),
+        |d| replay_config_fingerprint_with_dialect(cfg, d),
+    )
 }
 
 /// Positional read from an already-opened pinned `File` handle without modifying any seek cursor.
@@ -2476,6 +2498,25 @@ pub fn build_disk_index(
     config: &DiskIndexConfig,
     cancel: &Cancel,
 ) -> Result<DiskIndexBuildStats, DiskIndexError> {
+    build_disk_index_optional(pgn_path, sidecar_path, config, None, cancel)
+}
+/// Build a disposable disk index bound to a specified publisher policy.
+pub fn build_disk_index_with_dialect(
+    pgn_path: &Path,
+    sidecar_path: &Path,
+    config: &DiskIndexConfig,
+    dialect: &PublisherDialect,
+    cancel: &Cancel,
+) -> Result<DiskIndexBuildStats, DiskIndexError> {
+    build_disk_index_optional(pgn_path, sidecar_path, config, Some(dialect), cancel)
+}
+fn build_disk_index_optional(
+    pgn_path: &Path,
+    sidecar_path: &Path,
+    config: &DiskIndexConfig,
+    dialect: Option<&PublisherDialect>,
+    cancel: &Cancel,
+) -> Result<DiskIndexBuildStats, DiskIndexError> {
     if cancel.check().is_err() {
         return Err(DiskIndexError::Cancelled);
     }
@@ -2495,7 +2536,7 @@ pub fn build_disk_index(
     let tmp_dir = scratch_base.join(format!(".pvidx-build-{pid}-{nonce}"));
     fs::create_dir_all(&tmp_dir)?;
 
-    let result = build_disk_index_inner(pgn_path, sidecar_path, &tmp_dir, config, cancel);
+    let result = build_disk_index_inner(pgn_path, sidecar_path, &tmp_dir, config, dialect, cancel);
     let _ = fs::remove_dir_all(&tmp_dir);
     result
 }
@@ -2505,6 +2546,7 @@ fn build_disk_index_inner(
     sidecar_path: &Path,
     tmp_dir: &Path,
     config: &DiskIndexConfig,
+    dialect: Option<&PublisherDialect>,
     cancel: &Cancel,
 ) -> Result<DiskIndexBuildStats, DiskIndexError> {
     let source_file = File::open(pgn_path)?;
@@ -2559,7 +2601,32 @@ fn build_disk_index_inner(
                 &config.replay_config,
                 &mut postings_buf,
             );
-            let _ = visit_pgn_bytes(rec_slice, &scan_opts, &mut indexer);
+            if let Some(dialect) = dialect {
+                // Validate full authoritative replay before committing postings; unknown/malformed
+                // SAN is not silently omitted by the opt-in indexing path.
+                if let Err(e) = build_indexed_record_with_optional_dialect(
+                    rec_slice,
+                    span,
+                    &config.replay_config,
+                    Some(dialect),
+                    false,
+                ) {
+                    parse_err = Some(DiskIndexError::Corrupt(format!(
+                        "publisher index record: {e}"
+                    )));
+                    return std::ops::ControlFlow::Break(());
+                }
+                let report =
+                    visit_pgn_bytes_with_dialect(rec_slice, &scan_opts, dialect, &mut indexer);
+                if !report.decoder_verified || report.error_records > 0 {
+                    parse_err = Some(DiskIndexError::Corrupt(
+                        "publisher index lexical error".into(),
+                    ));
+                    return std::ops::ControlFlow::Break(());
+                }
+            } else {
+                let _ = visit_pgn_bytes(rec_slice, &scan_opts, &mut indexer);
+            }
             let entry = indexer.finish(off, len as u32, slice_hash);
             if (entry.flags & FLAG_CUSTOM_START) != 0 {
                 custom_start_count += 1;
@@ -2832,7 +2899,7 @@ fn build_disk_index_inner(
         tree_offset,
         tree_count: hot_tree.len() as u64,
         custom_start_count,
-        config_fingerprint: replay_config_fingerprint(&config.replay_config),
+        config_fingerprint: optional_fingerprint(&config.replay_config, dialect),
         payload_sha256,
         total_file_len,
         max_record_bytes,
@@ -3099,6 +3166,7 @@ pub struct DiskIndexedPgnDatabase {
     seals: Arc<SidecarIntegritySeals>,
     snapshot: Snapshot,
     replay_config: ReplayConfig,
+    dialect: Option<PublisherDialect>,
 }
 
 impl DiskIndexedPgnDatabase {
@@ -3112,6 +3180,26 @@ impl DiskIndexedPgnDatabase {
         pgn_path: impl AsRef<Path>,
         sidecar_path: impl AsRef<Path>,
         replay_config: ReplayConfig,
+        cancel: &Cancel,
+    ) -> Result<Self, DiskIndexError> {
+        Self::open_optional(pgn_path, sidecar_path, replay_config, None, cancel)
+    }
+    /// Open with explicit policy. A sidecar built with another vocabulary or
+    /// the default policy is rejected, never silently rebuilt.
+    pub fn open_with_dialect(
+        pgn_path: impl AsRef<Path>,
+        sidecar_path: impl AsRef<Path>,
+        replay_config: ReplayConfig,
+        dialect: PublisherDialect,
+        cancel: &Cancel,
+    ) -> Result<Self, DiskIndexError> {
+        Self::open_optional(pgn_path, sidecar_path, replay_config, Some(dialect), cancel)
+    }
+    fn open_optional(
+        pgn_path: impl AsRef<Path>,
+        sidecar_path: impl AsRef<Path>,
+        replay_config: ReplayConfig,
+        dialect: Option<PublisherDialect>,
         cancel: &Cancel,
     ) -> Result<Self, DiskIndexError> {
         if cancel.check().is_err() {
@@ -3145,7 +3233,7 @@ impl DiskIndexedPgnDatabase {
         read_exact_at(&sidecar_file, 0, &mut hbuf)?;
         let header = IndexHeader::decode(&hbuf)?;
 
-        let expected_cfg_fp = replay_config_fingerprint(&replay_config);
+        let expected_cfg_fp = optional_fingerprint(&replay_config, dialect.as_ref());
         if header.config_fingerprint != expected_cfg_fp {
             return Err(DiskIndexError::ConfigMismatch);
         }
@@ -3215,6 +3303,9 @@ impl DiskIndexedPgnDatabase {
 
         let mut snap_fp = [0u8; 16];
         snap_fp.copy_from_slice(&header.source_sha256[0..16]);
+        if let Some(d) = dialect.as_ref() {
+            snap_fp = crate::policy_snapshot(snap_fp, &replay_config, d);
+        }
         let snapshot = Snapshot {
             source: snap_fp,
             generation: 1,
@@ -3234,6 +3325,7 @@ impl DiskIndexedPgnDatabase {
             seals: Arc::new(seals),
             snapshot,
             replay_config,
+            dialect,
         })
     }
 
@@ -3258,6 +3350,46 @@ impl DiskIndexedPgnDatabase {
             ) => {
                 let stats = build_disk_index(pgn_path, sidecar_path, config, cancel)?;
                 let db = Self::open(pgn_path, sidecar_path, config.replay_config.clone(), cancel)?;
+                Ok((db, Some(stats)))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Explicitly open or rebuild an opted-in sidecar. Existing default APIs are unchanged.
+    pub fn open_or_build_with_dialect(
+        pgn_path: impl AsRef<Path>,
+        sidecar_path: impl AsRef<Path>,
+        config: &DiskIndexConfig,
+        dialect: &PublisherDialect,
+        cancel: &Cancel,
+    ) -> Result<(Self, Option<DiskIndexBuildStats>), DiskIndexError> {
+        let pgn_path = pgn_path.as_ref();
+        let sidecar_path = sidecar_path.as_ref();
+        match Self::open_with_dialect(
+            pgn_path,
+            sidecar_path,
+            config.replay_config.clone(),
+            dialect.clone(),
+            cancel,
+        ) {
+            Ok(db) => Ok((db, None)),
+            Err(
+                DiskIndexError::Missing
+                | DiskIndexError::StaleSource { .. }
+                | DiskIndexError::ConfigMismatch
+                | DiskIndexError::Corrupt(_)
+                | DiskIndexError::UnsupportedVersion(_),
+            ) => {
+                let stats =
+                    build_disk_index_with_dialect(pgn_path, sidecar_path, config, dialect, cancel)?;
+                let db = Self::open_with_dialect(
+                    pgn_path,
+                    sidecar_path,
+                    config.replay_config.clone(),
+                    dialect.clone(),
+                    cancel,
+                )?;
                 Ok((db, Some(stats)))
             }
             Err(e) => Err(e),
@@ -3669,11 +3801,13 @@ impl<'a> DiskIndexedPgnSession<'a> {
             status: RecordStatus::Terminated(GameTermination::Star),
             coverage: CoverageLevel::StructuralOnly,
         };
-        if materialize_line {
-            build_indexed_record(&raw, span, &self.db.replay_config)
-        } else {
-            build_indexed_record_compact(&raw, span, &self.db.replay_config)
-        }
+        build_indexed_record_with_optional_dialect(
+            &raw,
+            span,
+            &self.db.replay_config,
+            self.db.dialect.as_ref(),
+            materialize_line,
+        )
     }
 
     /// Binary-search the sidecar's verified block directory and decode only the authenticated

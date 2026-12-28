@@ -21,11 +21,15 @@ use pgnvault_core::policy::{
     MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
     SuffixPolicy, VariantMode,
 };
+use pgnvault_core::publisher::PublisherDialect;
 use pgnvault_core::san::{
     resolve_san_and_play_fast_bytes_with_castling_notation, validate_move_indicator,
 };
 use pgnvault_core::scan::ParseOptions;
-use pgnvault_core::stream_visit::{PgnVisitor, visit_pgn_bytes, visit_pgn_reader};
+use pgnvault_core::stream_visit::{
+    PgnVisitor, visit_pgn_bytes, visit_pgn_bytes_with_dialect, visit_pgn_reader,
+    visit_pgn_reader_with_dialect,
+};
 use pgnvault_core::writer::CanonicalWriterConfig;
 
 /// How PGN's `*` (unfinished/unknown) termination marker maps into `Header::result`.
@@ -105,6 +109,7 @@ struct InterchangeVisitor<'a, F> {
     start: Option<Start>,
     stack: Vec<Frame>,
     pending_initial_comments: Vec<String>,
+    start_override: Option<Board>,
 }
 
 impl<'a, F: FnMut(Game) -> Result<(), Error>> InterchangeVisitor<'a, F> {
@@ -126,6 +131,7 @@ impl<'a, F: FnMut(Game) -> Result<(), Error>> InterchangeVisitor<'a, F> {
             start: None,
             stack: Vec::new(),
             pending_initial_comments: Vec::new(),
+            start_override: None,
         }
     }
 
@@ -146,6 +152,27 @@ impl<'a, F: FnMut(Game) -> Result<(), Error>> InterchangeVisitor<'a, F> {
 
     fn ensure_started(&mut self) -> Result<(), Error> {
         if self.start.is_some() {
+            return Ok(());
+        }
+        if let Some(board) = self.start_override {
+            self.stack.push(Frame {
+                board,
+                pre_last_move: None,
+                line: Line {
+                    initial_comments: std::mem::take(&mut self.pending_initial_comments),
+                    moves: Vec::with_capacity(32),
+                },
+                pending_indicator: false,
+                pending_before: Vec::new(),
+            });
+            self.start = Some(if board == Board::startpos() {
+                Start::Standard
+            } else {
+                Start::Fen {
+                    fen: board.to_fen(),
+                    chess960: board.is_chess960(),
+                }
+            });
             return Ok(());
         }
         let variant = self.tags.get("Variant").map(String::as_str);
@@ -344,11 +371,21 @@ impl<F: FnMut(Game) -> Result<(), Error>> PgnVisitor for InterchangeVisitor<'_, 
         if let Err(e) = self.cancel.check() {
             return self.fail(e);
         }
+        if self.start_override.is_some() && self.count != 0 {
+            return self.fail(Error::Invalid(
+                "single bare movetext fragment required".into(),
+            ));
+        }
         self.reset_game();
         ControlFlow::Continue(())
     }
 
     fn tag(&mut self, name: &[u8], raw_value: &[u8]) -> ControlFlow<()> {
+        if self.start_override.is_some() {
+            return self.fail(Error::Invalid(
+                "tags are not allowed in a bare movetext fragment".into(),
+            ));
+        }
         if let Err(e) = self.cancel.check() {
             return self.fail(e);
         }
@@ -724,10 +761,230 @@ pub fn read_pgn_games_bytes_with_castling_notation<F: FnMut(Game) -> Result<(), 
     finalize_visit(visitor, report, cancel)
 }
 
+/// Bounded streaming shared-Game interchange with explicitly admitted publisher marks.
+pub fn read_pgn_games_with_dialect<R: Read, F: FnMut(Game) -> Result<(), Error>>(
+    reader: R,
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
+    cancel.check()?;
+    let mut opts = config.parse_options.clone();
+    if opts.cancel.is_none() {
+        opts.cancel = Some(CancelToken::new());
+    }
+    let mut visitor = InterchangeVisitor::new(
+        config,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        visit,
+    );
+    let report = visit_pgn_reader_with_dialect(reader, &opts, dialect, &mut visitor)
+        .map_err(|e| Error::Io(e.to_string()))?;
+    finalize_visit(visitor, report, cancel)
+}
+/// Resident equivalent of read_pgn_games_with_dialect.
+pub fn read_pgn_games_bytes_with_dialect<F: FnMut(Game) -> Result<(), Error>>(
+    bytes: &[u8],
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    cancel: &Cancel,
+    visit: F,
+) -> Result<u64, Error> {
+    cancel.check()?;
+    let mut visitor = InterchangeVisitor::new(
+        config,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        visit,
+    );
+    let report = visit_pgn_bytes_with_dialect(bytes, &config.parse_options, dialect, &mut visitor);
+    finalize_visit(visitor, report, cancel)
+}
+/// Read a single bare fragment into a full shared Game, starting at a caller-provided
+/// board (including Chess960 and black-to-move). No synthetic PGN tags or source
+/// rewriting. The result is optional; unknown SAN and extra games remain errors.
+pub fn read_movetext_game_with_dialect(
+    bytes: &[u8],
+    start: &Board,
+    config: &PgnInterchangeConfig,
+    dialect: &PublisherDialect,
+    cancel: &Cancel,
+) -> Result<Game, Error> {
+    cancel.check()?;
+    let mut config = config.clone();
+    config.require_termination = false;
+    let mut result = None;
+    let mut visitor = InterchangeVisitor::new(
+        &config,
+        config.parse_options.parse_mode.into(),
+        cancel,
+        |g| {
+            if result.replace(g).is_some() {
+                return Err(Error::Invalid(
+                    "single bare movetext fragment required".into(),
+                ));
+            }
+            Ok(())
+        },
+    );
+    visitor.start_override = Some(*start);
+    let report = visit_pgn_bytes_with_dialect(bytes, &config.parse_options, dialect, &mut visitor);
+    if visitor.count == 0
+        && visitor.error.is_none()
+        && report.error_records == 0
+        && report.incomplete_records == 0
+        && bytes.iter().all(u8::is_ascii_whitespace)
+    {
+        let _ = visitor.begin_game(RecordId(0));
+        let _ = visitor.end_game(RecordId(0), RecordStatus::Incomplete);
+    }
+    finalize_visit(visitor, report, cancel)?;
+    result.ok_or_else(|| Error::Invalid("no bare movetext fragment".into()))
+}
+
 const RESERVED_INTERCHANGE_TAGS: &[&str] = &[
     "White", "Black", "Event", "Site", "Date", "Round", "Result", "ECO", "WhiteElo", "BlackElo",
     "SetUp", "FEN", "Variant",
 ];
+
+fn emit_line(
+    line: &Line,
+    mut board: Board,
+    em: &mut CanonicalMovetextEmitter<'_>,
+    nag_policy: NagPolicy,
+    null_move_policy: NullMovePolicy,
+    cancel: &Cancel,
+    depth: usize,
+) -> Result<(), Error> {
+    if depth > 128 {
+        return Err(Error::Invalid("PGN variation depth exceeds limit".into()));
+    }
+    for c in &line.initial_comments {
+        if c.contains('}') {
+            return Err(Error::Unsupported("PGN comment contains closing brace"));
+        }
+        em.push_comment(c)
+            .map_err(|e| Error::Invalid(e.to_string()))?;
+    }
+    let mut need_black = true;
+    for node in &line.moves {
+        cancel.check()?;
+        let pre = board;
+        let has_before = !node.annotation.before.is_empty();
+        if board.turn() == Color::White {
+            em.push_move_number(board.fullmove_number(), true);
+        } else if need_black || has_before {
+            em.push_move_number(board.fullmove_number(), false);
+        }
+        need_black = false;
+        for c in &node.annotation.before {
+            if c.contains('}') {
+                return Err(Error::Unsupported("PGN comment contains closing brace"));
+            }
+            em.push_comment(c)
+                .map_err(|e| Error::Invalid(e.to_string()))?;
+        }
+        let mv = Move::from_word(node.word);
+        if mv.is_null() && null_move_policy == NullMovePolicy::Reject {
+            return Err(Error::Unsupported(
+                "null move (--) requires NullMovePolicy::AllowAnalysis",
+            ));
+        }
+        if !board.is_legal(mv) {
+            return Err(Error::Invalid("invalid move in PGN export".into()));
+        }
+        board
+            .play(mv)
+            .map_err(|_| Error::Invalid("illegal export move".into()))?;
+        em.push_san_split(&pre, mv, &board)
+            .map_err(|_| Error::Invalid("invalid SAN in PGN export".into()))?;
+        for &nag in &node.annotation.nags {
+            if nag_policy == NagPolicy::StandardU8 && nag > u16::from(u8::MAX) {
+                return Err(Error::Invalid(format!(
+                    "NAG code ${nag} exceeds StandardU8 range 0..=255"
+                )));
+            }
+            em.push_nag(nag);
+        }
+        for c in &node.annotation.after {
+            if c.contains('}') {
+                return Err(Error::Unsupported("PGN comment contains closing brace"));
+            }
+            em.push_comment(c)
+                .map_err(|e| Error::Invalid(e.to_string()))?;
+            need_black = true;
+        }
+        for alt in &node.alternatives {
+            if alt.moves.is_empty() {
+                return Err(Error::Invalid("empty variation".into()));
+            }
+            em.push_rav_open();
+            emit_line(
+                alt,
+                pre,
+                em,
+                nag_policy,
+                null_move_policy,
+                cancel,
+                depth + 1,
+            )?;
+            em.push_rav_close();
+            need_black = true;
+        }
+    }
+    Ok(())
+}
+
+/// Write just the canonical movetext of a shared game. Uses the same checked
+/// native emitter as complete document export. When `include_result` is false,
+/// no result marker or trailing whitespace is emitted.
+pub fn write_pgn_movetext<W: Write>(
+    game: &Game,
+    mut out: W,
+    config: &CanonicalWriterConfig,
+    null_move_policy: NullMovePolicy,
+    include_result: bool,
+    cancel: &Cancel,
+) -> Result<(), Error> {
+    cancel.check()?;
+    if game.header.mainline_plies as usize != game.line.moves.len() {
+        return Err(Error::Invalid("header ply count mismatch".into()));
+    }
+    let result = if include_result {
+        match game.header.result {
+            Fact::Value(Score::WhiteWin) => Some("1-0"),
+            Fact::Value(Score::BlackWin) => Some("0-1"),
+            Fact::Value(Score::Draw) => Some("1/2-1/2"),
+            Fact::Value(Score::Unfinished) | Fact::Missing => Some("*"),
+            _ => {
+                return Err(Error::Unsupported(
+                    "result not faithfully representable in PGN",
+                ));
+            }
+        }
+    } else {
+        None
+    };
+    let mut buf = Vec::new();
+    let mut em = CanonicalMovetextEmitter::new(&mut buf, *config);
+    emit_line(
+        &game.line,
+        game.start.board()?,
+        &mut em,
+        config.nag_policy,
+        null_move_policy,
+        cancel,
+        0,
+    )?;
+    if let Some(result) = result {
+        em.finish(result);
+        let newline = config.line_ending.as_str().len();
+        buf.truncate(buf.len() - newline);
+    }
+    out.write_all(&buf).map_err(|e| Error::Io(e.to_string()))
+}
 
 /// Write a single [`chessdb::record::Game`] to any [`Write`] sink using `pgnvault-core`'s
 /// streaming `CanonicalMovetextEmitter` and checked `push_canonical_tag_bytes`.
@@ -849,94 +1106,6 @@ pub fn write_pgn_game<W: Write>(
         push_canonical_tag_bytes(&mut buf, k, v, nl).map_err(|e| Error::Invalid(e.to_string()))?;
     }
     buf.extend_from_slice(nl);
-
-    fn emit_line(
-        line: &Line,
-        mut board: Board,
-        em: &mut CanonicalMovetextEmitter<'_>,
-        nag_policy: NagPolicy,
-        null_move_policy: NullMovePolicy,
-        cancel: &Cancel,
-        depth: usize,
-    ) -> Result<(), Error> {
-        if depth > 128 {
-            return Err(Error::Invalid("PGN variation depth exceeds limit".into()));
-        }
-        for c in &line.initial_comments {
-            if c.contains('}') {
-                return Err(Error::Unsupported("PGN comment contains closing brace"));
-            }
-            em.push_comment(c)
-                .map_err(|e| Error::Invalid(e.to_string()))?;
-        }
-        let mut need_black = true;
-        for node in &line.moves {
-            cancel.check()?;
-            let pre = board;
-            let has_before = !node.annotation.before.is_empty();
-            if board.turn() == Color::White {
-                em.push_move_number(board.fullmove_number(), true);
-            } else if need_black || has_before {
-                em.push_move_number(board.fullmove_number(), false);
-            }
-            need_black = false;
-            for c in &node.annotation.before {
-                if c.contains('}') {
-                    return Err(Error::Unsupported("PGN comment contains closing brace"));
-                }
-                em.push_comment(c)
-                    .map_err(|e| Error::Invalid(e.to_string()))?;
-            }
-            let mv = Move::from_word(node.word);
-            if mv.is_null() && null_move_policy == NullMovePolicy::Reject {
-                return Err(Error::Unsupported(
-                    "null move (--) requires NullMovePolicy::AllowAnalysis",
-                ));
-            }
-            if !board.is_legal(mv) {
-                return Err(Error::Invalid("invalid move in PGN export".into()));
-            }
-            board
-                .play(mv)
-                .map_err(|_| Error::Invalid("illegal export move".into()))?;
-            em.push_san_split(&pre, mv, &board)
-                .map_err(|_| Error::Invalid("invalid SAN in PGN export".into()))?;
-            for &nag in &node.annotation.nags {
-                if nag_policy == NagPolicy::StandardU8 && nag > u16::from(u8::MAX) {
-                    return Err(Error::Invalid(format!(
-                        "NAG code ${nag} exceeds StandardU8 range 0..=255"
-                    )));
-                }
-                em.push_nag(nag);
-            }
-            for c in &node.annotation.after {
-                if c.contains('}') {
-                    return Err(Error::Unsupported("PGN comment contains closing brace"));
-                }
-                em.push_comment(c)
-                    .map_err(|e| Error::Invalid(e.to_string()))?;
-                need_black = true;
-            }
-            for alt in &node.alternatives {
-                if alt.moves.is_empty() {
-                    return Err(Error::Invalid("empty variation".into()));
-                }
-                em.push_rav_open();
-                emit_line(
-                    alt,
-                    pre,
-                    em,
-                    nag_policy,
-                    null_move_policy,
-                    cancel,
-                    depth + 1,
-                )?;
-                em.push_rav_close();
-                need_black = true;
-            }
-        }
-        Ok(())
-    }
 
     let mut em = CanonicalMovetextEmitter::new(&mut buf, *config);
     emit_line(

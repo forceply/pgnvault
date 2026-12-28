@@ -1,6 +1,7 @@
 //! Mapping from `pgnvault-core` PGN records into `chessdb =0.5.0` logical records,
 //! borrowed views, and native annotation inventory (`N11`).
 
+use pgnvault_core::publisher::PublisherDialect;
 use std::collections::BTreeMap;
 
 use chessdb::annotation::{Attachment, Placement, Value};
@@ -15,7 +16,7 @@ use chessdb::{GameId, MainlineView, VariationLine};
 use chessdb_exec::annotation::{BorrowedAnnotations, Compiled as CompiledAnnotation};
 use chessdb_exec::query::EvaluationView;
 use gigachess::{Board, Variant};
-use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized};
+use pgnvault_core::lex::{BorrowedLexEvent, visit_record_normalized_with_optional_dialect};
 use pgnvault_core::policy::{
     DiagnosticKind, DuplicateTagPolicy, MoveIndicatorPolicy, ParseMode, RecordId, VariantMode,
 };
@@ -531,31 +532,29 @@ fn resolve_driver_start(tags: &[OwnedTag], config: &ReplayConfig) -> Result<(Boa
 }
 
 /// Build an [`IndexedPgnRecord`] directly from one `pgnvault-core` record slice
-/// using the fused zero-allocation [`visit_record_normalized`] scanner.
+/// using the fused zero-allocation [`visit_record_normalized_with_optional_dialect`] scanner.
 pub fn build_indexed_record(
     record_bytes: &[u8],
     span: RecordSpan,
     config: &ReplayConfig,
 ) -> Result<IndexedPgnRecord, Error> {
-    build_indexed_record_inner(record_bytes, span, config, true)
+    build_indexed_record_inner(record_bytes, span, config, None, true)
 }
 
-/// Compact variant for large-corpus `PgnDatabase` loading: validates every move, variation,
-/// annotation, and header identically to [`build_indexed_record`], retains compact
-/// `mainline_words`, `variations`, `annotations`, `coverage`, and typed metadata fields, and
-/// defers `PlayableRecord.game.line` + extra tags to lazy reconstruction from backing bytes.
-pub(crate) fn build_indexed_record_compact(
+pub(crate) fn build_indexed_record_with_optional_dialect(
     record_bytes: &[u8],
     span: RecordSpan,
     config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
+    materialize_line: bool,
 ) -> Result<IndexedPgnRecord, Error> {
-    build_indexed_record_inner(record_bytes, span, config, false)
+    build_indexed_record_inner(record_bytes, span, config, dialect, materialize_line)
 }
-
 fn build_indexed_record_inner(
     record_bytes: &[u8],
     span: RecordSpan,
     config: &ReplayConfig,
+    dialect: Option<&PublisherDialect>,
     materialize_line: bool,
 ) -> Result<IndexedPgnRecord, Error> {
     if record_bytes.len() > config.parse_options.budget.max_working_memory_bytes {
@@ -591,11 +590,12 @@ fn build_indexed_record_inner(
         Ok(())
     };
 
-    let visit_res = visit_record_normalized(
+    let visit_res = visit_record_normalized_with_optional_dialect(
         record_bytes,
         span.trimmed_range.start,
         Some(span.id),
         &config.parse_options,
+        dialect,
         &mut diagnostics,
         |ev, _diags| -> Result<(), Error> {
             match ev {
@@ -677,7 +677,9 @@ fn build_indexed_record_inner(
                             });
                         }
                         Err(e) => {
-                            if config.parse_options.parse_mode == ParseMode::Strict {
+                            if config.parse_options.parse_mode == ParseMode::Strict
+                                || dialect.is_some()
+                            {
                                 return Err(Error::Corrupt(format!("SAN `{text}` failed: {e:?}")));
                             }
                         }
@@ -699,7 +701,7 @@ fn build_indexed_record_inner(
                         }
                     }
                 }
-                BorrowedLexEvent::Nag { code, .. } => {
+                BorrowedLexEvent::Nag { code, raw, .. } => {
                     ensure_start(
                         &mut start_state,
                         &mut stack,
@@ -707,6 +709,13 @@ fn build_indexed_record_inner(
                         &tags,
                     )?;
                     let frame = stack.last_mut().unwrap();
+                    if dialect.is_some_and(|d| d.classify(raw.as_bytes()).is_some())
+                        && (frame.pending_move_indicator || frame.line.moves.is_empty())
+                    {
+                        return Err(Error::Invalid(
+                            "publisher numeric annotation has no preceding move".into(),
+                        ));
+                    }
                     if config.move_indicator_policy == MoveIndicatorPolicy::StrictBranchLocal
                         && frame.pending_move_indicator
                         && config.parse_options.parse_mode == ParseMode::Strict
