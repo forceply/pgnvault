@@ -1,0 +1,582 @@
+[
+  {
+    "host": "node",
+    "benchmark": {
+      "parity": "native canonical reparse lines matched (moves, annotations, nested RAVs); public models differ, GigaChess expands per-node FEN and SAN while PgnVault returns moves2",
+      "rows": [
+        {
+          "name": "tiny_wasm_parse",
+          "units": 1,
+          "first_ms": 0.19458500000000356,
+          "warm_median_ms": 0.058992500000002224,
+          "warm_p95_ms": 0.08203600000000222
+        },
+        {
+          "name": "tiny_js_parse",
+          "units": 1,
+          "first_ms": 2.7322710000000114,
+          "warm_median_ms": 0.14915349999999705,
+          "warm_p95_ms": 0.26306499999999744
+        },
+        {
+          "name": "tiny_wasm_write",
+          "units": 1,
+          "first_ms": 0.14390500000000372,
+          "warm_median_ms": 0.015360000000008256,
+          "warm_p95_ms": 0.02586499999999603
+        },
+        {
+          "name": "tiny_js_write",
+          "units": 1,
+          "first_ms": 0.3510390000000001,
+          "warm_median_ms": 0.017670999999992887,
+          "warm_p95_ms": 0.0592720000000071
+        },
+        {
+          "name": "tiny_json_decode_only",
+          "units": 1,
+          "first_ms": 0.013767000000001417,
+          "warm_median_ms": 0.0033134999999973047,
+          "warm_p95_ms": 0.026781999999997197
+        },
+        {
+          "name": "tiny_json_encode_only",
+          "units": 1,
+          "first_ms": 0.013322000000002276,
+          "warm_median_ms": 0.0029039999999938004,
+          "warm_p95_ms": 0.0035599999999931242
+        },
+        {
+          "name": "annotated_1_wasm_parse",
+          "units": 1,
+          "first_ms": 0.3207909999999998,
+          "warm_median_ms": 0.09922449999999827,
+          "warm_p95_ms": 0.14926400000000228
+        },
+        {
+          "name": "annotated_1_js_parse",
+          "units": 1,
+          "first_ms": 0.927669999999992,
+          "warm_median_ms": 0.28253899999999277,
+          "warm_p95_ms": 1.1901240000000115
+        },
+        {
+          "name": "annotated_1_wasm_write",
+          "units": 1,
+          "first_ms": 0.42257800000000145,
+          "warm_median_ms": 0.052306500000000256,
+          "warm_p95_ms": 0.0886069999999961
+        },
+        {
+          "name": "annotated_1_js_write",
+          "units": 1,
+          "first_ms": 0.13554999999999495,
+          "warm_median_ms": 0.02045500000000544,
+          "warm_p95_ms": 0.039995000000004666
+        },
+        {
+          "name": "annotated_1_json_decode_only",
+          "units": 1,
+          "first_ms": 0.03448899999999355,
+          "warm_median_ms": 0.01745199999999869,
+          "warm_p95_ms": 0.024696000000005824
+        },
+        {
+          "name": "annotated_1_json_encode_only",
+          "units": 1,
+          "first_ms": 0.013881999999995287,
+          "warm_median_ms": 0.011584499999997888,
+          "warm_p95_ms": 0.01272400000000573
+        },
+        {
+          "name": "annotated_100_wasm_parse",
+          "units": 100,
+          "first_ms": 11.084805000000003,
+          "warm_median_ms": 8.007542000000015,
+          "warm_p95_ms": 10.736074000000002
+        },
+        {
+          "name": "annotated_100_js_parse",
+          "units": 100,
+          "first_ms": 21.188542000000012,
+          "warm_median_ms": 12.090661000000026,
+          "warm_p95_ms": 17.691316
+        },
+        {
+          "name": "annotated_100_wasm_write",
+          "units": 100,
+          "first_ms": 5.9401340000000005,
+          "warm_median_ms": 3.4538149999999916,
+          "warm_p95_ms": 6.321833999999967
+        },
+        {
+          "name": "annotated_100_js_write",
+          "units": 100,
+          "first_ms": 2.357406000000026,
+          "warm_median_ms": 1.10014350000003,
+          "warm_p95_ms": 2.407100000000014
+        },
+        {
+          "name": "annotated_100_json_decode_only",
+          "units": 100,
+          "first_ms": 0.8233129999999846,
+          "warm_median_ms": 0.8086640000000216,
+          "warm_p95_ms": 0.8529790000000048
+        },
+        {
+          "name": "annotated_100_json_encode_only",
+          "units": 100,
+          "first_ms": 0.5719470000000229,
+          "warm_median_ms": 0.483113000000003,
+          "warm_p95_ms": 0.49698000000000775
+        },
+        {
+          "name": "annotated_100_wasm_collection_parse",
+          "units": 100,
+          "first_ms": 4.752356999999961,
+          "warm_median_ms": 3.871764500000012,
+          "warm_p95_ms": 4.874914999999987
+        },
+        {
+          "name": "annotated_1000_wasm_parse",
+          "units": 1000,
+          "first_ms": 43.63444800000002,
+          "warm_median_ms": 41.813387999999975,
+          "warm_p95_ms": 50.661486999999966
+        },
+        {
+          "name": "annotated_1000_js_parse",
+          "units": 1000,
+          "first_ms": 95.35538099999997,
+          "warm_median_ms": 77.23010450000004,
+          "warm_p95_ms": 115.34285399999999
+        },
+        {
+          "name": "annotated_1000_wasm_write",
+          "units": 1000,
+          "first_ms": 25.234521000000086,
+          "warm_median_ms": 22.537358500000096,
+          "warm_p95_ms": 34.32370700000001
+        },
+        {
+          "name": "annotated_1000_js_write",
+          "units": 1000,
+          "first_ms": 5.37955699999975,
+          "warm_median_ms": 3.6154800000001615,
+          "warm_p95_ms": 7.485740000000078
+        },
+        {
+          "name": "annotated_1000_json_decode_only",
+          "units": 1000,
+          "first_ms": 8.111390000000029,
+          "warm_median_ms": 8.064209000000119,
+          "warm_p95_ms": 10.831582000000253
+        },
+        {
+          "name": "annotated_1000_json_encode_only",
+          "units": 1000,
+          "first_ms": 5.7045640000001185,
+          "warm_median_ms": 4.800557000000026,
+          "warm_p95_ms": 5.422680000000128
+        },
+        {
+          "name": "annotated_1000_wasm_collection_parse",
+          "units": 1000,
+          "first_ms": 41.1905740000002,
+          "warm_median_ms": 37.21549600000003,
+          "warm_p95_ms": 66.6874170000001
+        }
+      ]
+    }
+  },
+  {
+    "host": "chromium",
+    "version": "136.0.7103.25",
+    "init_ms": 20.399999999906868,
+    "one_local_wasm_request": true,
+    "offline_after_init": true,
+    "native_parity": true,
+    "benchmark": {
+      "parity": "native canonical reparse lines matched (moves, annotations, nested RAVs); public models differ, GigaChess expands per-node FEN and SAN while PgnVault returns moves2",
+      "rows": [
+        {
+          "name": "tiny_wasm_parse",
+          "units": 1,
+          "first_ms": 0.10000000009313226,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.09999999997671694
+        },
+        {
+          "name": "tiny_js_parse",
+          "units": 1,
+          "first_ms": 2,
+          "warm_median_ms": 0.20000000001164153,
+          "warm_p95_ms": 0.30000000004656613
+        },
+        {
+          "name": "tiny_wasm_write",
+          "units": 1,
+          "first_ms": 0.09999999997671694,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.10000000009313226
+        },
+        {
+          "name": "tiny_js_write",
+          "units": 1,
+          "first_ms": 0.5999999999767169,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.5
+        },
+        {
+          "name": "tiny_json_decode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.09999999997671694
+        },
+        {
+          "name": "tiny_json_encode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "annotated_1_wasm_parse",
+          "units": 1,
+          "first_ms": 0.40000000002328306,
+          "warm_median_ms": 0.04999999998835847,
+          "warm_p95_ms": 0.19999999995343387
+        },
+        {
+          "name": "annotated_1_js_parse",
+          "units": 1,
+          "first_ms": 1,
+          "warm_median_ms": 0.40000000002328306,
+          "warm_p95_ms": 1.5
+        },
+        {
+          "name": "annotated_1_wasm_write",
+          "units": 1,
+          "first_ms": 0.5,
+          "warm_median_ms": 0.09999999997671694,
+          "warm_p95_ms": 0.2000000000698492
+        },
+        {
+          "name": "annotated_1_js_write",
+          "units": 1,
+          "first_ms": 0.09999999997671694,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.10000000009313226
+        },
+        {
+          "name": "annotated_1_json_decode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0.10000000009313226
+        },
+        {
+          "name": "annotated_1_json_encode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "annotated_100_wasm_parse",
+          "units": 100,
+          "first_ms": 14.099999999976717,
+          "warm_median_ms": 8.25,
+          "warm_p95_ms": 15.900000000023283
+        },
+        {
+          "name": "annotated_100_js_parse",
+          "units": 100,
+          "first_ms": 19,
+          "warm_median_ms": 10.099999999976717,
+          "warm_p95_ms": 14
+        },
+        {
+          "name": "annotated_100_wasm_write",
+          "units": 100,
+          "first_ms": 5.900000000023283,
+          "warm_median_ms": 3.75,
+          "warm_p95_ms": 6.900000000023283
+        },
+        {
+          "name": "annotated_100_js_write",
+          "units": 100,
+          "first_ms": 1.599999999976717,
+          "warm_median_ms": 0.5,
+          "warm_p95_ms": 4.400000000023283
+        },
+        {
+          "name": "annotated_100_json_decode_only",
+          "units": 100,
+          "first_ms": 0.40000000002328306,
+          "warm_median_ms": 0.5,
+          "warm_p95_ms": 0.5999999999767169
+        },
+        {
+          "name": "annotated_100_json_encode_only",
+          "units": 100,
+          "first_ms": 0.40000000002328306,
+          "warm_median_ms": 0.39999999990686774,
+          "warm_p95_ms": 0.40000000002328306
+        },
+        {
+          "name": "annotated_100_wasm_collection_parse",
+          "units": 100,
+          "first_ms": 4.599999999976717,
+          "warm_median_ms": 3.299999999930151,
+          "warm_p95_ms": 3.400000000023283
+        },
+        {
+          "name": "annotated_1000_wasm_parse",
+          "units": 1000,
+          "first_ms": 42.90000000002328,
+          "warm_median_ms": 38.100000000034925,
+          "warm_p95_ms": 43.10000000009313
+        },
+        {
+          "name": "annotated_1000_js_parse",
+          "units": 1000,
+          "first_ms": 68.90000000002328,
+          "warm_median_ms": 61.449999999953434,
+          "warm_p95_ms": 86.29999999993015
+        },
+        {
+          "name": "annotated_1000_wasm_write",
+          "units": 1000,
+          "first_ms": 29,
+          "warm_median_ms": 26.050000000046566,
+          "warm_p95_ms": 35.5
+        },
+        {
+          "name": "annotated_1000_js_write",
+          "units": 1000,
+          "first_ms": 4.399999999906868,
+          "warm_median_ms": 3.6499999999650754,
+          "warm_p95_ms": 11.5
+        },
+        {
+          "name": "annotated_1000_json_decode_only",
+          "units": 1000,
+          "first_ms": 5,
+          "warm_median_ms": 4.850000000034925,
+          "warm_p95_ms": 8.300000000046566
+        },
+        {
+          "name": "annotated_1000_json_encode_only",
+          "units": 1000,
+          "first_ms": 5.299999999930151,
+          "warm_median_ms": 4.700000000069849,
+          "warm_p95_ms": 5
+        },
+        {
+          "name": "annotated_1000_wasm_collection_parse",
+          "units": 1000,
+          "first_ms": 46.5,
+          "warm_median_ms": 33.350000000034925,
+          "warm_p95_ms": 37.79999999993015
+        }
+      ]
+    }
+  },
+  {
+    "host": "webkit",
+    "version": "18.4",
+    "init_ms": 36.000000000000014,
+    "one_local_wasm_request": true,
+    "offline_after_init": true,
+    "native_parity": true,
+    "benchmark": {
+      "parity": "native canonical reparse lines matched (moves, annotations, nested RAVs); public models differ, GigaChess expands per-node FEN and SAN while PgnVault returns moves2",
+      "rows": [
+        {
+          "name": "tiny_wasm_parse",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 3
+        },
+        {
+          "name": "tiny_js_parse",
+          "units": 1,
+          "first_ms": 5.000000000000028,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 1
+        },
+        {
+          "name": "tiny_wasm_write",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 1
+        },
+        {
+          "name": "tiny_js_write",
+          "units": 1,
+          "first_ms": 1,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "tiny_json_decode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "tiny_json_encode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "annotated_1_wasm_parse",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 2
+        },
+        {
+          "name": "annotated_1_js_parse",
+          "units": 1,
+          "first_ms": 1,
+          "warm_median_ms": 1,
+          "warm_p95_ms": 2
+        },
+        {
+          "name": "annotated_1_wasm_write",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 1
+        },
+        {
+          "name": "annotated_1_js_write",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 1
+        },
+        {
+          "name": "annotated_1_json_decode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "annotated_1_json_encode_only",
+          "units": 1,
+          "first_ms": 0,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 0
+        },
+        {
+          "name": "annotated_100_wasm_parse",
+          "units": 100,
+          "first_ms": 12,
+          "warm_median_ms": 17,
+          "warm_p95_ms": 35
+        },
+        {
+          "name": "annotated_100_js_parse",
+          "units": 100,
+          "first_ms": 44,
+          "warm_median_ms": 13,
+          "warm_p95_ms": 37
+        },
+        {
+          "name": "annotated_100_wasm_write",
+          "units": 100,
+          "first_ms": 9.999999999999886,
+          "warm_median_ms": 5,
+          "warm_p95_ms": 6
+        },
+        {
+          "name": "annotated_100_js_write",
+          "units": 100,
+          "first_ms": 4,
+          "warm_median_ms": 2,
+          "warm_p95_ms": 5
+        },
+        {
+          "name": "annotated_100_json_decode_only",
+          "units": 100,
+          "first_ms": 1,
+          "warm_median_ms": 1,
+          "warm_p95_ms": 2
+        },
+        {
+          "name": "annotated_100_json_encode_only",
+          "units": 100,
+          "first_ms": 1,
+          "warm_median_ms": 0,
+          "warm_p95_ms": 1
+        },
+        {
+          "name": "annotated_100_wasm_collection_parse",
+          "units": 100,
+          "first_ms": 8,
+          "warm_median_ms": 7,
+          "warm_p95_ms": 13
+        },
+        {
+          "name": "annotated_1000_wasm_parse",
+          "units": 1000,
+          "first_ms": 67,
+          "warm_median_ms": 49.999999999999886,
+          "warm_p95_ms": 99
+        },
+        {
+          "name": "annotated_1000_js_parse",
+          "units": 1000,
+          "first_ms": 118,
+          "warm_median_ms": 88.00000000000023,
+          "warm_p95_ms": 129
+        },
+        {
+          "name": "annotated_1000_wasm_write",
+          "units": 1000,
+          "first_ms": 41,
+          "warm_median_ms": 24.000000000000227,
+          "warm_p95_ms": 57
+        },
+        {
+          "name": "annotated_1000_js_write",
+          "units": 1000,
+          "first_ms": 13,
+          "warm_median_ms": 11,
+          "warm_p95_ms": 15
+        },
+        {
+          "name": "annotated_1000_json_decode_only",
+          "units": 1000,
+          "first_ms": 8,
+          "warm_median_ms": 6,
+          "warm_p95_ms": 11
+        },
+        {
+          "name": "annotated_1000_json_encode_only",
+          "units": 1000,
+          "first_ms": 4,
+          "warm_median_ms": 3,
+          "warm_p95_ms": 3.0000000000004547
+        },
+        {
+          "name": "annotated_1000_wasm_collection_parse",
+          "units": 1000,
+          "first_ms": 53,
+          "warm_median_ms": 39,
+          "warm_p95_ms": 52.999999999999545
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,17 @@
+
+> pgnvault@0.4.0 build:wasm
+> node scripts/build-wasm.mjs
+
+{
+  "wasm_bindgen": "wasm-bindgen 0.2.131",
+  "raw_bytes": 2047151,
+  "gzip_bytes": 372409,
+  "sha256": "6631f211b6d07992d1523a2306d09b5eef801815a94b38419dc26589f2019f8d",
+  "host_imports": [
+    {
+      "module": "./pgnvault_wasm_bg.js",
+      "name": "__wbindgen_init_externref_table",
+      "kind": "function"
+    }
+  ]
+}

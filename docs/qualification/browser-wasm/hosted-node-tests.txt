@@ -1,0 +1,19 @@
+
+> pgnvault@0.4.0 test
+> node --test scripts/test-wasm.mjs
+
+✔ initialization is shared, asynchronous and synchronous API guarded (87.327396ms)
+✔ structural UTF-8 split retains exact BOM/CRLF gaps and duplicate tags (36.191363ms)
+✔ typed full tree, annotations, canonical moves and source tags (12.602166ms)
+✔ invalid bytes, malformed SAN, nonrepresentable writes and input limits fail explicitly (5.506253ms)
+✔ native reference parity when oracle receipt supplied (5.450426ms)
+✔ publisher annotations and explicit start fragment use the shared native reader (8.453386ms)
+✔ structured header edits use native tag validation and normalization (2.656412ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 246.293929
