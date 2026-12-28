@@ -84,3 +84,26 @@ The earlier 2b1b1470 hosted results below remain historical evidence. The final
 release must use fresh same-commit CI, paired benchmarks and non-publishing
 package rehearsal for the remediated revision; no comparison result is
 silently transferred.
+
+
+## Final release candidate and owner timing disposition — 2026-12-28
+
+The released source is `a786749627c198a305ad579e314a74118ea02e58`.
+All three previous archive digests were superseded by the same-commit release rehearsal
+52246002161; exact final archive SHA-256 values:
+
+- pgnvault-core: `8323022809ff23384a57f4171269a7ac4822d3fbbfa35068e4151606610dd03f`
+- pgnvault-driver: `aaba9bdff1f6bb959e8bb8908a179b907623c9ded87270ba96e6538fe7006be4`
+- pgnvault: `9a0190daba66a127653ad71803a4bdebf6ffec7bc552729b8d3f24d0fb22713a`
+
+Exact source: 122 local workspace tests, strict Clippy/OpenSpec, PR CI 52246007569,
+rehearsal 52246002161 and paired benchmark 52245998707 all successful. Initial paired
+matrix 45/48; both 1M oracle reparses have zero errors and matching semantic digests.
+Targeted 100K reruns: x86-64 artifact 18030187660 (10/12), ARM64 artifact 18030792562 (12/12).
+Two x86-64 compact Board96 timing guardrails exceed 5%: single-thread p95 +10.54%,
+median +6.29%; parallel p95 +7.41%, median +3.31%. The owner explicitly accepted these
+disclosed timing exceptions on 2026-12-28. The previous and final core parser trees are
+identical; the final change corrected pinned-file invalidation. No correctness, memory,
+or unsupported-scale waiver is implied. Raw initial and retry artifacts remain attached to run 52245998707.
+
+Publication: tag-triggered run 52250725683 stopped before publishing because the selected PR rehearsal packaged the synthetic merge commit (its API head SHA matched the candidate, but its artifact revision did not). The explicit direct-ref rehearsal dispatch 52250939887 completed successfully on the unchanged release tag. Independent registry index and archive download confirmed the three exact digests above and each archive's .cargo_vcs_info.json revision. GitHub Release SHA256SUMS matches all three.

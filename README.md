@@ -105,25 +105,29 @@ settings, 1 warmup + **7 alternating interleaved pairs** per cell (CBVault quali
 ## Performance: parsing & legal replay (one million real games)
 
 Measured on the 931,772,215-byte Lichess corpus (1,000,000 games, 67,507,026 plies), Linux x86-64
-and ARM64 GitHub-hosted runners, six interleaved rounds per comparison (`44/48` paired gates pass).
-Higher is better.
+and ARM64 GitHub-hosted runners, six interleaved rounds per comparison. The final release revision
+`a786749`, [run 52245998707](https://github.com/forceply/pgnvault/actions/runs/52245998707),
+passed 45/48 paired speedup gates in the initial matrix. Higher is better.
 
 | Workload | Compared with | x86-64 | ARM64 |
 | --- | --- | ---: | ---: |
-| File-based structural statistics, one worker (`P2`) | `pgn-reader` | **1.16×** | **1.43×** |
-| Resident-input statistics, one worker (`P2`) | `winapi/pgnparser` (C++ mmap) | **1.29×** | **1.11×** |
-| Parallel statistics, four workers (`P8`) | `winapi/pgnparser` (C++ mmap) | **1.97×** | **2.05×** |
-| Resident-input lexical processing (`P3`) | `pgn-reader` | **1.20×** | **1.91×** |
-| Resident-input lexical processing (`P3`) | `Disservin` (C++20) | **2.27×** | **2.88×** |
-| File-based legal replay, one worker (`P4`) | `pgn-reader + shakmaty` | **1.43×** | **1.41×** |
-| Resident-input legal replay, one worker (`P4`) | `Disservin` (C++20) | **1.57×** | **1.86×** |
-| Resident-input legal replay, four workers (`P8`) | `pgn-reader + shakmaty` (1w) | **3.18×** | **4.32×** |
+| File-based structural statistics, one worker (`P2`) | `pgn-reader` | **1.42×** | **1.43×** |
+| Resident-input statistics, one worker (`P2`) | `winapi/pgnparser` (C++ mmap) | **1.37×** | **1.08×** |
+| Parallel statistics, four workers (`P8`) | `winapi/pgnparser` (C++ mmap) | **1.44×** | **2.18×** |
+| Resident-input lexical processing (`P3`) | `pgn-reader` | **1.68×** | **1.92×** |
+| Resident-input lexical processing (`P3`) | `Disservin` (C++20) | **4.32×** | **2.80×** |
+| File-based legal replay, one worker (`P4`) | `pgn-reader + shakmaty` | **1.45×** | **1.47×** |
+| Resident-input legal replay, one worker (`P4`) | `Disservin` (C++20) | **2.08×** | **1.73×** |
+| Parallel legal replay, four workers (`P8`) | `pgn-reader + shakmaty` (1w) | **2.78×** | **4.64×** |
 
-**Disclosed tradeoffs (no universal superiority claim):** PgnVault's pure skip-only scanner (`P0 file`
-and `P0 resident`) is slower than `pgn-reader` at 1M games on both architectures (`0.81× / 0.83×` on
-x86-64; `0.83× / 0.93×` on ARM64 in the `0.3.0` hosted matrix) — the same 4 pure-skip tradeoffs
-disclosed since `0.1.0`. Mainline move counts and canonical `moves2` digests match across legal-replay
-comparators; no complete-record equivalence is inferred from mainline digests alone.
+**Disclosed tradeoffs (no universal superiority claim):** At 1M games, pure skip-only file/resident
+scanning vs `pgn-reader` measured 0.75×/0.80× on x86-64 and 0.95×/1.06× on ARM64.
+The final 100K targeted reruns passed 22/24 v0.2.0 timing/RSS guardrails: compact Board96
+single-thread x86-64 median +6.3%, p95 +10.5%; parallel median +3.3%, p95 +7.4%.
+ARM64 passed all 12 cells. The owner accepted these timing tradeoffs on 2026-12-28; the
+final correctness remediation did not change the core parser tree. Mainline move counts and canonical
+`moves2` digests match the legal-replay oracles; no complete-record equivalence is inferred
+from mainline digests alone.
 
 ## Scale boundaries: 10M bounded core streaming vs. 1M database queries
 

@@ -2,7 +2,7 @@
 
 All notable changes to PgnVault are documented in this file.
 
-## [0.3.0]
+## [0.3.0] — 2026-12-28
 
 ### Added
 - **ForcePly ADR-001 Alignment:** Adopted ForcePly ADR-001 (`001-single-pgn-implementation.md`) across `AGENTS.md`, OpenSpec proposals, and `docs/ECOSYSTEM-INTEGRATION-0.3.0.md`.
@@ -17,6 +17,11 @@ All notable changes to PgnVault are documented in this file.
 - **Pinned snapshot invalidation:** Revalidate and rebaseline genuine unlink transitions only after exact source/sidecar SHA-256 verification; reject unexplained hard-link changes and timestamp-preserving edits in full-seal scope. Regression tests cover the independently reproduced 658 KB stale metadata count, retained original descriptors across replacement, cloned handles, and restored timestamps.
 - **Lexical Progress & Delimiter Hardening (`pgnvault-core`):** Added `DiagnosticKind::UnexpectedDelimiter`, fixed zero-advance / empty-SAN loops and move-budget burn in both `lex_record` and `visit_record_normalized` for termination markers inside RAVs (`*`, `1-0`, `0-1`, `1/2-1/2`) and stray `]`, `}`, `"` delimiters, added `CancelToken` checks and `UnclosedVariation` reporting at end-of-record, and aligned `stream_visit.rs` cold delimiter/EOF handling.
 - **Resident `InMemoryMetadataIndex` (`pgnvault-driver`):** Aligned folded exact text keys (`White`, `Black`, `Event`, `Site`, `ECO`) with `chessdb::text::fold_into`, and bypassed candidate pruning when undecodable/unsupported rating, score, or `EcoCode` facts exist so `QueryError::Undecodable` propagates identically to full authoritative evaluation.
+
+### Final release qualification
+- Exact release candidate `a786749627c198a305ad579e314a74118ea02e58`: 122 local workspace tests, successful same-revision cross-platform CI ([52246007569](https://github.com/forceply/pgnvault/actions/runs/52246007569)), archive rehearsal ([52246002161](https://github.com/forceply/pgnvault/actions/runs/52246002161)), and paired qualification ([52245998707](https://github.com/forceply/pgnvault/actions/runs/52245998707)). Initial paired matrix 45/48; 1M semantic oracle reparse zero errors.
+- Final 100K x86-64 compact Board96 single-thread and parallel timing exceptions (median +6.3% and +3.3%; p95 +10.5% and +7.4%) accepted by owner on 2026-12-28. ARM64 targeted rerun passed all 12 guardrails; overall final guardrails 22/24. The final correction affected disk-index correctness, not the core parsing tree.
+- 10M bounded streaming is qualified separately; 10M disk-index and resident database use are not qualified.
 
 ## [0.2.0] — 2026-12-26
 

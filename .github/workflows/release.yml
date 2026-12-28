@@ -143,17 +143,19 @@ jobs:
             --json databaseId,headSha,conclusion --jq '[.[] | select(.headSha == "'"$ACTUAL_SHA"'" and .conclusion == "success")] | .[0].databaseId // empty')"
           test -n "$BENCH_RUN" || { echo "::error::Missing green same-commit benchmark run for $ACTUAL_SHA"; exit 1; }
 
-          # Require verified rehearsal receipt binding exact commit & version
+          # Require a direct-ref rehearsal receipt binding exact commit & version.
+          # A PR run reports the branch head SHA in the API, but checkout
+          # packages the synthetic PR merge commit; never auto-select it.
           if [ -n "$REHEARSAL_RUN_INPUT" ]; then
             [[ "$REHEARSAL_RUN_INPUT" =~ ^[0-9]+$ ]]
             REH_RUN="$REHEARSAL_RUN_INPUT"
           else
-            REH_RUN="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --commit "$ACTUAL_SHA" --status success --limit 10 \
+            REH_RUN="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --event workflow_dispatch --commit "$ACTUAL_SHA" --status success --limit 10 \
               --json databaseId,headSha,conclusion --jq '[.[] | select(.headSha == "'"$ACTUAL_SHA"'" and .conclusion == "success")] | .[0].databaseId // empty')"
           fi
           test -n "$REH_RUN" || { echo "::error::Missing verified same-commit rehearsal receipt for $ACTUAL_SHA"; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REH_RUN" | \
-            jq -e --arg sha "$ACTUAL_SHA" '.head_sha == $sha and .conclusion == "success" and .path == ".github/workflows/release.yml"' >/dev/null
+            jq -e --arg sha "$ACTUAL_SHA" '.head_sha == $sha and .conclusion == "success" and .event == "workflow_dispatch" and .path == ".github/workflows/release.yml"' >/dev/null
           rm -rf "$RUNNER_TEMP/rehearsal"
           gh run download "$REH_RUN" -n pgnvault-release-rehearsal -D "$RUNNER_TEMP/rehearsal"
           jq -e --arg sha "$ACTUAL_SHA" --arg ver "$TAG_VER" \
