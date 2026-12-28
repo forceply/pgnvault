@@ -331,7 +331,9 @@ impl CanonicalWriter {
                             tokens.push(s);
                         }
                         Err(e) => {
-                            if replay_config.parse_options.parse_mode == ParseMode::Strict {
+                            if replay_config.parse_options.parse_mode == ParseMode::Strict
+                                || dialect.is_some()
+                            {
                                 return Err(io::Error::new(
                                     io::ErrorKind::InvalidData,
                                     format!("SAN `{text}` failed during canonical write: {e:?}"),

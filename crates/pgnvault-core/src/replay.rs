@@ -432,6 +432,23 @@ pub fn replay_record_with_dialect(
         None,
     )
 }
+/// Replay a bare fragment using the existing lexical/SAN policies, without
+/// opting in to publisher annotations. Offsets remain relative to input bytes.
+pub fn replay_movetext(
+    movetext: &[u8],
+    start: &Board,
+    config: &ReplayConfig,
+) -> Result<ReplayedRecord, Vec<Diagnostic>> {
+    replay_record_optional(
+        movetext,
+        0,
+        RecordId(0),
+        RecordStatus::Incomplete,
+        config,
+        None,
+        Some(*start),
+    )
+}
 /// Replay a bare movetext fragment with a caller-provided validated starting board.
 /// The original byte offsets are unchanged, tags are forbidden, and an absent result is allowed.
 pub fn replay_movetext_with_dialect(

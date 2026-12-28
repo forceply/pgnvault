@@ -2568,10 +2568,12 @@ impl PreparedOpeningExplorer for PgnSession<'_> {
 pub type DriverPlayableRecord = PlayableRecord;
 
 pub use interchange::{
-    PgnInterchangeConfig, StarResultMapping, read_movetext_game_with_dialect, read_pgn_games,
-    read_pgn_games_bytes, read_pgn_games_bytes_with_castling_notation,
-    read_pgn_games_bytes_with_dialect, read_pgn_games_with_castling_notation,
-    read_pgn_games_with_dialect, write_pgn_game, write_pgn_movetext,
+    PgnInterchangeConfig, StarResultMapping, read_movetext_game, read_movetext_game_with_dialect,
+    read_movetext_game_with_dialect_and_castling_notation, read_pgn_games, read_pgn_games_bytes,
+    read_pgn_games_bytes_with_castling_notation, read_pgn_games_bytes_with_dialect,
+    read_pgn_games_bytes_with_dialect_and_castling_notation, read_pgn_games_with_castling_notation,
+    read_pgn_games_with_dialect, read_pgn_games_with_dialect_and_castling_notation, write_pgn_game,
+    write_pgn_movetext,
 };
 
 pub use disk_index::{

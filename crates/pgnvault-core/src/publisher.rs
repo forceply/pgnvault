@@ -55,6 +55,10 @@ impl PublisherDialect {
     #[inline]
     pub fn classify(&self, token: &[u8]) -> Option<PublisherAnnotation> {
         use PublisherAnnotation::*;
+        // Typical SAN ends in its target rank. Admission never matches digits.
+        if token.last().is_some_and(u8::is_ascii_digit) {
+            return None;
+        }
         if token == b"," || token == b":" {
             return Some(Raw);
         }
@@ -85,4 +89,18 @@ impl PublisherDialect {
             _ => return None,
         })
     }
+}
+
+/// Conservative per-mark accounting for owned/callback annotation payloads.
+/// Unlike the SAN move budget, this includes a fixed event overhead so an
+/// arbitrarily long sequence of one-byte marks cannot evade the memory limit.
+pub(crate) fn charge_annotation(used: &mut usize, raw_len: usize, max: usize) -> bool {
+    let Some(next) = used.checked_add(raw_len).and_then(|n| n.checked_add(64)) else {
+        return false;
+    };
+    if next > max {
+        return false;
+    }
+    *used = next;
+    true
 }

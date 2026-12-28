@@ -5,7 +5,7 @@ use crate::policy::{
     BudgetDimension, ByteSpan, Diagnostic, DiagnosticKind, GameTermination, LexMode, NagPolicy,
     ParseMode, RecordId,
 };
-use crate::publisher::{PublisherAnnotation, PublisherDialect};
+use crate::publisher::{PublisherAnnotation, PublisherDialect, charge_annotation};
 use crate::scan::{
     ParseOptions, decode_utf8_checked, is_pgn_ws, is_token_delim, match_termination_at,
     unescape_tag_value,
@@ -175,6 +175,7 @@ fn lex_record_impl<const DIALECT: bool>(
     let mut tag_count = 0usize;
     let mut rav_depth = 0usize;
     let mut move_count = 0usize;
+    let mut publisher_bytes = 0usize;
 
     while pos < total {
         if let Some(ref cancel) = options.cancel
@@ -784,6 +785,19 @@ fn lex_record_impl<const DIALECT: bool>(
                 });
                 return Err(diagnostics);
             }
+            if !charge_annotation(
+                &mut publisher_bytes,
+                tok.len(),
+                options.budget.max_working_memory_bytes,
+            ) {
+                diagnostics.push(Diagnostic {
+                    record_id,
+                    span,
+                    kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                    detail: "publisher annotation budget exceeded".into(),
+                });
+                return Err(diagnostics);
+            }
             events.push(match mark {
                 PublisherAnnotation::Nag(code) => LexEvent::Nag {
                     code,
@@ -1106,6 +1120,7 @@ where
     let mut tag_count = 0usize;
     let mut rav_depth = 0usize;
     let mut move_count = 0usize;
+    let mut publisher_bytes = 0usize;
 
     while pos < total {
         if let Some(ref cancel) = options.cancel
@@ -1701,6 +1716,19 @@ where
                         span,
                         kind: DiagnosticKind::BudgetExceeded(BudgetDimension::CommentBytes),
                         detail: "publisher annotation exceeds max_comment_bytes".into(),
+                    });
+                    return Err(Err(()));
+                }
+                if !charge_annotation(
+                    &mut publisher_bytes,
+                    tok_bytes.len(),
+                    options.budget.max_working_memory_bytes,
+                ) {
+                    diagnostics.push(Diagnostic {
+                        record_id,
+                        span,
+                        kind: DiagnosticKind::BudgetExceeded(BudgetDimension::WorkingMemoryBytes),
+                        detail: "publisher annotation budget exceeded".into(),
                     });
                     return Err(Err(()));
                 }
