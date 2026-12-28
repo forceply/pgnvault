@@ -47,7 +47,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
 
-**0.3.2:** Opt-in numeric-zero and lowercase castling SAN aliases; strict legality, suffix checks and canonical uppercase output are preserved.
+**0.3.2:** Opt-in numeric-zero and lowercase castling SAN aliases; strict legality, suffix checks and canonical uppercase output are preserved. The default strict replay path is specialized once per game; all 24 final 100K regression guardrails pass. [Release notes and measured tradeoffs](https://github.com/forceply/pgnvault/releases/tag/v0.3.2).
 
 **0.3.1 patch:** successive `write_pgn_game` calls now emit blank-line-separated PGN records with LF or CRLF. The shared writer owns this interoperability contract.
 

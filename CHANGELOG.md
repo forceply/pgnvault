@@ -2,11 +2,18 @@
 
 All notable changes to PgnVault are documented in this file.
 
-## [0.3.2]
+## [0.3.2] — 2026-12-28
 
 ### Added
 - Opt-in tolerant castling spelling (`0-0`, `0-0-0`, `o-o`, `o-o-o`) in semantic PGN replay, resident/disk database ingestion and canonical export. Strict default, GigaChess legality, suffix and null-move policies remain unchanged.
 - Additive `CastlingNotation` and `read_pgn_games{_bytes}_with_castling_notation` entrypoints allow castling aliases without relaxing strict structural parsing. Canonical output always writes `O-O` / `O-O-O`. Existing tolerant disposable sidecars require rebuild; strict sidecar fingerprints are unchanged.
+
+### Performance and verification
+- Specialize the strict default replay policy once per game, eliminating per-move castling-alias and null-policy dispatch without duplicating the replay implementation.
+- 126 workspace tests in default and all-feature configurations; [cross-platform CI](https://github.com/forceply/pgnvault/actions/runs/52272108273) 5/5; [package rehearsal](https://github.com/forceply/pgnvault/actions/runs/52272107056) verified byte-identical registry archives.
+- [Paired qualification](https://github.com/forceply/pgnvault/actions/runs/52272110506): 44/48 competitive cells (four historical pure-skip tradeoffs at 1M); 24/24 100K regression guardrails after targeted x64 repeat, with ARM64 single-worker regression recovered. Both 1M independent canonical and driver-export reparses were exact.
+- [Direct 0.3.0 comparison](https://github.com/forceply/pgnvault/actions/runs/52272108409), eight pairs over 100K games: x64 compact replay median +0.04% (1 worker) / +0.55% (4 workers); ARM64 +2.32% / +0.20% (positive means slower); unchanged memory and exact semantic digests. No claim of a speedup against 0.3.0. A further board-copy optimization was rejected as slower.
+- [Release](https://github.com/forceply/pgnvault/releases/tag/v0.3.2) from immutable `80a9afdf59f10754ad64880544331a5fb3f42b98`; all three crates.io archives match the rehearsal and release checksums.
 
 ## [0.3.1]
 
