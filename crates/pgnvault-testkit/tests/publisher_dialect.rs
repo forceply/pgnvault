@@ -509,6 +509,14 @@ fn strict_bare_and_opt_in_incomplete_header_result() {
     let d = PublisherDialect::standard();
     let mut ic = PgnInterchangeConfig::default();
     assert!(replay_movetext(b"1. e4 =", &board, &ReplayConfig::interchange()).is_err());
+    for invalid in [b"1. e4 * e5 *".as_slice(), b"1. e4 * *".as_slice()] {
+        assert!(replay_movetext(invalid, &board, &ReplayConfig::interchange()).is_err());
+        assert!(
+            replay_movetext_with_dialect(invalid, &board, &ReplayConfig::interchange(), &d)
+                .is_err()
+        );
+        assert!(read_movetext_game(invalid, &board, &ic, &Cancel::default()).is_err());
+    }
     assert!(read_movetext_game(b"1. e4 =", &board, &ic, &Cancel::default()).is_err());
     let empty = read_movetext_game(b"", &board, &ic, &Cancel::default()).unwrap();
     assert!(empty.line.moves.is_empty());
