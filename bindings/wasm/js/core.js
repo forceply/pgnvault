@@ -71,5 +71,5 @@ function gameJson(game) {
   if (typeof data !== 'string') throw new PgnVaultError('invalid_game','game must be a serializable ChessDB Game');
   return data;
 }
-export const serialize = game => call('serialize',gameJson(game),{},MAX_JSON_BYTES);
-export const serializeMovetext = (game, {includeResult=true}={}) => call(includeResult?'serializeMovetext':'serializeLine',gameJson(game),{},MAX_JSON_BYTES);
+export const serialize = (game, options={}) => call('serialize',gameJson(game),options,MAX_JSON_BYTES);
+export const serializeMovetext = (game, {includeResult=true,...options}={}) => call(includeResult?'serializeMovetext':'serializeLine',gameJson(game),options,MAX_JSON_BYTES);

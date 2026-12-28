@@ -65,7 +65,7 @@ The npm archive bundles the existing source attribution above and the license/no
 | Package | Declared license | Included files |
 |---|---|---|
 | adler2-2.0.1 | 0BSD OR MIT OR Apache-2.0 | [LICENSE-0BSD](licenses/adler2-2.0.1/LICENSE-0BSD), [LICENSE-APACHE](licenses/adler2-2.0.1/LICENSE-APACHE), [LICENSE-MIT](licenses/adler2-2.0.1/LICENSE-MIT) |
-| arrayvec-0.7.9 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/arrayvec-0.7.9/LICENSE-APACHE), [LICENSE-MIT](licenses/arrayvec-0.7.9/LICENSE-MIT) |
+| arrayvec-0.7.8 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/arrayvec-0.7.8/LICENSE-APACHE), [LICENSE-MIT](licenses/arrayvec-0.7.8/LICENSE-MIT) |
 | bumpalo-3.20.4 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/bumpalo-3.20.4/LICENSE-APACHE), [LICENSE-MIT](licenses/bumpalo-3.20.4/LICENSE-MIT) |
 | cfg-if-1.0.5 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/cfg-if-1.0.5/LICENSE-APACHE), [LICENSE-MIT](licenses/cfg-if-1.0.5/LICENSE-MIT) |
 | chessdb-0.5.0 | MIT | [LICENSE](licenses/chessdb-0.5.0/LICENSE), [NOTICE](licenses/chessdb-0.5.0/NOTICE) |

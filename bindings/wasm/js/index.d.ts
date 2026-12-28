@@ -32,5 +32,6 @@ export interface ParsedGame {game:Game;range:ByteRange;tags:SourceTag[];startFen
 export interface ParseResult {games:ParsedGame[];coverage:Coverage}
 export function parse(pgn:PgnInput,options?:ParseOptions):ParseResult;
 export function parseMovetext(movetext:PgnInput,fen:string,options?:ParseOptions):ParsedGame;
-export function serialize(game:Game):string;
-export function serializeMovetext(game:Game,options?:{includeResult?:boolean}):string;
+export interface WriteOptions {lineWidth?:number;lineEnding?:'lf'|'crlf'}
+export function serialize(game:Game,options?:WriteOptions):string;
+export function serializeMovetext(game:Game,options?:WriteOptions & {includeResult?:boolean}):string;

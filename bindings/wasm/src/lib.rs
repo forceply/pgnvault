@@ -2,13 +2,15 @@
 #![forbid(unsafe_code)]
 use chessdb::record::{Cancel, Error, Game, Line};
 use pgnvault_core::{
-    ByteSpan, CanonicalWriterConfig, CoverageReport, Diagnostic, DiagnosticKind,
-    DuplicateTagPolicy, GameTermination, LexEvent, LexMode, MoveIndicatorPolicy, NagPolicy,
-    NullMovePolicy, OwnedTag, ParseMode, ParseOptions, RecordSpan, RecordStatus, ResourceBudget,
-    VariantMode, extract_record_tags, lex_record, scan::scan_partition_with_observer,
+    BorrowedLexEvent, ByteSpan, CanonicalWriterConfig, CoverageReport, Diagnostic, DiagnosticKind,
+    DuplicateTagPolicy, GameTermination, LineEnding, MoveIndicatorPolicy, NagPolicy,
+    NullMovePolicy, OwnedTag, ParseMode, ParseOptions, PublisherDialect, RecordSpan, RecordStatus,
+    ResourceBudget, VariantMode, record_layout, scan::scan_partition_with_observer,
+    visit_record_normalized, visit_record_normalized_with_dialect,
 };
 use pgnvault_driver::interchange::{
-    PgnInterchangeConfig, StarResultMapping, read_pgn_games_bytes, write_pgn_game,
+    PgnInterchangeConfig, StarResultMapping, read_movetext_game_with_dialect, read_pgn_games_bytes,
+    read_pgn_games_bytes_with_dialect, write_pgn_game, write_pgn_movetext,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -70,8 +72,19 @@ fn diag(d: &Diagnostic) -> DiagnosticWire {
         record_id: d.record_id.map(|r| r.0),
         span: d.span.into(),
         kind: format!("{:?}", d.kind),
-        detail: d.detail.clone(),
+        detail: bounded_message(&d.detail),
     }
+}
+fn bounded_message(text: &str) -> String {
+    const MAX: usize = 1024;
+    if text.len() <= MAX {
+        return text.to_owned();
+    }
+    let mut end = MAX;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &text[..end])
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,14 +97,14 @@ impl Failure {
     fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
-            message: message.into(),
+            message: bounded_message(&message.into()),
             diagnostics: vec![],
         }
     }
     fn diagnostics(code: &'static str, message: impl Into<String>, ds: &[Diagnostic]) -> Self {
         Self {
             code,
-            message: message.into(),
+            message: bounded_message(&message.into()),
             diagnostics: ds.iter().take(MAX_DIAGNOSTICS).map(diag).collect(),
         }
     }
@@ -167,15 +180,22 @@ fn options(text: &str) -> Result<Options> {
     {
         return Err(Failure::new("resource_limit", "options budget exceeded"));
     }
-    // Until the coordinated publisher implementation is merged, fail rather
-    // than advertising unsupported tolerance or silently ignoring tokens.
-    if o.publisher_dialect || !o.annotation_words.is_empty() {
+    if !o.publisher_dialect && !o.annotation_words.is_empty() {
         return Err(Failure::new(
-            "unsupported",
-            "publisher dialect not available in this candidate",
+            "invalid_options",
+            "annotationWords requires publisherDialect",
         ));
     }
     Ok(o)
+}
+fn dialect(o: &Options) -> Result<Option<PublisherDialect>> {
+    if !o.publisher_dialect {
+        return Ok(None);
+    }
+    let words: Vec<&str> = o.annotation_words.iter().map(String::as_str).collect();
+    PublisherDialect::with_words(&words)
+        .map(Some)
+        .map_err(|e| Failure::new("invalid_options", e.to_string()))
 }
 fn parse_options(o: &Options) -> ParseOptions {
     ParseOptions {
@@ -201,11 +221,7 @@ fn config(o: &Options) -> PgnInterchangeConfig {
     PgnInterchangeConfig {
         parse_options: parse_options(o),
         require_termination: !o.allow_incomplete,
-        star_result_mapping: if o.allow_incomplete {
-            StarResultMapping::Missing
-        } else {
-            StarResultMapping::Unfinished
-        },
+        star_result_mapping: StarResultMapping::Unfinished,
         move_indicator_policy: if o.tolerant {
             MoveIndicatorPolicy::Ignore
         } else {
@@ -351,29 +367,26 @@ impl From<OwnedTag> for Tag {
         }
     }
 }
-fn tags(
+fn layout(
     bytes: &[u8],
     record: &RecordSpan,
     opts: &ParseOptions,
-) -> Result<(Vec<Tag>, Vec<DiagnosticWire>)> {
-    let (tags, ds, had_error) = extract_record_tags(
+) -> Result<pgnvault_core::RecordLayout> {
+    let layout = record_layout(
         slice(bytes, record.trimmed_range)?,
         record.trimmed_range.start,
         Some(record.id),
         opts,
     )
-    .map_err(|d| Failure::diagnostics("invalid_pgn", "invalid tag section", &d))?;
-    if had_error && opts.parse_mode == ParseMode::Strict {
+    .map_err(|ds| Failure::diagnostics("invalid_pgn", "invalid tag section", &ds))?;
+    if layout.had_error && opts.parse_mode == ParseMode::Strict {
         return Err(Failure::diagnostics(
             "invalid_pgn",
             "invalid tag section",
-            &ds,
+            &layout.diagnostics,
         ));
     }
-    Ok((
-        tags.into_iter().map(Tag::from).collect(),
-        ds.iter().take(MAX_DIAGNOSTICS).map(diag).collect(),
-    ))
+    Ok(layout)
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -384,18 +397,6 @@ struct Headers<'a> {
     movetext: &'a str,
     has_movetext: bool,
     diagnostics: Vec<DiagnosticWire>,
-}
-fn event_span(ev: &LexEvent) -> ByteSpan {
-    match ev {
-        LexEvent::Tag { span, .. }
-        | LexEvent::MoveNumber { span, .. }
-        | LexEvent::San { span, .. }
-        | LexEvent::Nag { span, .. }
-        | LexEvent::Comment { span, .. }
-        | LexEvent::RavStart { span }
-        | LexEvent::RavEnd { span }
-        | LexEvent::Result { span, .. } => *span,
-    }
 }
 fn headers<'a>(bytes: &'a [u8], o: &Options) -> Result<Headers<'a>> {
     let opts = parse_options(o);
@@ -421,36 +422,63 @@ fn headers<'a>(bytes: &'a [u8], o: &Options) -> Result<Headers<'a>> {
                 .collect(),
         });
     };
-    let (tags, mut diagnostics) = tags(bytes, r, &opts)?;
-    let lex = lex_record(
-        slice(bytes, r.trimmed_range)?,
-        r.trimmed_range.start,
-        Some(r.id),
-        LexMode::Raw,
-        &opts,
-    )
-    .map_err(|d| Failure::diagnostics("invalid_pgn", "invalid movetext", &d))?;
-    let last_tag = lex
-        .events
+    let layout = layout(bytes, r, &opts)?;
+    let tags = layout.tags.into_iter().map(Tag::from).collect();
+    let mut diagnostics: Vec<_> = layout
+        .diagnostics
         .iter()
-        .filter_map(|e| {
-            if let LexEvent::Tag { span, .. } = e {
-                Some(span.end)
-            } else {
-                None
+        .take(MAX_DIAGNOSTICS)
+        .map(diag)
+        .collect();
+    let dialect = dialect(o)?;
+    let span = (layout.body_start < r.trimmed_range.end)
+        .then(|| ByteSpan::new(layout.body_start, r.trimmed_range.end));
+    let mut has_movetext = false;
+    if let Some(s) = span {
+        let body = slice(bytes, s)?;
+        let mut ds = Vec::new();
+        let visit = |event, _: &mut Vec<Diagnostic>| -> std::result::Result<(), ()> {
+            match event {
+                BorrowedLexEvent::San { .. }
+                | BorrowedLexEvent::MoveNumber { .. }
+                | BorrowedLexEvent::Nag { .. }
+                | BorrowedLexEvent::RavStart { .. }
+                | BorrowedLexEvent::RavEnd { .. } => {
+                    has_movetext = true;
+                    Err(())
+                }
+                BorrowedLexEvent::Result { .. } => Err(()),
+                _ => Ok(()),
             }
-        })
-        .max()
-        .unwrap_or(r.trimmed_range.start);
-    let first = lex
-        .events
-        .iter()
-        .filter(|e| !matches!(e, LexEvent::Tag { .. }))
-        .map(event_span)
-        .find(|s| s.start >= last_tag);
-    let span = first.map(|s| ByteSpan::new(s.start, r.trimmed_range.end));
+        };
+        let r = match &dialect {
+            Some(d) => visit_record_normalized_with_dialect(
+                body,
+                s.start,
+                Some(r.id),
+                &opts,
+                d,
+                &mut ds,
+                visit,
+            ),
+            None => visit_record_normalized(body, s.start, Some(r.id), &opts, &mut ds, visit),
+        };
+        if matches!(r, Err(Err(()))) {
+            return Err(Failure::diagnostics(
+                "invalid_pgn",
+                "invalid movetext prefix",
+                &ds,
+            ));
+        }
+        diagnostics.extend(
+            ds.iter()
+                .take(MAX_DIAGNOSTICS.saturating_sub(diagnostics.len()))
+                .map(diag),
+        );
+    }
     diagnostics.extend(
-        lex.diagnostics
+        report
+            .diagnostics
             .iter()
             .take(MAX_DIAGNOSTICS.saturating_sub(diagnostics.len()))
             .map(diag),
@@ -459,16 +487,6 @@ fn headers<'a>(bytes: &'a [u8], o: &Options) -> Result<Headers<'a>> {
         Some(s) => bytes_to_text(slice(bytes, s)?)?,
         None => "",
     };
-    let has_movetext = lex.events.iter().any(|e| {
-        matches!(
-            e,
-            LexEvent::San { .. }
-                | LexEvent::MoveNumber { .. }
-                | LexEvent::Nag { .. }
-                | LexEvent::RavStart { .. }
-                | LexEvent::RavEnd { .. }
-        )
-    });
     Ok(Headers {
         tags,
         range: Some(r.trimmed_range.into()),
@@ -535,14 +553,23 @@ fn parse(bytes: &[u8], o: &Options) -> Result<Parse> {
         ));
     }
     let cfg = config(o);
+    let dialect = dialect(o)?;
     let (records, _, report) = scan(bytes, &cfg.parse_options)?;
     let mut games = Vec::with_capacity(records.len());
     let mut moves = 0usize;
     for r in &records {
         let data = slice(bytes, r.trimmed_range)?;
-        let (tags, _) = tags(bytes, r, &cfg.parse_options)?;
+        let tags = layout(bytes, r, &cfg.parse_options)?
+            .tags
+            .into_iter()
+            .map(Tag::from)
+            .collect();
+        let mut record_config = cfg.clone();
+        if o.allow_incomplete && r.status == RecordStatus::Incomplete {
+            record_config.star_result_mapping = StarResultMapping::Missing;
+        }
         let mut game = None;
-        read_pgn_games_bytes(data, &cfg, &Cancel::default(), |g| {
+        let mut visit = |g| {
             if game.is_some() {
                 return Err(Error::Invalid(
                     "multiple records in structural range".into(),
@@ -550,8 +577,57 @@ fn parse(bytes: &[u8], o: &Options) -> Result<Parse> {
             }
             game = Some(g);
             Ok(())
-        })
-        .map_err(Failure::native)?;
+        };
+        let cancel = Cancel::default();
+        let parsed = match &dialect {
+            Some(d) => {
+                read_pgn_games_bytes_with_dialect(data, &record_config, d, &cancel, &mut visit)
+            }
+            None => read_pgn_games_bytes(data, &record_config, &cancel, &mut visit),
+        };
+        if let Err(e) = parsed {
+            let mut failure = Failure::native(e);
+            // On the failure path only, obtain exact native replay diagnostics;
+            // never use recovered plies in place of the rejected logical game.
+            let mut replay = pgnvault_core::ReplayConfig::interchange();
+            replay.parse_options = record_config.parse_options.clone();
+            replay.suffix_policy = record_config.suffix_policy;
+            replay.variant_mode = record_config.variant_mode;
+            replay.null_move_policy = record_config.null_move_policy;
+            replay.move_indicator_policy = record_config.move_indicator_policy;
+            replay.materialize_ply_board96 = false;
+            let diagnostic = match &dialect {
+                Some(d) => pgnvault_core::replay_record_with_dialect(
+                    data,
+                    r.trimmed_range.start,
+                    r.id,
+                    r.status,
+                    &replay,
+                    d,
+                ),
+                None => pgnvault_core::replay_record(
+                    data,
+                    r.trimmed_range.start,
+                    r.id,
+                    r.status,
+                    &replay,
+                ),
+            };
+            let ds = match diagnostic {
+                Ok(v) => v.diagnostics,
+                Err(d) => d,
+            };
+            failure.diagnostics = ds.iter().take(MAX_DIAGNOSTICS).map(diag).collect();
+            if failure.diagnostics.is_empty() {
+                failure.diagnostics.push(DiagnosticWire {
+                    record_id: Some(r.id.0),
+                    span: r.trimmed_range.into(),
+                    kind: "NativeInterchange".into(),
+                    detail: failure.message.clone(),
+                });
+            }
+            return Err(failure);
+        }
         let mut g = game
             .ok_or_else(|| Failure::new("invalid_pgn", "no playable game in structural range"))?;
         g.header.id = chessdb::GameId(r.id.0 + 1);
@@ -564,57 +640,124 @@ fn parse(bytes: &[u8], o: &Options) -> Result<Parse> {
     })
 }
 fn parse_movetext(bytes: &[u8], o: &Options) -> Result<Parsed> {
-    // The shared explicit-start fragment entry point is being integrated in
-    // the coordinated publisher change. No tag interpolation workaround.
-    let _ = (bytes, o);
-    Err(Failure::new(
-        "unsupported",
-        "explicit-FEN fragment API awaits native candidate",
-    ))
+    let fen = o
+        .fen
+        .as_deref()
+        .ok_or_else(|| Failure::new("invalid_options", "explicit start FEN required"))?;
+    use pgnvault_core::gigachess::{
+        Variant,
+        fen::{parse_fen, parse_fen_with_variant},
+    };
+    let board = match o.chess960 {
+        Some(true) => parse_fen_with_variant(fen, Variant::Chess960),
+        Some(false) => parse_fen_with_variant(fen, Variant::Standard),
+        None => parse_fen(fen),
+    }
+    .map_err(|e| Failure::new("invalid_pgn", e.to_string()))?;
+    let cfg = config(o);
+    let (records, _, _) = scan(bytes, &cfg.parse_options)?;
+    if records.len() > 1 {
+        return Err(Failure::new(
+            "invalid_pgn",
+            "one bare movetext fragment required",
+        ));
+    }
+    let dialect = dialect(o)?.ok_or_else(|| {
+        Failure::new(
+            "unsupported",
+            "strict bare fragment awaits coordinated native overload",
+        )
+    })?;
+    let g = read_movetext_game_with_dialect(bytes, &board, &cfg, &dialect, &Cancel::default())
+        .map_err(Failure::native)?;
+    let mut moves = 0;
+    validate_line(&g.line, 0, &mut moves)?;
+    portable(
+        g,
+        ByteSpan::new(0, bytes.len() as u64),
+        vec![],
+        records.first().and_then(|r| status(r.status).1),
+    )
 }
-fn serialize(bytes: &[u8], movetext_only: bool, include_result: bool) -> Result<String> {
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WriteOptions {
+    #[serde(default)]
+    line_width: Option<usize>,
+    #[serde(default)]
+    line_ending: Option<String>,
+}
+fn writer_config(opts: &str) -> Result<CanonicalWriterConfig> {
+    if opts.len() > 4096 {
+        return Err(Failure::new("resource_limit", "options budget exceeded"));
+    }
+    let o: WriteOptions =
+        serde_json::from_str(opts).map_err(|e| Failure::new("invalid_options", e.to_string()))?;
+    let line_ending = match o.line_ending.as_deref() {
+        None | Some("lf") => LineEnding::Lf,
+        Some("crlf") => LineEnding::CrLf,
+        _ => {
+            return Err(Failure::new(
+                "invalid_options",
+                "lineEnding must be lf or crlf",
+            ));
+        }
+    };
+    let max_line_width = match o.line_width {
+        None => 80,
+        Some(0) => usize::MAX,
+        Some(n) if n <= MAX_INPUT_BYTES => n,
+        _ => {
+            return Err(Failure::new(
+                "invalid_options",
+                "lineWidth exceeds input budget",
+            ));
+        }
+    };
+    Ok(CanonicalWriterConfig {
+        line_ending,
+        max_line_width,
+        ..CanonicalWriterConfig::default()
+    })
+}
+fn serialize(
+    bytes: &[u8],
+    movetext_only: bool,
+    include_result: bool,
+    cfg: CanonicalWriterConfig,
+) -> Result<String> {
     let game: Game =
         serde_json::from_slice(bytes).map_err(|e| Failure::new("invalid_game", e.to_string()))?;
     let mut moves = 0;
     validate_line(&game.line, 0, &mut moves)?;
     let mut out = Bounded::new(MAX_INPUT_BYTES);
-    write_pgn_game(
-        &game,
-        &mut out,
-        &CanonicalWriterConfig::default(),
-        NullMovePolicy::AllowAnalysis,
-        &Cancel::default(),
-    )
-    .map_err(|e| {
+    let cancel = Cancel::default();
+    let result = if movetext_only {
+        write_pgn_movetext(
+            &game,
+            &mut out,
+            &cfg,
+            NullMovePolicy::AllowAnalysis,
+            include_result,
+            &cancel,
+        )
+    } else {
+        write_pgn_game(
+            &game,
+            &mut out,
+            &cfg,
+            NullMovePolicy::AllowAnalysis,
+            &cancel,
+        )
+    };
+    result.map_err(|e| {
         if matches!(e, Error::Io(_)) {
             Failure::new("resource_limit", "PGN output budget exceeded")
         } else {
             Failure::native(e)
         }
     })?;
-    if !movetext_only {
-        return String::from_utf8(out.bytes)
-            .map_err(|_| Failure::new("internal", "invalid native output"));
-    }
-    let mut o = Options::default();
-    o.allow_incomplete = true;
-    let h = headers(&out.bytes, &o)?;
-    let Some(r) = h.movetext_range else {
-        return Ok(String::new());
-    };
-    let mut end = r.end as usize;
-    if !include_result {
-        let lex =
-            lex_record(&out.bytes, 0, None, LexMode::Raw, &parse_options(&o)).map_err(|d| {
-                Failure::diagnostics("internal", "native output failed lexical verification", &d)
-            })?;
-        if let Some(LexEvent::Result { span, .. }) = lex.events.last() {
-            end = span.start as usize;
-        }
-    }
-    Ok(bytes_to_text(&out.bytes[r.start as usize..end])?
-        .trim_end()
-        .into())
+    String::from_utf8(out.bytes).map_err(|_| Failure::new("internal", "invalid native output"))
 }
 fn run(op: &str, bytes: &[u8], opts: &str) -> Result<String> {
     let max = if matches!(op, "serialize" | "serializeMovetext" | "serializeLine") {
@@ -626,15 +769,21 @@ fn run(op: &str, bytes: &[u8], opts: &str) -> Result<String> {
         return Err(Failure::new("resource_limit", "input byte budget exceeded"));
     }
     bytes_to_text(bytes)?;
+    if matches!(op, "serialize" | "serializeMovetext" | "serializeLine") {
+        let cfg = writer_config(opts)?;
+        return json_result(serialize(
+            bytes,
+            op != "serialize",
+            op != "serializeLine",
+            cfg,
+        )?);
+    }
     let o = options(opts)?;
     match op {
         "split" => json_result(split(bytes, &o)?),
         "headers" => json_result(headers(bytes, &o)?),
         "parse" => json_result(parse(bytes, &o)?),
         "parseMovetext" => json_result(parse_movetext(bytes, &o)?),
-        "serialize" => json_result(serialize(bytes, false, true)?),
-        "serializeMovetext" => json_result(serialize(bytes, true, true)?),
-        "serializeLine" => json_result(serialize(bytes, true, false)?),
         _ => Err(Failure::new("invalid_options", "unknown operation")),
     }
 }

@@ -52,14 +52,27 @@ test('invalid bytes, malformed SAN, nonrepresentable writes and input limits fai
   assert.equal(parse('1. e4',{allowIncomplete:true}).games[0].game.line.moves.length,1);
   assert.throws(()=>split(new Uint8Array(limits.inputBytes+1)),err('resource_limit'));
   assert.throws(()=>parse('1. e4 *',{madeUp:true}),err('invalid_options'));
-  const game=parse('1. e4 *').games[0].game;game.line.moves[0].word=0xffff;
+  const game=parse('1. e4 *').games[0].game;game.line.moves[0].word=2060;
   assert.throws(()=>serialize(game),error=>error instanceof PgnVaultError);
+  game.line.moves[0].word=0xffff;assert.match(serialize(game),/--/);
+  const g=parse('1. e4 *').games[0].game;assert.doesNotMatch(serializeMovetext(g,{lineWidth:0,includeResult:false}),/\n/);
+  assert.match(serialize(g,{lineEnding:'crlf'}),/\r\n/);
 });
-test('native reference parity when oracle receipt supplied',async()=>{
+test('native reference parity when oracle receipt supplied',{skip:!process.env.PGNVAULT_NATIVE_PARITY},async()=>{
   const path=process.env.PGNVAULT_NATIVE_PARITY;
-  if(!path)return; // Node smoke is separate from hosted native parity gate.
   const oracle=JSON.parse(await readFile(path,'utf8'));
   const actual=parse(source).games.map(g=>g.game);
   assert.deepEqual(actual,oracle.games);
   assert.deepEqual(actual.map(serialize),oracle.canonical);
+});
+
+test('publisher annotations and explicit start fragment use the shared native reader',()=>{
+  const opts={publisherDialect:true,annotationWords:['quiet']};
+  const g=parse('1. e4 -/+ quiet e5 *',opts).games[0].game;
+  assert.deepEqual(g.line.moves[0].annotation.nags,[17]);
+  assert.deepEqual(g.line.moves[0].annotation.after,['quiet']);
+  assert.throws(()=>parse('1. e4 -/+ quiet e5 *'),e=>e instanceof PgnVaultError);
+  assert.throws(()=>parse('1. e4 Qz9 e5 *',opts),e=>e instanceof PgnVaultError);
+  const f=parseMovetext('1... c5 2. Nf3','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',opts);
+  assert.equal(f.game.line.moves.length,2);assert.equal(f.termination,null);assert.match(f.startFen,/ b /);assert.deepEqual(f.tags,[]);
 });
