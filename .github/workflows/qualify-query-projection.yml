@@ -1,7 +1,5 @@
 name: Query projection-only replay paired research
 on:
-  push:
-    branches: ["research/query-checkered-position-only"]
   workflow_dispatch:
 permissions:
   contents: read

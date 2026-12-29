@@ -50,7 +50,10 @@ mod tests {
         let exact = ExactPosition::from_board(full);
         assert!(exact.holds(&query.0));
         let probe = ExactPositionProbe::new(&exact);
-        assert_eq!(probe.state().observe_board(&query.0), ExactProbeResult::Match);
+        assert_eq!(
+            probe.state().observe_board(&query.0),
+            ExactProbeResult::Match
+        );
         assert_eq!(full.zobrist(), full.zobrist_full());
     }
 
