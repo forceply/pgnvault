@@ -1,5 +1,7 @@
 name: Shared PGN checked export qualification
 on:
+  push:
+    branches: [feat/eliminate-duplicate-checked-pgn-export]
   workflow_dispatch:
 permissions:
   contents: read
