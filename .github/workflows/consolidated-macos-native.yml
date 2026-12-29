@@ -1,6 +1,9 @@
 name: Consolidated exact native 0.4.1 alternate Mac (evidence only)
 on:
   workflow_dispatch:
+  push:
+    branches: [evidence/consolidated-041-diagnostics]
+    paths: ['.github/workflows/consolidated-macos-native.yml']
 permissions:
   contents: read
 jobs:
