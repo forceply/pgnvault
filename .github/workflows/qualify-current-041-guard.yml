@@ -1,0 +1,72 @@
+name: Rust 0.4.1 direct current-release guard
+on:
+  push:
+    branches: [evidence/041-current-release-guard]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Toolchain and immutable corpus
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time zstd
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/archive.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $RUNNER_TEMP/archive.zst" | sha256sum -c -
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import pathlib,sys,subprocess
+          p=pathlib.Path(sys.argv[1]); proc=subprocess.Popen(["zstd","-dc",str(p/"archive.zst")],stdout=subprocess.PIPE)
+          n=0;rec=[]
+          with (p/"100k.pgn").open("wb") as out:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and rec:
+                      n+=1
+                      if n<=100000:out.write(b"".join(rec))
+                      rec=[]
+                  if rec or line.strip():rec.append(line)
+              if rec:n+=1
+          assert proc.wait()==0 and n==121332
+          PY
+          echo "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a  $RUNNER_TEMP/100k.pgn" | sha256sum -c -
+      - name: Exact baseline and candidate at normalized path
+        run: |
+          set -euo pipefail
+          A=9e63e018fe5be55bae7132c815b9a9462a278155
+          B=da53c8c96bc90d39bca754d9810fcb736ae459f7
+          git diff --exit-code "$A" "$B" -- crates/pgnvault-core/src crates/pgnvault-testkit/src/bin/pgnvault_bench_cli.rs crates/pgnvault/src
+          P="$RUNNER_TEMP/normalized-pgnvault"
+          mkdir -p "$P" guard-out
+          export RUSTFLAGS="--remap-path-prefix=$P=/pgnvault"
+          for arm in A B; do
+            rev=${!arm}
+            git archive "$rev" | tar -xf - -C "$P"
+            (cd "$P"; CARGO_TARGET_DIR="$RUNNER_TEMP/target-$arm" cargo +1.97.1 build --locked --release -p pgnvault-testkit --bin pgnvault_bench_cli)
+            cp "$RUNNER_TEMP/target-$arm/release/pgnvault_bench_cli" "$RUNNER_TEMP/$arm"
+            printf '%s %s\n' "$arm" "$rev"
+            # Remove only this job's generated normalized source tree between builds.
+            rm -rf "$P"
+            mkdir "$P"
+          done
+          sha256sum "$RUNNER_TEMP/A" "$RUNNER_TEMP/B" > guard-out/binaries.sha256
+          lscpu > guard-out/cpu.txt
+          rustc +1.97.1 -vV > guard-out/toolchain.txt
+      - name: Bounded six interleaved duplicate-controlled blocks
+        run: python3 scripts/qualify_current_041_guard.py "$RUNNER_TEMP/100k.pgn" "$RUNNER_TEMP/A" "$RUNNER_TEMP/B" guard-out/paired.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: current-041-guard-${{ matrix.os }}
+          path: guard-out/
+          if-no-files-found: error
