@@ -1,0 +1,38 @@
+[Event "Variation"]
+[Result "*"]
+
+1. {before} e4 $255 (1. d4 d5 (1... Nf6) 2. c4) e5 2. Nf3 {after} Nc6 *
+
+[Event "Null"]
+[Result "*"]
+
+1. e4 -- (1... e5 2. -- Nf6) 2. Nf3 d5 *
+
+[Event "Standard castle"]
+[Result "*"]
+[SetUp "1"]
+[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]
+
+1. O-O (1. O-O-O) O-O-O *
+
+[Event "Chess960 castle"]
+[Result "*"]
+[Variant "Chess960"]
+[SetUp "1"]
+[FEN "r1k4r/8/8/8/8/8/8/R1K4R w AHah - 0 1"]
+
+1. O-O (1. O-O-O) O-O-O *
+
+[Event "En passant"]
+[Result "*"]
+[SetUp "1"]
+[FEN "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 15"]
+
+15. exd6 *
+
+[Event "Promotion"]
+[Result "*"]
+[SetUp "1"]
+[FEN "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1"]
+
+1. a8=Q+ (1. a8=N) Kf7 *

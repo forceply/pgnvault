@@ -976,12 +976,17 @@ fn emit_line(
                 "null move (--) requires NullMovePolicy::AllowAnalysis",
             ));
         }
-        if !board.is_legal(mv) {
-            return Err(Error::Invalid("invalid move in PGN export".into()));
+        // Board::play performs the same checked admission and maintains the
+        // full post-move state. Preserve the old diagnostic distinction on
+        // failure only; successful emission must not validate twice.
+        if board.play(mv).is_err() {
+            let message = if pre.is_legal(mv) {
+                "illegal export move"
+            } else {
+                "invalid move in PGN export"
+            };
+            return Err(Error::Invalid(message.into()));
         }
-        board
-            .play(mv)
-            .map_err(|_| Error::Invalid("illegal export move".into()))?;
         em.push_san_split(&pre, mv, &board)
             .map_err(|_| Error::Invalid("invalid SAN in PGN export".into()))?;
         for &nag in &node.annotation.nags {

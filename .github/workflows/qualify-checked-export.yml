@@ -1,0 +1,102 @@
+name: Shared PGN checked export qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned toolchain and corpus tools
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time zstd
+      - name: Prepare public frozen corpus and rich records
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lichess.pgn.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $RUNNER_TEMP/lichess.pgn.zst" | sha256sum -c -
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import pathlib, subprocess, sys
+          p=pathlib.Path(sys.argv[1]); proc=subprocess.Popen(["zstd","-dc",str(p/"lichess.pgn.zst")],stdout=subprocess.PIPE)
+          n=0; record=[]
+          with (p/"real.pgn").open("wb") as out:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and record:
+                      n+=1
+                      if n<=25000: out.write(b"".join(record))
+                      record=[]
+                  if record or line.strip(): record.append(line)
+              if record: n+=1
+          assert proc.wait()==0 and n==121332
+          rich=pathlib.Path("scripts/fixtures/checked-export-rich.pgn").read_bytes().strip()+b"\n\n"
+          (p/"rich.pgn").write_bytes(rich*1000)
+          PY
+      - name: Build candidate and exact baseline at a shared normalized source path
+        run: |
+          set -euo pipefail
+          BASE=edce31c7878017239302be41d02a2b9857d62b5e
+          P="$RUNNER_TEMP/pgn-work"; C="$RUNNER_TEMP/plybyte-work"; BIN="$RUNNER_TEMP/bin"
+          mkdir -p "$P" "$BIN" bench-out
+          git archive HEAD | tar -xf - -C "$P"
+          git show "$BASE:crates/pgnvault-driver/src/interchange.rs" > "$RUNNER_TEMP/baseline-interchange.rs"
+          # Verify exact runtime delta only, no dependency/other crate changes.
+          git diff --exit-code "$BASE" HEAD -- Cargo.toml Cargo.lock crates/pgnvault-core crates/pgnvault
+          git diff --name-only "$BASE" HEAD -- crates/pgnvault-driver | grep -Fx crates/pgnvault-driver/src/interchange.rs
+          git diff "$BASE" HEAD -- crates/pgnvault-driver/src/interchange.rs > bench-out/runtime.diff
+          git clone --no-checkout --filter=blob:none https://github.com/forceply/plybyte.git "$C"
+          git -C "$C" checkout --detach c1e48a94d69cf13ce845af015b51bbe142011088
+          cp "$C/Cargo.lock" bench-out/plybyte-original-Cargo.lock
+          python3 - "$C" "$P" <<'PY'
+          import pathlib,sys
+          c,p=map(pathlib.Path,sys.argv[1:]); f=c/"Cargo.toml"; s=f.read_text()
+          for crate in ("pgnvault-core","pgnvault-driver"):
+              before=f'{crate} = "=0.3.2"'
+              after=f'{crate} = {{ version = "=0.4.0", path = "{p}/crates/{crate}" }}'
+              assert s.count(before)==1;s=s.replace(before,after)
+          f.write_text(s)
+          PY
+          mkdir -p "$C/crates/plybyte-core/examples"
+          cp scripts/fixtures/checked_export_plybyte.rs "$C/crates/plybyte-core/examples/checked_export_plybyte.rs"
+          (cd "$C"; cargo +1.97.1 update --workspace)
+          cp "$C/Cargo.lock" bench-out/plybyte-comparison-Cargo.lock
+          (cd "$C"; cargo +1.97.1 tree --locked -p plybyte-core > "$GITHUB_WORKSPACE/bench-out/consumer-tree.txt")
+          # Candidate first; baseline replaces only the driver source, all
+          # benchmark code and both command paths remain identical.
+          export RUSTFLAGS="--remap-path-prefix=$P=/pgnvault --remap-path-prefix=$C=/plybyte"
+          for arm in B A; do
+            if [ "$arm" = A ]; then
+              cp "$RUNNER_TEMP/baseline-interchange.rs" "$P/crates/pgnvault-driver/src/interchange.rs"
+            fi
+            export CARGO_TARGET_DIR="$RUNNER_TEMP/target-$arm"
+            (cd "$P"; cargo +1.97.1 build --locked --release -p pgnvault-testkit --example checked_export_bench --example checked_export_alloc)
+            (cd "$C"; cargo +1.97.1 build --locked --release -p plybyte-core --example checked_export_plybyte)
+            cp "$CARGO_TARGET_DIR/release/examples/checked_export_bench" "$BIN/$arm-bench"
+            cp "$CARGO_TARGET_DIR/release/examples/checked_export_alloc" "$BIN/$arm-alloc"
+            cp "$CARGO_TARGET_DIR/release/examples/checked_export_plybyte" "$BIN/$arm-consumer"
+            cmp "$C/Cargo.lock" bench-out/plybyte-comparison-Cargo.lock
+          done
+          git rev-parse HEAD > bench-out/candidate.txt
+          rustc +1.97.1 -vV > bench-out/toolchain.txt
+          lscpu > bench-out/cpu.txt
+          sha256sum "$BIN/"* > bench-out/binaries.sha256
+      - name: Measure exact public workloads and duplicate controls
+        run: |
+          python3 scripts/qualify_checked_export.py --binaries "$RUNNER_TEMP/bin" --real "$RUNNER_TEMP/real.pgn" --rich "$RUNNER_TEMP/rich.pgn" --output bench-out/paired.json
+      - name: Upload paired results and build receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checked-export-${{ matrix.runner }}
+          path: bench-out/
+          if-no-files-found: error
