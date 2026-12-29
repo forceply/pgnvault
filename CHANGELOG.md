@@ -2,7 +2,7 @@
 
 All notable changes to PgnVault are documented in this file.
 
-## [0.4.1]
+## [0.4.1] — 2026-12-29
 
 ### Added and fixed
 - `write_pgn_header` writes a checked Header/Start and blank separator without inventing or validating absent body bytes. Existing callers retain their responsibility to validate original movetext and result before appending.
@@ -13,7 +13,10 @@ All notable changes to PgnVault are documented in this file.
 ### Performance
 - Avoid duplicate move admission in checked Game emission; borrow validated header strings and remove redundant comment scans without relaxing validation or cancellation.
 - Private projection-only board for validated native position-query replay. The first-mainline opening routines retain full-state replay; no hash-stale board escapes.
-- Component evidence is preserved; consolidated same-commit release qualification and measured results govern release claims.
+- Real 25k checked document export 1.29× (x86-64) / 1.30× (ARM64) vs 0.4.0, exact bytes and 90.6% fewer allocations. Actual PlyByte-core adapter writer 1.32×/1.30× in benchmark-only qualification; 1M exact position count 1.02×/1.04×.
+- Controlled current-version source/compact guard neutral within 5%, original AMD source residual and historical 21/24 guard explicitly accepted, 44/48 competitive cells. No universal acceleration claim. [Independent evidence](https://github.com/forceply/pgnvault/blob/0ffbe30/docs/qualification/consolidated-0.4.1-2a5aac/FINAL-CAUSAL-RECEIPT.md).
+- Exact immutable release `2a5aac46b2966266048da60877dfd1a178c0fc09`: normal native CI 5/5, alternate exact Intel Mac strict pass, archive rehearsal and actual published bytes verified, 1M dual-architecture semantic reparses zero errors. [Release & SHA256SUMS](https://github.com/forceply/pgnvault/releases/tag/v0.4.1).
+- npm `pgnvault@0.4.2` publishes the same native 0.4.1 engine; exact qualified package SHA-256 `fba34d277b47bf405eb75ef212652b0b54f20eb64e614f75545dadd5c4728ca2`, packed Node/Chromium/WebKit and registry consumer pass. [npm](https://www.npmjs.com/package/pgnvault/v/0.4.2) · [qualification](https://github.com/forceply/pgnvault/actions/runs/52562653776) · [publication](https://github.com/forceply/pgnvault/actions/runs/52567287146).
 
 ## [0.4.0] — 2026-12-28
 

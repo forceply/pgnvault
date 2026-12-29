@@ -49,7 +49,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
 
-**0.4.1:** Adds a checked header-only writer for source-preserving editing, preserves legal semicolon comments containing closing braces, and provides explicit checked historical ChessBase tag methods without changing existing policy defaults. Native shared-game emission avoids duplicate legal-move admission and header copies. Private position-only replay acceleration retains exact query outputs; opening paths remain unchanged. GigaChess 0.6.1 corrects standard FEN variant inference and cached-checker admission. See the [header/comment engineering receipt](docs/qualification/checked-header-comment-final-optimized-guard.md) and [narrow query qualification](openspec/changes/evaluate-query-checkered-replay/evidence/position-only-52491888822/RECEIPT.md); these component results precede final consolidated qualification.
+**0.4.1:** Adds a checked header-only writer for source-preserving editing, preserves legal semicolon comments containing closing braces, and provides explicit checked historical ChessBase tag methods without changing existing policy defaults. Native shared-game emission avoids duplicate legal-move admission and header copies. Private position-only replay acceleration retains exact query outputs; opening paths remain unchanged. GigaChess 0.6.1 corrects standard FEN variant inference and cached-checker admission. See the [header/comment engineering receipt](docs/qualification/checked-header-comment-final-optimized-guard.md) and [narrow query qualification](openspec/changes/evaluate-query-checkered-replay/evidence/position-only-52491888822/RECEIPT.md); [Final consolidated qualification and release receipt](https://github.com/forceply/pgnvault/releases/tag/v0.4.1) includes the actual same-commit measured results and accepted performance tradeoffs.
 
 **0.4.0:** Opt in to documented publisher annotations rather than treating arbitrary malformed moves as comments. Source layout and fragment APIs support native editing workflows while the default strict parser remains unchanged. [0.4.0 qualification, direct 0.3.2 baseline, and measured tradeoffs](docs/qualification/RELEASE-QUALIFICATION-0.4.0-RECEIPT.md).
 
@@ -59,7 +59,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 
 ## Browser and Node.js — same native engine
 
-`pgnvault@0.4.2` targets the checked native PgnVault 0.4.1 Rust PGN parser and writer compiled to WebAssembly. This version is prepared for publication after the native crates and browser qualification are verified; npm 0.4.1 remains the previous published version. Cross-realm unsigned-byte views (for example, iframe or test-environment input) remain supported. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
+`pgnvault@0.4.2` targets the checked native PgnVault 0.4.1 Rust PGN parser and writer compiled to WebAssembly. This version is published on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.2); all three native 0.4.1 crates are published on crates.io. Cross-realm unsigned-byte views (for example, iframe or test-environment input) remain supported. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
 
 ```sh
 npm install pgnvault@0.4.2
@@ -74,6 +74,18 @@ console.log(serialize(game));
 ```
 
 For Vite and packaged webviews, explicitly pass the local WASM asset URL. After one initialization, document operations are synchronous and offline. The browser package is bounded to interactive documents; native Rust streaming and database APIs remain the right choice for large collections. Qualified on Node 20/24 and packed Chromium/WebKit consumers with native tree and canonical byte parity. [JavaScript documentation](bindings/wasm/README.md) · [Browser qualification and npm receipt](docs/qualification/browser-wasm/README.md).
+
+## Performance: checked native PGN emission (`0.4.1` vs `0.4.0`)
+
+Paired real 25,000-game benchmark on Linux x86-64 and ARM64, exact output parity:
+
+| Operation | x86-64 | ARM64 |
+| --- | ---: | ---: |
+| Checked document export | 183.52 → 140.90 ms (1.29×) | 131.49 → 101.06 ms (1.30×) |
+| Actual PlyByte-core adapter writer (benchmark-only) | 193.38 → 147.32 ms (1.32×) | 132.20 → 102.10 ms (1.30×) |
+| 1M exact position count | 2884.50 → 2819.03 ms (1.02×) | 2222.70 → 2128.17 ms (1.04×) |
+
+Checked real-25k document allocations decreased from 827,377 to 77,741 (90.6% fewer); RSS was essentially unchanged. The source-preserving writer and compact replay were near-neutral against 0.4.0 in the controlled Intel/ARM repeat. An earlier AMD source writer guard observed +5.01%/+7.84% paired latency; established 100k historical guard 21/24 and competitive matrix 44/48. These disclosed residuals were accepted for this release; no universal speed claim. [Independent raw evidence and methodology](https://github.com/forceply/pgnvault/blob/0ffbe30/docs/qualification/consolidated-0.4.1-2a5aac/FINAL-CAUSAL-RECEIPT.md).
 
 ## Performance: shared `Game` interchange (`0.3.0`)
 
