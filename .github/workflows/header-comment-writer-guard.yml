@@ -1,7 +1,7 @@
 name: Paired canonical header/comment writer guard
 on:
   push:
-    branches: [feat/checked-header-and-semicolon-emission]
+    branches: [feat/checked-header-and-semicolon-emission, feat/consolidate-native-041]
     paths: ['crates/pgnvault-core/**', 'crates/pgnvault-driver/**', 'crates/pgnvault-testkit/examples/header_comment_writer_guard.rs', '.github/workflows/header-comment-writer-guard.yml']
   workflow_dispatch:
 permissions:
@@ -56,7 +56,11 @@ jobs:
           set -euo pipefail
           git fetch --depth=1 origin "$BASE"
           git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
-          cmp Cargo.lock "$RUNNER_TEMP/base/Cargo.lock"
+          if [[ "$GITHUB_REF_NAME" == feat/consolidate-native-041 ]]; then
+            python3 scripts/verify_converged_native_lock.py "$RUNNER_TEMP/base/Cargo.lock" Cargo.lock > evidence/converged-lock.json
+          else
+            cmp Cargo.lock "$RUNNER_TEMP/base/Cargo.lock"
+          fi
           cp crates/pgnvault-testkit/examples/header_comment_writer_guard.rs "$RUNNER_TEMP/base/crates/pgnvault-testkit/examples/"
           cargo +1.97.1 build --release --locked -p pgnvault-testkit --example header_comment_writer_guard
           cp target/release/examples/header_comment_writer_guard "$RUNNER_TEMP/bin/candidate"

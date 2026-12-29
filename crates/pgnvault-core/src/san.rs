@@ -1,6 +1,6 @@
-//! Strict Edwards 1994 SAN resolution over `gigachess =0.6.0` (`REQ-GC-01`, Option A).
+//! Strict Edwards 1994 SAN resolution over `gigachess =0.6.1` (`REQ-GC-01`, Option A).
 //!
-//! Uses `gigachess =0.6.0` bitboard & attack primitives (`KNIGHT_ATT`, `KING_ATT`,
+//! Uses `gigachess =0.6.1` bitboard & attack primitives (`KNIGHT_ATT`, `KING_ATT`,
 //! `PAWN_ATT`, `bishop_attacks`, `rook_attacks`, `queen_attacks`, `is_legal`,
 //! `make_move_fast`, `make_move_checkered`, `play_fast`, `play_checkered`) to
 //! resolve SAN directly without full move generation, enforcing strict Edwards 1994
@@ -624,7 +624,7 @@ fn validate_suffix(
     }
 }
 
-/// Resolve a strict Edwards 1994 SAN token directly over `gigachess =0.6.0` bitboard primitives.
+/// Resolve a strict Edwards 1994 SAN token directly over `gigachess =0.6.1` bitboard primitives.
 pub fn resolve_san_strict(
     board: &Board,
     token: &str,

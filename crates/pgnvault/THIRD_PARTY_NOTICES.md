@@ -27,10 +27,10 @@ ancestor, with complete attribution preserved below.
 
 ## Direct permissive dependencies
 
-### `gigachess` (`=0.6.0`, MIT)
-- Crates.io package: `gigachess =0.6.0`
-- Crates.io archive SHA-256: `3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77`
-- Embedded VCS revision: `a3059a2fa81316e9c7fec5fb15c30c68adf66e0c`
+### `gigachess` (`=0.6.1`, MIT)
+- Crates.io package: `gigachess =0.6.1`
+- Crates.io archive SHA-256: `5f9ff3718e0c56f3d515cf0902da08e223bf465470cbab7373160b65adad9e7f`
+- Embedded VCS revision: `51922bc493b5fd4e86f9aaffc7c36eb95eba0759`
 - Notice chain: `gigachess` credits UltraChess move-sink, pin-generation, SAN rendering/disambiguation, and related board/FEN techniques. The upstream MIT license and copyright notice are preserved verbatim at [licenses/UltraChess-MIT.txt](licenses/UltraChess-MIT.txt) (verified license revision `ddc2e95cbf9c401ef9e25534b00481a82fda0448`, SHA-256 `7aedfdade81c50cfbcefc1a08dd3e8c218d791d05871d13fa0c18b3e695f8a8f`).
 
 ### `flate2` (`1.1.11`, MIT OR Apache-2.0; pure-Rust `rust_backend`)

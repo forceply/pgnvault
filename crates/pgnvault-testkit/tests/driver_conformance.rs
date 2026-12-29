@@ -32,7 +32,7 @@ use pgnvault_testkit::expect::{legal_move, replay_moves};
 use pgnvault_testkit::fixtures::G12_TRANSPOSITION_CORPUS;
 
 /// Independently construct the exact expected `PlayableRecord`s for `G12_TRANSPOSITION_CORPUS`
-/// directly from chess rules via `gigachess =0.6.0` (never from `PgnDatabase`).
+/// directly from chess rules via `gigachess =0.6.1` (never from `PgnDatabase`).
 fn g12_golden_records() -> Vec<PlayableRecord> {
     let start = Board::startpos();
 
@@ -1900,4 +1900,45 @@ fn driver_mutation_insert_interaction_with_snapshot_exports() {
     assert!(canon1.len() > canon0.len());
     assert!(String::from_utf8_lossy(&canon1).contains("InsertedExportWhite"));
     assert_eq!(db.source_bytes(), orig.as_slice());
+}
+
+#[test]
+fn query_projection_does_not_change_public_board96_or_full_hash() {
+    use pgnvault_driver::DriverIngestConfig;
+
+    let db = PgnDatabase::from_bytes_with_config(
+        G12_TRANSPOSITION_CORPUS,
+        DriverIngestConfig::full_snapshots(),
+    )
+    .unwrap();
+    let before: Vec<_> = (1..=5)
+        .map(|p| db.anchored_board96_after_ply(0, p).unwrap())
+        .collect();
+    let target = ExactPosition::from_board(&transposition_target_board());
+    let window = Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::AllVariations).unwrap();
+    let q = Query::new(Expr::atom(RecordAtom::Exists(
+        PositionSearch::new(Expr::atom(BoardAtom::Exact(target.clone())), window).unwrap(),
+    )));
+    db.read(&Cancel::default(), |s| {
+        assert!(s.query_count(&q)? > 0);
+        assert!(s.opening_count(&Query::new(Expr::True), &target)? > 0);
+        let rec = s.read_record(GameId(0), &mut ())?;
+        assert_eq!(rec.record.game.header.id, GameId(0));
+        let stop = || true;
+        assert!(
+            s.page(
+                &q,
+                &PageRequest::new(10).unwrap(),
+                Cancellation(Some(&stop))
+            )
+            .is_err()
+        );
+        Ok(())
+    })
+    .unwrap();
+    for (i, bytes) in before.iter().enumerate() {
+        assert_eq!(db.anchored_board96_after_ply(0, i + 1), Some(*bytes));
+        let board = Board::from_board96(bytes).unwrap();
+        assert_eq!(board.zobrist(), board.zobrist_full());
+    }
 }

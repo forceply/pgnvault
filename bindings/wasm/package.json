@@ -1,6 +1,6 @@
 {
   "name": "pgnvault",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": false,
   "type": "module",
   "description": "Bounded native PgnVault WebAssembly PGN parser and writer with shared moves2 and Board96 chess records.",
@@ -62,5 +62,5 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "nativeVersion": "0.4.0"
+  "nativeVersion": "0.4.1"
 }

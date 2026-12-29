@@ -1,0 +1,7 @@
+## Mechanism
+
+Exact baseline main edce31c7878017239302be41d02a2b9857d62b5e; published pgnvault-driver 0.4.0 interchange.rs is byte-identical. Locked GigaChess 0.6.0 uses the same pseudo-legal and hypothetical king-safety checks in both APIs. For exceptional moves the predicate uses fast make on a copy and checks king safety; full play makes and checks, rolls back on failure. Both null paths call pass_is_legal. Retain the pre-board and consult is_legal only on the error path to preserve the distinction between "invalid move in PGN export" and "illegal export move". The null-policy gate, cancellation checks, SAN path, output buffering, annotation order, recursion, tag handling and dependencies are untouched.
+
+## Qualification
+
+Test all 65,536 Move2 words on representative standard, check, special and Chess960 positions against both pinned public GigaChess interfaces; verify rollback and exact writer error/output atomicity including malformed nested branches. Baseline/candidate same complete writer and movetext output and public downstream PlyByte 0.3.0 logical exporter against the same PgnVault 0.4.0 dependency integration (normalized source path, no downstream publication or migration). Retain paired durations, bytes, hashes, parse guard, actual process CPU/RSS and all regressions. Require complete cross-platform CI; do not claim release readiness until all evidence audited. Benchmark input public Lichess corpus and generated rich records only.

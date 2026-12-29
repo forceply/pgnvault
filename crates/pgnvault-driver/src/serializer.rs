@@ -3,7 +3,7 @@
 //! Serializes any supported `chessdb::record::records::PlayableRecord` (headers,
 //! supplemental tags, `SetUp`/`FEN`/`Variant`, mainline moves, arbitrarily nested
 //! variations, initial and post-move comments, NAGs, and termination marker) using
-//! `gigachess =0.6.0` canonical SAN and `CanonicalWriterConfig` formatting.
+//! `gigachess =0.6.1` canonical SAN and `CanonicalWriterConfig` formatting.
 //!
 //! Unrepresentable content (illegal moves, invalid FEN, NUL/CR/LF in tags, multiline `}` or NUL
 //! in comments, NAG > 255, ambiguous before-move comment placement, or non-PGN

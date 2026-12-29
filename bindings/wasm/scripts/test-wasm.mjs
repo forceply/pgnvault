@@ -107,3 +107,15 @@ test('cross-realm Uint8Array accepted; other view brands rejected', async () => 
   const {execFileSync}=await import('node:child_process');
   execFileSync(process.execPath,['--input-type=module','-e',`import {runInNewContext} from 'node:vm';import assert from 'node:assert/strict';const Real=globalThis.TextEncoder,Foreign=runInNewContext('Uint8Array');globalThis.TextEncoder=class extends Real{encode(x){return Foreign.from(super.encode(x))}};const p=await import('./pkg/node.js');await p.initialize();assert.equal(p.parse('1. d4 *').games[0].game.line.moves.length,1);assert.equal(p.headerFromTags({Result:'*'}).result.Value,'Unfinished');`],{cwd:new URL('..',import.meta.url)});
 });
+
+test('closing-brace semicolon roundtrip retains exact annotations and mandatory newline',()=>{
+  const src='[Result "*"]\n\n;root }\n1. ;before }\ne4 ;after }\n(1. d4 ;alt }\n) e5 ;final }\n*';
+  const game=parse(src).games[0].game;
+  for(const lineEnding of ['lf','crlf']){
+    const out=serialize(game,{lineEnding});
+    assert.deepEqual(parse(out).games[0].game,game);
+    assert.ok(serializeMovetext(game,{lineEnding,includeResult:false}).endsWith(lineEnding==='crlf'?'\r\n':'\n'));
+  }
+  const invalid=structuredClone(game);invalid.line.initial_comments.push('impossible }\nsecond line');
+  assert.throws(()=>serialize(invalid),e=>e instanceof PgnVaultError);
+});

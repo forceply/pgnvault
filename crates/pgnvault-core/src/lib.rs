@@ -5,7 +5,7 @@
 //! resolution (`REQ-GC-01` Option A), mainline & RAV semantic replay (`P4`/`P5`),
 //! passthrough, canonical, and ChessBase-compatible native PGN writers (`P6`),
 //! bounded & certified compressed streaming (`P7`), and deterministic parallel
-//! execution (`P8`) over `gigachess =0.6.0`.
+//! execution (`P8`) over `gigachess =0.6.1`.
 
 #![forbid(unsafe_code)]
 

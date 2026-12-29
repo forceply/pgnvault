@@ -93,7 +93,7 @@ fn c04_c05_c06_seed_expectations() {
 
 #[test]
 fn g02_g03_g04_g09_g10_g11_fixtures_well_formed() {
-    // G02 replays cleanly via gigachess =0.6.0
+    // G02 replays cleanly via gigachess =0.6.1
     let g02_sem = replay_moves(
         &Board::startpos(),
         &[

@@ -1,0 +1,157 @@
+name: Query projection-only replay paired research
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/consolidate-native-041]
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        tier: [100k, 1m]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Rust and tools
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq time zstd
+      - name: Prepare immutable lichess-${{ matrix.tier }} corpus (SHA-256 verified)
+        run: |
+          set -euo pipefail
+          CORPUS_DIR="$RUNNER_TEMP/corpus"
+          mkdir -p "$CORPUS_DIR"
+          TIER="${{ matrix.tier }}"
+
+          if [ "$TIER" = "100k" ]; then
+            ARC="$CORPUS_DIR/lichess_2013-01.pgn.zst"
+            PGN="$CORPUS_DIR/lichess-100k.pgn"
+            PGN10K="$CORPUS_DIR/lichess-10k.pgn"
+            curl -fsSL --retry 3 -o "$ARC" \
+              "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst"
+            echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $ARC" | sha256sum -c -
+            python3 - "$ARC" "$PGN" "$PGN10K" << 'PY'
+          import hashlib, subprocess, sys
+          arc, out_100k, out_10k = sys.argv[1:4]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count = 0
+          buf = []
+          h = hashlib.sha256()
+          with open(out_100k, "wb") as f100, open(out_10k, "wb") as f10:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and buf:
+                      count += 1
+                      if count <= 100000:
+                          chunk = b"".join(buf)
+                          f100.write(chunk)
+                          h.update(chunk)
+                          if count <= 10000:
+                              f10.write(chunk)
+                      buf = []
+                  if not buf and not line.strip():
+                      continue
+                  buf.append(line)
+              if buf:
+                  count += 1
+                  if count <= 100000:
+                      chunk = b"".join(buf)
+                      f100.write(chunk)
+                      h.update(chunk)
+          assert proc.wait() == 0 and count == 121332
+          expected = "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a"
+          assert h.hexdigest() == expected, f"sha mismatch: {h.hexdigest()}"
+          print(f"Verified lichess-100k: 100000 games, sha256={expected}")
+          PY
+            rm -f "$ARC"
+            echo "BENCH_CORPUS=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_10K=$PGN10K" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_SHA256=ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a" >> "$GITHUB_ENV"
+          else
+            ARC="$CORPUS_DIR/lichess_2014-09.pgn.zst"
+            PGN="$CORPUS_DIR/lichess-1m.pgn"
+            PGNGZ="$CORPUS_DIR/lichess-1m.pgn.gz"
+            PGNZST="$CORPUS_DIR/lichess-1m.pgn.zst"
+            curl -fsSL --retry 3 -o "$ARC" \
+              "https://database.lichess.org/standard/lichess_db_standard_rated_2014-09.pgn.zst"
+            echo "238085acf009cff4d3c31a2e3bfd4f5a544edd8b1b5dd247a974943c0168176b  $ARC" | sha256sum -c -
+            python3 - "$ARC" "$PGN" << 'PY'
+          import hashlib, subprocess, sys
+          arc, out_1m = sys.argv[1:3]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count = 0
+          buf = []
+          h = hashlib.sha256()
+          with open(out_1m, "wb") as f1m:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and buf:
+                      count += 1
+                      if count <= 1000000:
+                          chunk = b"".join(buf)
+                          f1m.write(chunk)
+                          h.update(chunk)
+                      buf = []
+                  if not buf and not line.strip():
+                      continue
+                  buf.append(line)
+              if buf:
+                  count += 1
+                  if count <= 1000000:
+                      chunk = b"".join(buf)
+                      f1m.write(chunk)
+                      h.update(chunk)
+          assert proc.wait() == 0 and count == 1000056, f"unexpected count: {count}"
+          expected = "b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f"
+          assert h.hexdigest() == expected, f"sha mismatch: {h.hexdigest()}"
+          print(f"Verified lichess-1m: 1000000 games, sha256={expected}")
+          PY
+            rm -f "$ARC"
+            echo "BENCH_CORPUS=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_10K=$PGN" >> "$GITHUB_ENV"
+            echo "BENCH_CORPUS_SHA256=b863999f07032466ad3e2c58145a4925199075e0a67e32a5df4eb343705d869f" >> "$GITHUB_ENV"
+          fi
+
+
+      - name: Build exact baseline and candidate from same normalized path
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/query-compile"
+          mkdir "$root"
+          base=9e63e018fe5be55bae7132c815b9a9462a278155
+          git show "$base:Cargo.lock" > "$RUNNER_TEMP/released-Cargo.lock"
+          if [[ "$GITHUB_REF_NAME" == feat/consolidate-native-041 ]]; then
+            mkdir -p evidence-query
+            python3 scripts/verify_converged_native_lock.py "$RUNNER_TEMP/released-Cargo.lock" Cargo.lock > evidence-query/converged-lock.json
+          else
+            git diff --exit-code "$base" "$GITHUB_SHA" -- crates/pgnvault-core Cargo.lock Cargo.toml
+          fi
+          for arm in A B; do
+            revision="$base"
+            if [ "$arm" = B ]; then revision="$GITHUB_SHA"; fi
+            mkdir "$root/src"
+            git archive "$revision" | tar -x -C "$root/src"
+            cp crates/pgnvault-testkit/examples/query_projection_bench.rs "$root/src/crates/pgnvault-testkit/examples/"
+            (cd "$root/src" && cargo +1.97.1 build --locked --release -p pgnvault-testkit --example query_projection_bench)
+            cp "$root/src/target/release/examples/query_projection_bench" "$RUNNER_TEMP/$arm"
+            rm -rf "$root/src"
+          done
+          mkdir -p evidence-query
+          sha256sum "$RUNNER_TEMP/A" "$RUNNER_TEMP/B" > evidence-query/binaries.sha256
+          rustc +1.97.1 -Vv > evidence-query/rustc.txt
+          lscpu > evidence-query/cpu.txt
+      - name: Six interleaved ABBA BAAB blocks with duplicate null controls
+        run: |
+          python3 scripts/qualify_query_projection.py "$RUNNER_TEMP/A" "$RUNNER_TEMP/B" "$BENCH_CORPUS" evidence-query/raw.json
+      - name: Upload raw paired evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: query-projection-${{ matrix.tier }}-${{ matrix.runner }}
+          path: evidence-query

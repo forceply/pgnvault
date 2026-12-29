@@ -2,6 +2,19 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.4.1]
+
+### Added and fixed
+- `write_pgn_header` writes a checked Header/Start and blank separator without inventing or validating absent body bytes. Existing callers retain their responsibility to validate original movetext and result before appending.
+- Canonical Game, movetext, source and durable writers preserve legal single-line comments containing `}` via mandatory-newline semicolon spelling. Exact before/after/initial and nested variation attachment remains intact; unrepresentable multiline closing-brace comments and NUL are explicit failures.
+- Additive `ChessBaseTagWriter::try_push_legacy_*` methods preserve valid historical styled bytes, repair malformed literal slash sequences and retain existing checked policy behavior.
+- Exact GigaChess 0.6.1 registry dependency; single nominal identity with ChessDB and ChessDB Exec 0.5.0. Dependency notices and native/WASM locks updated.
+
+### Performance
+- Avoid duplicate move admission in checked Game emission; borrow validated header strings and remove redundant comment scans without relaxing validation or cancellation.
+- Private projection-only board for validated native position-query replay. The first-mainline opening routines retain full-state replay; no hash-stale board escapes.
+- Component evidence is preserved; consolidated same-commit release qualification and measured results govern release claims.
+
 ## [0.4.0] — 2026-12-28
 
 ### Added

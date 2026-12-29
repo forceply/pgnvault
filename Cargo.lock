@@ -70,9 +70,9 @@ dependencies = [
 
 [[package]]
 name = "gigachess"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77"
+checksum = "5f9ff3718e0c56f3d515cf0902da08e223bf465470cbab7373160b65adad9e7f"
 dependencies = [
  "arrayvec",
 ]
@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "pgnvault-core",
  "pgnvault-driver",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "flate2",
  "gigachess",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-driver"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chessdb",
  "chessdb-exec",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "pgnvault-testkit"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "chessdb",
  "chessdb-conformance",

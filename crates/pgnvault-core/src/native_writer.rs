@@ -5,7 +5,7 @@
 // `bffebfc498d52b4e4631aed32b2f8e8194d125ff`, "Copyright (c) 2026 the
 // oschess-cb-bridge contributors", MIT License).
 // Modified for PgnVault: standalone general-purpose native borrowed PGN writer
-// over `gigachess =0.6.0` with statically dispatched profiles, fused direct
+// over `gigachess =0.6.1` with statically dispatched profiles, fused direct
 // mainline emission with zero-replay branch pivot, direct-to-Vec<u8> atomic
 // output, explicit resource budgets, and streaming canonical native emission.
 
@@ -199,7 +199,13 @@ fn validate_checked_tag_value(
 }
 
 #[inline]
-fn escape_checked_value_into(out: &mut Vec<u8>, text: &str, policy: CheckedTagPolicy) {
+fn escape_checked_value_into(
+    out: &mut Vec<u8>,
+    text: &str,
+    policy: CheckedTagPolicy,
+    legacy_fidelity: bool,
+    followed_by_comma: bool,
+) {
     let bytes = text.as_bytes();
     let needs_escape = match policy {
         CheckedTagPolicy::StrictCanonical => bytes.iter().any(|&b| matches!(b, b'\\' | b'"')),
@@ -220,6 +226,9 @@ fn escape_checked_value_into(out: &mut Vec<u8>, text: &str, policy: CheckedTagPo
                 out.push(b);
             }
         }
+        CheckedTagPolicy::ChessBaseChecked if legacy_fidelity => {
+            escape_legacy_fidelity_into(out, text, followed_by_comma);
+        }
         CheckedTagPolicy::ChessBaseChecked => {
             let mut char_buf = [0u8; 4];
             for c in text.chars() {
@@ -234,6 +243,48 @@ fn escape_checked_value_into(out: &mut Vec<u8>, text: &str, policy: CheckedTagPo
             }
         }
     }
+}
+
+/// Emit a styled value fragment. A single backslash followed by ordinary
+/// content survives the shared lexer and Edwards unescaper as a literal pair.
+/// Multiple literal slashes, the closing quote, and generated style escapes
+/// require doubling the literal run; the latter are then escaped separately.
+/// A player surname followed by ", " has an ordinary following byte even when
+/// its source fragment ends in a slash.
+fn escape_legacy_fidelity_into(out: &mut Vec<u8>, text: &str, followed_by_comma: bool) {
+    let bytes = text.as_bytes();
+    let mut chars = text.char_indices().peekable();
+    let mut copied = 0;
+    while let Some((i, c)) = chars.next() {
+        if c == '\\' {
+            let mut end = i + 1;
+            while let Some(&(j, '\\')) = chars.peek() {
+                chars.next();
+                end = j + 1;
+            }
+            let ordinary_next = match chars.peek() {
+                Some(&(_, next)) => !matches!(next, '"' | '[' | ']'),
+                None => followed_by_comma,
+            };
+            if end == i + 1 && ordinary_next {
+                continue;
+            }
+            out.extend_from_slice(&bytes[copied..i]);
+            for _ in i..end {
+                out.extend_from_slice(b"\\\\");
+            }
+            copied = end;
+        } else if matches!(c, '"' | '[' | ']') {
+            out.extend_from_slice(&bytes[copied..i]);
+            out.push(b'\\');
+            copied = i;
+        } else if let Some(letter) = chessbase_figurine(c) {
+            out.extend_from_slice(&bytes[copied..i]);
+            out.push(letter);
+            copied = i + c.len_utf8();
+        }
+    }
+    out.extend_from_slice(&bytes[copied..]);
 }
 
 /// Fast, zero-allocation ChessBase-compatible PGN tag writer over `&mut Vec<u8>`.
@@ -436,12 +487,35 @@ impl<'a> ChessBaseTagWriter<'a> {
         value: &str,
         policy: CheckedTagPolicy,
     ) -> Result<(), NativeEmissionError> {
+        self.try_push_escaped_tag_impl(head, value, policy, false)
+    }
+
+    /// Checked historical styled tag value that preserves valid historical ChessBase bytes.
+    /// Repairs malformed/lossy literal backslash sequences; bracket escapes
+    /// and PUA-to-letter styling remain intentional. Uses ChessBase control rules.
+    #[inline]
+    pub fn try_push_legacy_escaped_tag(
+        &mut self,
+        head: &[u8],
+        value: &str,
+    ) -> Result<(), NativeEmissionError> {
+        self.try_push_escaped_tag_impl(head, value, CheckedTagPolicy::ChessBaseChecked, true)
+    }
+
+    #[inline]
+    fn try_push_escaped_tag_impl(
+        &mut self,
+        head: &[u8],
+        value: &str,
+        policy: CheckedTagPolicy,
+        legacy_fidelity: bool,
+    ) -> Result<(), NativeEmissionError> {
         let start_len = self.out.len();
         let res = (|| {
             validate_tag_head(head)?;
             validate_checked_tag_value(value, policy)?;
             self.out.extend_from_slice(head);
-            escape_checked_value_into(self.out, value, policy);
+            escape_checked_value_into(self.out, value, policy, legacy_fidelity, false);
             self.out.extend_from_slice(b"\"]\n");
             Ok(())
         })();
@@ -458,6 +532,29 @@ impl<'a> ChessBaseTagWriter<'a> {
         player: Option<(&str, &str)>,
         policy: CheckedTagPolicy,
     ) -> Result<(), NativeEmissionError> {
+        self.try_push_player_tag_impl(head, player, policy, false)
+    }
+
+    /// Checked historical styled player name that preserves valid historical ChessBase bytes.
+    /// Repairs malformed/lossy literal backslash sequences; bracket escapes
+    /// and PUA-to-letter styling remain intentional. Uses ChessBase control rules.
+    #[inline]
+    pub fn try_push_legacy_player_tag(
+        &mut self,
+        head: &[u8],
+        player: Option<(&str, &str)>,
+    ) -> Result<(), NativeEmissionError> {
+        self.try_push_player_tag_impl(head, player, CheckedTagPolicy::ChessBaseChecked, true)
+    }
+
+    #[inline]
+    fn try_push_player_tag_impl(
+        &mut self,
+        head: &[u8],
+        player: Option<(&str, &str)>,
+        policy: CheckedTagPolicy,
+        legacy_fidelity: bool,
+    ) -> Result<(), NativeEmissionError> {
         let start_len = self.out.len();
         let res = (|| {
             validate_tag_head(head)?;
@@ -468,10 +565,16 @@ impl<'a> ChessBaseTagWriter<'a> {
             self.out.extend_from_slice(head);
             match player {
                 Some((last, first)) => {
-                    escape_checked_value_into(self.out, last, policy);
+                    escape_checked_value_into(
+                        self.out,
+                        last,
+                        policy,
+                        legacy_fidelity,
+                        !first.is_empty(),
+                    );
                     if !first.is_empty() {
                         self.out.extend_from_slice(b", ");
-                        escape_checked_value_into(self.out, first, policy);
+                        escape_checked_value_into(self.out, first, policy, legacy_fidelity, false);
                         let trimmed = first.trim();
                         if (1..=2).contains(&first.len())
                             && !trimmed.is_empty()
@@ -505,6 +608,31 @@ impl<'a> ChessBaseTagWriter<'a> {
         nl: &[u8],
         policy: CheckedTagPolicy,
     ) -> Result<(), NativeEmissionError> {
+        self.try_push_tag_checked_impl(name, value, nl, policy, false)
+    }
+
+    /// Checked historical styled named tag that preserves valid historical ChessBase bytes.
+    /// Repairs malformed/lossy literal backslash sequences; bracket escapes
+    /// and PUA-to-letter styling remain intentional. Uses ChessBase control rules.
+    #[inline]
+    pub fn try_push_legacy_tag_checked(
+        &mut self,
+        name: &str,
+        value: &str,
+        nl: &[u8],
+    ) -> Result<(), NativeEmissionError> {
+        self.try_push_tag_checked_impl(name, value, nl, CheckedTagPolicy::ChessBaseChecked, true)
+    }
+
+    #[inline]
+    fn try_push_tag_checked_impl(
+        &mut self,
+        name: &str,
+        value: &str,
+        nl: &[u8],
+        policy: CheckedTagPolicy,
+        legacy_fidelity: bool,
+    ) -> Result<(), NativeEmissionError> {
         let start_len = self.out.len();
         let res = (|| {
             validate_canonical_tag_name(name)
@@ -514,7 +642,7 @@ impl<'a> ChessBaseTagWriter<'a> {
             self.out.push(b'[');
             self.out.extend_from_slice(name.as_bytes());
             self.out.extend_from_slice(b" \"");
-            escape_checked_value_into(self.out, value, policy);
+            escape_checked_value_into(self.out, value, policy, legacy_fidelity, false);
             self.out.extend_from_slice(b"\"]");
             self.out.extend_from_slice(nl);
             Ok(())
@@ -534,13 +662,42 @@ impl<'a> ChessBaseTagWriter<'a> {
         nl: &[u8],
         policy: CheckedTagPolicy,
     ) -> Result<(), NativeEmissionError> {
+        self.try_push_tag_bytes_checked_impl(name, raw_value, nl, policy, false)
+    }
+
+    /// UTF-8 validated byte input for historical styled checked tag emission.
+    #[inline]
+    pub fn try_push_legacy_tag_bytes_checked(
+        &mut self,
+        name: &str,
+        raw_value: &[u8],
+        nl: &[u8],
+    ) -> Result<(), NativeEmissionError> {
+        self.try_push_tag_bytes_checked_impl(
+            name,
+            raw_value,
+            nl,
+            CheckedTagPolicy::ChessBaseChecked,
+            true,
+        )
+    }
+
+    #[inline]
+    fn try_push_tag_bytes_checked_impl(
+        &mut self,
+        name: &str,
+        raw_value: &[u8],
+        nl: &[u8],
+        policy: CheckedTagPolicy,
+        legacy_fidelity: bool,
+    ) -> Result<(), NativeEmissionError> {
         let value = std::str::from_utf8(raw_value).map_err(|e| {
             NativeEmissionError::InvalidTag(format!(
                 "PGN tag value is not valid UTF-8 at byte {}",
                 e.valid_up_to()
             ))
         })?;
-        self.try_push_tag_checked(name, value, nl, policy)
+        self.try_push_tag_checked_impl(name, value, nl, policy, legacy_fidelity)
     }
 }
 

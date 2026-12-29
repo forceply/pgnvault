@@ -1,0 +1,16 @@
+713d033d65ec5045432011a4e8945541727319d3104162a4a89d32dc147702fa  ./query-projection-100k-ubuntu-24.04-arm/binaries.sha256
+e5f7302f9882c8b4eca9892fce7bab78f37c49da0f8babcb23d2c2db5ed004bc  ./query-projection-100k-ubuntu-24.04-arm/cpu.txt
+221000cd18289f36113a7674f6c6ebfdf960b53ae7113b915a5e29ebd2999d07  ./query-projection-100k-ubuntu-24.04-arm/raw.json.gz
+6c427c11d6d5e217066999d86447291da4f7aab462151b8e6064ab230dc0aecf  ./query-projection-100k-ubuntu-24.04-arm/rustc.txt
+3547ebb96aa9b173fb33d791895a1434cdb4b3eeaf08b32f3c4701801fd7c9f7  ./query-projection-100k-ubuntu-latest/binaries.sha256
+bbe3a7588a468144f8706a35255d9f68598d3af2127e31a6019240e2f81cc057  ./query-projection-100k-ubuntu-latest/cpu.txt
+182015905f9a536776fbb8e1997e962b2efb3592f0201e094cff17c39a815846  ./query-projection-100k-ubuntu-latest/raw.json.gz
+b2bdf493bcf6d1dc55181a0efc2774b6d9cf7bf5c8dcc5bed592c994b2ad38c4  ./query-projection-100k-ubuntu-latest/rustc.txt
+713d033d65ec5045432011a4e8945541727319d3104162a4a89d32dc147702fa  ./query-projection-1m-ubuntu-24.04-arm/binaries.sha256
+e5f7302f9882c8b4eca9892fce7bab78f37c49da0f8babcb23d2c2db5ed004bc  ./query-projection-1m-ubuntu-24.04-arm/cpu.txt
+3b004a43b0be3b2e61401dbfcfa902b7c6197e260099b4d972c5fa03325e84a8  ./query-projection-1m-ubuntu-24.04-arm/raw.json.gz
+6c427c11d6d5e217066999d86447291da4f7aab462151b8e6064ab230dc0aecf  ./query-projection-1m-ubuntu-24.04-arm/rustc.txt
+3547ebb96aa9b173fb33d791895a1434cdb4b3eeaf08b32f3c4701801fd7c9f7  ./query-projection-1m-ubuntu-latest/binaries.sha256
+83d337dd79f3f45608d900d860d5b24882b4f55e1cb057c1f76bd48242847033  ./query-projection-1m-ubuntu-latest/cpu.txt
+a428459a5ccddf9d0e5bbf2c2257c5c9f659b4886b3d4cee933c52c386597f0a  ./query-projection-1m-ubuntu-latest/raw.json.gz
+b2bdf493bcf6d1dc55181a0efc2774b6d9cf7bf5c8dcc5bed592c994b2ad38c4  ./query-projection-1m-ubuntu-latest/rustc.txt

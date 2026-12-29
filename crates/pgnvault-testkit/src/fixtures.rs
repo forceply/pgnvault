@@ -674,7 +674,7 @@ pub fn g08_chess960_cases() -> Vec<Chess960CastleCase> {
     ]
 }
 
-/// Verify a `Chess960CastleCase` directly against `gigachess =0.6.0` rules.
+/// Verify a `Chess960CastleCase` directly against `gigachess =0.6.1` rules.
 pub fn verify_chess960_case(case: &Chess960CastleCase) {
     let mut board = board_from_fen(case.fen, Variant::Chess960);
     assert!(board.is_chess960());

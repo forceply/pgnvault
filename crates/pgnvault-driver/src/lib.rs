@@ -56,6 +56,9 @@ use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::scan::scan_partition;
 use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig};
 
+mod query_board;
+use query_board::QueryBoard;
+
 pub use chessdb;
 pub use chessdb_exec;
 pub use gigachess;
@@ -1781,7 +1784,7 @@ impl<'a> PgnSession<'a> {
             walk_line_for_replay(
                 rec.id,
                 &rec.playable.game.line,
-                rec.start_board,
+                QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,
@@ -1805,7 +1808,7 @@ impl<'a> PgnSession<'a> {
             walk_line_for_replay(
                 rec.id,
                 &playable.game.line,
-                rec.start_board,
+                QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,
@@ -1887,12 +1890,13 @@ impl<'a> PgnSession<'a> {
 pub(crate) fn walk_mainline_words_for_replay(
     game_id: GameId,
     words: &[u16],
-    mut board: Board,
+    board: Board,
     labels: MoveLabels,
     state: &mut ReplayState<'_>,
     session_cancel: &Cancel,
     call_cancel: Cancellation<'_>,
 ) -> Result<(), Error> {
+    let mut board = QueryBoard::new(board);
     for (idx, &word) in words.iter().enumerate() {
         if idx & 63 == 0 {
             session_cancel.check()?;
@@ -1904,10 +1908,10 @@ pub(crate) fn walk_mainline_words_for_replay(
             ply: idx as u32,
             next: Some(word),
         };
-        state
-            .observe_native(&board, labels, endpoint)
+        board
+            .observe(state, labels, endpoint)
             .map_err(Error::from)?;
-        board.make_move_unchecked(Move::from_word(word));
+        board.advance(word);
     }
     let terminal = OccurrenceRef {
         game: game_id,
@@ -1915,8 +1919,8 @@ pub(crate) fn walk_mainline_words_for_replay(
         ply: words.len() as u32,
         next: None,
     };
-    state
-        .observe_native(&board, labels, terminal)
+    board
+        .observe(state, labels, terminal)
         .map_err(Error::from)?;
     Ok(())
 }
@@ -1925,7 +1929,7 @@ pub(crate) fn walk_mainline_words_for_replay(
 pub(crate) fn walk_line_for_replay(
     game_id: GameId,
     line: &Line,
-    mut board: Board,
+    mut board: QueryBoard,
     base_ply: u32,
     labels: MoveLabels,
     path: &mut Vec<u32>,
@@ -1947,8 +1951,8 @@ pub(crate) fn walk_line_for_replay(
             ply: abs_ply,
             next: Some(node.word),
         };
-        state
-            .observe_native(&board, labels, endpoint)
+        board
+            .observe(state, labels, endpoint)
             .map_err(Error::from)?;
 
         if state.needs_variations() && !node.alternatives.is_empty() {
@@ -1981,7 +1985,7 @@ pub(crate) fn walk_line_for_replay(
             state.restore_prefix(&saved_prefix).map_err(Error::from)?;
         }
 
-        board.make_move_unchecked(Move::from_word(node.word));
+        board.advance(node.word);
     }
 
     let terminal_ply = base_ply + (line.moves.len() as u32);
@@ -1991,8 +1995,8 @@ pub(crate) fn walk_line_for_replay(
         ply: terminal_ply,
         next: None,
     };
-    state
-        .observe_native(&board, labels, terminal_ep)
+    board
+        .observe(state, labels, terminal_ep)
         .map_err(Error::from)?;
 
     Ok(())

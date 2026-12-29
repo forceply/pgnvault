@@ -48,16 +48,21 @@ fn hot_path_fused_and_annotated_emission_allocate_zero_bytes_after_warmup() {
         moves.push((before, mv, b0));
     }
 
-    let render_plain = |w: &mut NativePgnWriter, out: &mut Vec<u8>| {
+    let render_plain = |w: &mut NativePgnWriter, out: &mut Vec<u8>, legacy| {
         out.clear();
         w.clear_annotations();
         let mut tags = ChessBaseTagWriter::new(out);
-        tags.try_push_escaped_tag(
-            b"[Event \"",
-            "Benchmark Open \\ [R1]",
-            CheckedTagPolicy::ChessBaseChecked,
-        )
-        .unwrap();
+        if legacy {
+            tags.try_push_legacy_escaped_tag(b"[Event \"", "Benchmark Open \\ [R1]")
+                .unwrap();
+        } else {
+            tags.try_push_escaped_tag(
+                b"[Event \"",
+                "Benchmark Open \\ [R1]",
+                CheckedTagPolicy::ChessBaseChecked,
+            )
+            .unwrap();
+        }
         tags.push_escaped_tag(b"[Site \"", "Jerusalem");
         tags.push_raw_tag(b"[Date \"", "2026.12.25");
         tags.push_round_tag(3, 1);
@@ -112,21 +117,24 @@ fn hot_path_fused_and_annotated_emission_allocate_zero_bytes_after_warmup() {
     };
 
     // Warm up once
-    render_plain(&mut writer, &mut out);
+    render_plain(&mut writer, &mut out, false);
     render_annotated(&mut writer, &mut out);
 
     // Measure 1,000 plain fused games -> MUST be 0 allocations!
-    let before_allocs = ALLOC_COUNT.load(Ordering::SeqCst);
-    let before_bytes = ALLOC_BYTES.load(Ordering::SeqCst);
-    for _ in 0..1_000 {
-        render_plain(&mut writer, &mut out);
+    for legacy in [false, true] {
+        render_plain(&mut writer, &mut out, legacy);
+        let before_allocs = ALLOC_COUNT.load(Ordering::SeqCst);
+        let before_bytes = ALLOC_BYTES.load(Ordering::SeqCst);
+        for _ in 0..1_000 {
+            render_plain(&mut writer, &mut out, legacy);
+        }
+        let plain_allocs = ALLOC_COUNT.load(Ordering::SeqCst) - before_allocs;
+        let plain_bytes = ALLOC_BYTES.load(Ordering::SeqCst) - before_bytes;
+        assert_eq!(
+            plain_allocs, 0,
+            "plain fused hot path allocated {plain_allocs} times ({plain_bytes} bytes)"
+        );
     }
-    let plain_allocs = ALLOC_COUNT.load(Ordering::SeqCst) - before_allocs;
-    let plain_bytes = ALLOC_BYTES.load(Ordering::SeqCst) - before_bytes;
-    assert_eq!(
-        plain_allocs, 0,
-        "plain fused hot path allocated {plain_allocs} times ({plain_bytes} bytes)"
-    );
 
     // Measure 1,000 annotated games -> MUST be 0 allocations!
     let before_allocs = ALLOC_COUNT.load(Ordering::SeqCst);

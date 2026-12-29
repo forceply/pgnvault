@@ -125,8 +125,8 @@ fn guard_single_nominal_identity_zero_duplicates() {
 fn guard_pgnvault_core_pin_and_forbidden_dependencies() {
     let tree = run_cargo(&["tree", "-p", "pgnvault-core", "--all-features"]);
     assert!(
-        tree.contains("gigachess v0.6.0"),
-        "pgnvault-core must pin gigachess v0.6.0, got:\n{tree}"
+        tree.contains("gigachess v0.6.1"),
+        "pgnvault-core must pin gigachess v0.6.1, got:\n{tree}"
     );
     for forbidden in ["chessdb", "cbvault", "shakmaty", "pgn-reader"] {
         assert!(
@@ -162,7 +162,8 @@ fn guard_required_mit_notices_and_forbid_unsafe() {
     let notices =
         std::fs::read_to_string(root.join("THIRD_PARTY_NOTICES.md")).expect("notices missing");
     assert!(notices.contains("gigachess"));
-    assert!(notices.contains("0.6.0"));
+    assert!(notices.contains("gigachess =0.6.1"));
+    assert!(notices.contains("5f9ff3718e0c56f3d515cf0902da08e223bf465470cbab7373160b65adad9e7f"));
     assert!(notices.contains("UltraChess-MIT.txt"));
 
     let ultra_bytes =
@@ -194,8 +195,8 @@ fn guard_required_mit_notices_and_forbid_unsafe() {
 fn guard_pgnvault_driver_pins_and_chessdb_notice() {
     let tree = run_cargo(&["tree", "-p", "pgnvault-driver", "--all-features"]);
     assert!(
-        tree.contains("gigachess v0.6.0"),
-        "missing gigachess 0.6.0:\n{tree}"
+        tree.contains("gigachess v0.6.1"),
+        "missing gigachess 0.6.1:\n{tree}"
     );
     assert!(
         tree.contains("chessdb v0.5.0"),

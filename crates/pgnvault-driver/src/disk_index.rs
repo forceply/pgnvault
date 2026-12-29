@@ -4062,7 +4062,7 @@ impl<'a> DiskIndexedPgnSession<'a> {
             crate::walk_line_for_replay(
                 rec.id,
                 &rec.playable.game.line,
-                rec.start_board,
+                crate::QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,

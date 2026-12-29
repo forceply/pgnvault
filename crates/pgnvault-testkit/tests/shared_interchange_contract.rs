@@ -1092,3 +1092,30 @@ fn durable_single_line_braced_semicolon_comments_remain_exact() {
     assert_eq!(reopened.snapshot(), receipt.snapshot);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn converged_gigachess_standard_fen_with_only_black_rights_remains_standard() {
+    let fen = "rnbqkb1r/ppppp1pp/3n1p2/8/1QP5/5P2/PP1PP1PP/RNBK1BNR b kq - 6 5";
+    let input = format!("[SetUp \"1\"]\n[FEN \"{fen}\"]\n[Result \"*\"]\n\n*");
+    let game = parse_plybyte_strict(&input).unwrap().remove(0);
+    assert!(!game.start.board().unwrap().is_chess960());
+    assert_eq!(game.start.board().unwrap().to_fen(), fen);
+    let implicit = gigachess::fen::parse_fen(fen).unwrap();
+    assert!(!implicit.is_chess960());
+    let mut out = Vec::new();
+    pgnvault_driver::write_pgn_header(
+        &game.header,
+        &game.start,
+        &mut out,
+        &CanonicalWriterConfig::default(),
+        &Cancel::default(),
+    )
+    .unwrap();
+    let text = std::str::from_utf8(&out).unwrap();
+    assert!(!text.contains("[Variant "));
+    out.extend(b"*");
+    assert_eq!(
+        parse_plybyte_strict(std::str::from_utf8(&out).unwrap()).unwrap(),
+        vec![game]
+    );
+}

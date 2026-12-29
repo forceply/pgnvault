@@ -27,10 +27,10 @@ ancestor, with complete attribution preserved below.
 
 ## Direct permissive dependencies
 
-### `gigachess` (`=0.6.0`, MIT)
-- Crates.io package: `gigachess =0.6.0`
-- Crates.io archive SHA-256: `3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77`
-- Embedded VCS revision: `a3059a2fa81316e9c7fec5fb15c30c68adf66e0c`
+### `gigachess` (`=0.6.1`, MIT)
+- Crates.io package: `gigachess =0.6.1`
+- Crates.io archive SHA-256: `5f9ff3718e0c56f3d515cf0902da08e223bf465470cbab7373160b65adad9e7f`
+- Embedded VCS revision: `51922bc493b5fd4e86f9aaffc7c36eb95eba0759`
 - Notice chain: `gigachess` credits UltraChess move-sink, pin-generation, SAN rendering/disambiguation, and related board/FEN techniques. The upstream MIT license and copyright notice are preserved verbatim at [licenses/UltraChess-MIT.txt](licenses/UltraChess-MIT.txt) (verified license revision `ddc2e95cbf9c401ef9e25534b00481a82fda0448`, SHA-256 `7aedfdade81c50cfbcefc1a08dd3e8c218d791d05871d13fa0c18b3e695f8a8f`).
 
 ### `flate2` (`1.1.11`, MIT OR Apache-2.0; pure-Rust `rust_backend`)
@@ -72,7 +72,7 @@ The npm archive bundles the existing source attribution above and the license/no
 | chessdb-exec-0.5.0 | MIT | [LICENSE](licenses/chessdb-exec-0.5.0/LICENSE), [NOTICE](licenses/chessdb-exec-0.5.0/NOTICE) |
 | crc32fast-1.5.6 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/crc32fast-1.5.6/LICENSE-APACHE), [LICENSE-MIT](licenses/crc32fast-1.5.6/LICENSE-MIT) |
 | flate2-1.1.11 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/flate2-1.1.11/LICENSE-APACHE), [LICENSE-MIT](licenses/flate2-1.1.11/LICENSE-MIT) |
-| gigachess-0.6.0 | MIT | [LICENSE](licenses/gigachess-0.6.0/LICENSE), [THIRD_PARTY_NOTICES.md](licenses/gigachess-0.6.0/THIRD_PARTY_NOTICES.md) |
+| gigachess-0.6.1 | MIT | [LICENSE](licenses/gigachess-0.6.1/LICENSE), [THIRD_PARTY_NOTICES.md](licenses/gigachess-0.6.1/THIRD_PARTY_NOTICES.md) |
 | itoa-1.0.19 | MIT OR Apache-2.0 | [LICENSE-APACHE](licenses/itoa-1.0.19/LICENSE-APACHE), [LICENSE-MIT](licenses/itoa-1.0.19/LICENSE-MIT) |
 | memchr-2.8.4 | Unlicense OR MIT | [COPYING](licenses/memchr-2.8.4/COPYING), [LICENSE-MIT](licenses/memchr-2.8.4/LICENSE-MIT) |
 | miniz_oxide-0.9.1 | MIT OR Zlib OR Apache-2.0 | [LICENSE](licenses/miniz_oxide-0.9.1/LICENSE), [LICENSE-APACHE.md](licenses/miniz_oxide-0.9.1/LICENSE-APACHE.md), [LICENSE-MIT.md](licenses/miniz_oxide-0.9.1/LICENSE-MIT.md), [LICENSE-ZLIB.md](licenses/miniz_oxide-0.9.1/LICENSE-ZLIB.md) |

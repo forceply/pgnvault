@@ -1,7 +1,7 @@
-//! Deterministic `gigachess =0.6.0` expectation generators for `moves2` and `Board96`.
+//! Deterministic `gigachess =0.6.1` expectation generators for `moves2` and `Board96`.
 //!
 //! All expected `moves2` wire words and `Board96` snapshots are computed directly
-//! from chess rules via `gigachess =0.6.0` public primitives (never guessed from
+//! from chess rules via `gigachess =0.6.1` public primitives (never guessed from
 //! bit layout and never copied from external test suites).
 
 use gigachess::types::NO_EP;

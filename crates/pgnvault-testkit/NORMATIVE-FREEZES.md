@@ -112,3 +112,5 @@ prior to implementing `pgnvault-core` profiles `P0`–`P8`.
   capture), disambiguation (`SanError::Ambiguous` when >= 2 legal moves match),
   and `SuffixPolicy` (`SanError::InvalidSuffix` checked after advancing via
   `play` / `play_checkered` / `make_move_checkered` + `check_mate_suffix`).
+
+Current 0.4.1 release qualification intentionally repins the sole chess authority to published GigaChess 0.6.1. Historical normative 0.6.0 statements above remain historical; all current semantic fixtures and nominal identity guards rerun on the new exact dependency, with no chess-model change or alternate implementation.
