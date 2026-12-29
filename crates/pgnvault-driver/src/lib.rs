@@ -56,6 +56,9 @@ use pgnvault_core::replay::ReplayConfig;
 use pgnvault_core::scan::scan_partition;
 use pgnvault_core::writer::{CanonicalWriter, CanonicalWriterConfig};
 
+mod query_board;
+use query_board::QueryBoard;
+
 pub use chessdb;
 pub use chessdb_exec;
 pub use gigachess;
@@ -1781,7 +1784,7 @@ impl<'a> PgnSession<'a> {
             walk_line_for_replay(
                 rec.id,
                 &rec.playable.game.line,
-                rec.start_board,
+                QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,
@@ -1805,7 +1808,7 @@ impl<'a> PgnSession<'a> {
             walk_line_for_replay(
                 rec.id,
                 &playable.game.line,
-                rec.start_board,
+                QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,
@@ -1824,7 +1827,7 @@ impl<'a> PgnSession<'a> {
         probe: &ExactPositionProbe,
     ) -> Result<Option<(u32, Option<u16>)>, Error> {
         let words = &rec.mainline_words;
-        let mut board = rec.start_board;
+        let mut board = QueryBoard::new(rec.start_board);
         let mut start_ply = 0usize;
 
         if let Some((stride, anchors)) = self.board96_anchors.get(rec.id.0 as usize) {
@@ -1841,11 +1844,11 @@ impl<'a> PgnSession<'a> {
             if let Some(b96) = best_b96
                 && let Ok(anchored_board) = Board::from_board96(b96)
             {
-                let mut check_board = rec.start_board;
+                let mut check_board = QueryBoard::new(rec.start_board);
                 let mut check_state = probe.state();
                 let mut early_match = None;
                 for (ply, &word) in words[..best_ply].iter().enumerate() {
-                    match check_state.observe_board(&check_board) {
+                    match check_board.probe(&mut check_state) {
                         ExactProbeResult::Match => {
                             early_match = Some((ply as u32, Some(word)));
                             break;
@@ -1853,13 +1856,12 @@ impl<'a> PgnSession<'a> {
                         ExactProbeResult::Impossible => return Ok(None),
                         ExactProbeResult::Continue => {}
                     }
-                    check_state.advance_move(&check_board, word);
-                    check_board.make_move_unchecked(Move::from_word(word));
+                    check_board.advance_probe(&mut check_state, word);
                 }
                 if let Some(found) = early_match {
                     return Ok(Some(found));
                 }
-                board = anchored_board;
+                board = QueryBoard::new(anchored_board);
                 start_ply = best_ply;
             }
         }
@@ -1867,16 +1869,15 @@ impl<'a> PgnSession<'a> {
         let mut state = probe.state();
         for (ply, &word) in words[start_ply..].iter().enumerate() {
             let abs_ply = start_ply + ply;
-            match state.observe_board(&board) {
+            match board.probe(&mut state) {
                 ExactProbeResult::Match => return Ok(Some((abs_ply as u32, Some(word)))),
                 ExactProbeResult::Impossible => return Ok(None),
                 ExactProbeResult::Continue => {}
             }
-            state.advance_move(&board, word);
-            board.make_move_unchecked(Move::from_word(word));
+            board.advance_probe(&mut state, word);
         }
 
-        match state.observe_board(&board) {
+        match board.probe(&mut state) {
             ExactProbeResult::Match => Ok(Some((words.len() as u32, None))),
             ExactProbeResult::Impossible | ExactProbeResult::Continue => Ok(None),
         }
@@ -1887,12 +1888,13 @@ impl<'a> PgnSession<'a> {
 pub(crate) fn walk_mainline_words_for_replay(
     game_id: GameId,
     words: &[u16],
-    mut board: Board,
+    board: Board,
     labels: MoveLabels,
     state: &mut ReplayState<'_>,
     session_cancel: &Cancel,
     call_cancel: Cancellation<'_>,
 ) -> Result<(), Error> {
+    let mut board = QueryBoard::new(board);
     for (idx, &word) in words.iter().enumerate() {
         if idx & 63 == 0 {
             session_cancel.check()?;
@@ -1904,10 +1906,9 @@ pub(crate) fn walk_mainline_words_for_replay(
             ply: idx as u32,
             next: Some(word),
         };
-        state
-            .observe_native(&board, labels, endpoint)
+        board.observe(state, labels, endpoint)
             .map_err(Error::from)?;
-        board.make_move_unchecked(Move::from_word(word));
+        board.advance(word);
     }
     let terminal = OccurrenceRef {
         game: game_id,
@@ -1915,8 +1916,7 @@ pub(crate) fn walk_mainline_words_for_replay(
         ply: words.len() as u32,
         next: None,
     };
-    state
-        .observe_native(&board, labels, terminal)
+    board.observe(state, labels, terminal)
         .map_err(Error::from)?;
     Ok(())
 }
@@ -1925,7 +1925,7 @@ pub(crate) fn walk_mainline_words_for_replay(
 pub(crate) fn walk_line_for_replay(
     game_id: GameId,
     line: &Line,
-    mut board: Board,
+    mut board: QueryBoard,
     base_ply: u32,
     labels: MoveLabels,
     path: &mut Vec<u32>,
@@ -1947,8 +1947,7 @@ pub(crate) fn walk_line_for_replay(
             ply: abs_ply,
             next: Some(node.word),
         };
-        state
-            .observe_native(&board, labels, endpoint)
+        board.observe(state, labels, endpoint)
             .map_err(Error::from)?;
 
         if state.needs_variations() && !node.alternatives.is_empty() {
@@ -1981,7 +1980,7 @@ pub(crate) fn walk_line_for_replay(
             state.restore_prefix(&saved_prefix).map_err(Error::from)?;
         }
 
-        board.make_move_unchecked(Move::from_word(node.word));
+        board.advance(node.word);
     }
 
     let terminal_ply = base_ply + (line.moves.len() as u32);
@@ -1991,8 +1990,7 @@ pub(crate) fn walk_line_for_replay(
         ply: terminal_ply,
         next: None,
     };
-    state
-        .observe_native(&board, labels, terminal_ep)
+    board.observe(state, labels, terminal_ep)
         .map_err(Error::from)?;
 
     Ok(())

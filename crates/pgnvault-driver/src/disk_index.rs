@@ -4062,7 +4062,7 @@ impl<'a> DiskIndexedPgnSession<'a> {
             crate::walk_line_for_replay(
                 rec.id,
                 &rec.playable.game.line,
-                rec.start_board,
+                crate::QueryBoard::new(rec.start_board),
                 0,
                 labels,
                 &mut path,
@@ -4090,18 +4090,17 @@ impl<'a> DiskIndexedPgnSession<'a> {
         rec: &IndexedPgnRecord,
         probe: &ExactPositionProbe,
     ) -> Result<Option<(u32, Option<u16>)>, Error> {
-        let mut board = rec.start_board;
+        let mut board = crate::QueryBoard::new(rec.start_board);
         let mut state = probe.state();
         for (ply, &word) in rec.mainline_words.iter().enumerate() {
-            match state.observe_board(&board) {
+            match board.probe(&mut state) {
                 ExactProbeResult::Match => return Ok(Some((ply as u32, Some(word)))),
                 ExactProbeResult::Impossible => return Ok(None),
                 ExactProbeResult::Continue => {}
             }
-            state.advance_move(&board, word);
-            board.make_move_unchecked(Move::from_word(word));
+            board.advance_probe(&mut state, word);
         }
-        if state.observe_board(&board) == ExactProbeResult::Match {
+        if board.probe(&mut state) == ExactProbeResult::Match {
             Ok(Some((rec.mainline_words.len() as u32, None)))
         } else {
             Ok(None)
