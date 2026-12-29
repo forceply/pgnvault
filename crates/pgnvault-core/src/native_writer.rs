@@ -1449,24 +1449,35 @@ pub fn push_canonical_tag_bytes(
     Ok(())
 }
 
-/// Validate a strict canonical PGN brace comment (`}` / NUL / CRLF rejected).
-pub fn validate_canonical_comment(text: &str) -> Result<(), NativeEmissionError> {
+#[inline]
+fn validate_comment_nul(text: &str) -> Result<(), NativeEmissionError> {
     if text.as_bytes().contains(&0) {
         return Err(NativeEmissionError::InvalidCanonical(
             "PGN comment contains NUL byte".into(),
         ));
     }
-    if text.contains('}') {
-        return Err(NativeEmissionError::InvalidCanonical(
-            "PGN brace comment contains unrepresentable `}` delimiter".into(),
-        ));
-    }
+    Ok(())
+}
+
+#[inline]
+fn validate_brace_comment_crlf(text: &str) -> Result<(), NativeEmissionError> {
     if text.contains("\r\n") {
         return Err(NativeEmissionError::InvalidCanonical(
             "PGN brace comment contains CRLF which normalizes to LF on reopen; normalize to LF before committing".into(),
         ));
     }
     Ok(())
+}
+
+/// Validate a strict canonical PGN brace comment (`}` / NUL / CRLF rejected).
+pub fn validate_canonical_comment(text: &str) -> Result<(), NativeEmissionError> {
+    validate_comment_nul(text)?;
+    if text.contains('}') {
+        return Err(NativeEmissionError::InvalidCanonical(
+            "PGN brace comment contains unrepresentable `}` delimiter".into(),
+        ));
+    }
+    validate_brace_comment_crlf(text)
 }
 
 /// Choose a lossless PGN comment delimiter. Ordinary comments retain brace
@@ -1485,7 +1496,10 @@ pub(crate) fn canonical_comment_is_semicolon(text: &str) -> Result<bool, NativeE
         }
         Ok(true)
     } else {
-        validate_canonical_comment(text)?;
+        // The delimiter classification already proved that this is a brace
+        // body with no closing brace. Reuse the remaining checks once.
+        validate_comment_nul(text)?;
+        validate_brace_comment_crlf(text)?;
         Ok(false)
     }
 }
