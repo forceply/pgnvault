@@ -2,6 +2,14 @@
 
 All notable changes to PgnVault are documented in this file.
 
+## [0.4.1] — Rust release candidate
+
+### Performance
+- Shared logical document and movetext writers now use one authoritative checked GigaChess move admission per successful move. Full SAN, variants, analysis null-move policy, annotation and variation order, cancellation, failure diagnostics and output atomicity remain unchanged.
+- Paired 25,000-game (1,658,987 plies) Linux x64/ARM64 qualification: complete shared PGN document emission **1.109× / 1.147×**, movetext **1.127× / 1.181×**, actual PlyByte logical export **1.118× / 1.141×**, and its combined read+export **1.051× / 1.063×** compared with the same writer at 0.4.0. PlyByte 0.3.0 was built with both versions of the 0.4.0 source dependency; no downstream repin or publication. Six ABBA/BAAB blocks per cell, identical outputs and allocation counts; peak process RSS unchanged to measurement precision. The separate parser guard was essentially unchanged (small x64 synthetic timing residual disclosed). [Evidence and limitations](docs/qualification/RELEASE-QUALIFICATION-0.4.1-CHECKED-EXPORT.md).
+- 720,896 packed-word predicate/checked-play comparisons, null/special/castling/invalid/cancellation/output atomicity tests, and cross-platform CI passed for the exact runtime change. No speed claim for passthrough, binary-driver native emission, or other unaffected paths.
+- Rust-only patch; existing npm 0.4.1 (native 0.4.0) package remains unchanged. Source binding version 0.4.2 is unpublished, separate future qualification.
+
 ## [0.4.0] — 2026-12-28
 
 ### Added

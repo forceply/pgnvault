@@ -37,10 +37,11 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs (`u16` supported), analysis null moves (`--`), strict rejections, and line wrapping.
 3. **ChessBase-compatible native serialization** (`NativePgnWriter`, `ChessBaseTagWriter`, `CheckedTagPolicy`, `FusedChessBaseSink`, `TreeChessBaseSink`, `NativeAnnotationArena`) — direct borrowed emission from already-validated GigaChess before/after boards with checked tag validation (`try_push_*`) and atomic rollback, zero hot-path allocations, and zero intermediate PGN reparsing.
 
-## Why PgnVault `0.4.0`?
+## Why PgnVault `0.4.1` (Rust)?
 
 | What your application needs | What PgnVault gives you |
 | --- | --- |
+| **Faster checked logical PGN export (0.4.1)** | One checked transition per successful move rather than two; unchanged validation, error behavior and output bytes. On 25,000 real games, shared document writer 1.11–1.15× and movetext 1.13–1.18× versus 0.4.0 (hosted x64/ARM64). |
 | **Publisher annotations and portable fragments (0.4.0)** | Explicit finite symbolic annotation vocabulary, exact source spans, typed numeric NAGs, full variation trees, bare movetext from a caller-supplied position, and shared movetext emission without a second parser. [Dialect guide](docs/PUBLISHER-DIALECT.md). |
 | **Complete shared PGN interchange (`0.3.0`)** | Full `u16` NAGs (`NagPolicy::{StandardU8, ExtendedU16}`), analysis null moves (`NullMovePolicy::{Reject, AllowAnalysis}` for `--`/`Z0`), branch-local move-indicator validation (`MoveIndicatorPolicy`), `AttachmentPoint::BeforeMove`, and streaming `read_pgn_games` / `write_pgn_game` over `chessdb::record::Game`. |
 | **Checked native PGN emission (`0.2.0` + `0.3.0`)** | Zero-allocation hot-path writer (`NativePgnWriter`), fused mainline + zero-replay branch pivot, and checked tag APIs (`CheckedTagPolicy::{StrictCanonical, ChessBaseChecked}`, `NativeEmissionError::InvalidTag`) with atomic rollback. |
@@ -48,6 +49,8 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 | **Fast PGN processing & compressed streaming** | Single-pass record scanning, `split_game_ranges`, tag extraction, seven structural counters, legal Standard/Chess960 replay, and bounded streaming over raw PGN, gzip (`flate2` pure-Rust), and Zstandard (`ruzstd`) qualified up to 10M games. |
 | **Resident search & durable editing** | Full ChessDB driver (`PgnDatabase`) for metadata, exact positions, annotations, variations, counts, witnesses, prepared opening exploration, and atomic snapshot-aware edits without mutating the source `.pgn`. |
 | **Clean architecture** | Pure Rust, MIT, `#![forbid(unsafe_code)]`, zero `chessdb*` or binary-driver dependencies in `pgnvault-core`. |
+
+**0.4.1 (Rust):** Shared logical PGN emission with one checked move admission, demonstrated on 25,000 real games and 6,000 generated rich records. [Exact results and scope](docs/qualification/RELEASE-QUALIFICATION-0.4.1-CHECKED-EXPORT.md).
 
 **0.4.0:** Opt in to documented publisher annotations rather than treating arbitrary malformed moves as comments. Source layout and fragment APIs support native editing workflows while the default strict parser remains unchanged. [0.4.0 qualification, direct 0.3.2 baseline, and measured tradeoffs](docs/qualification/RELEASE-QUALIFICATION-0.4.0-RECEIPT.md).
 
@@ -57,7 +60,7 @@ PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 
 ## Browser and Node.js — same native engine
 
-`pgnvault@0.4.1` is available on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.1) as the same checked native PgnVault 0.4.0 Rust PGN parser and writer compiled to WebAssembly. This binding-only patch admits valid cross-realm unsigned-byte views (for example, iframe or test-environment input) without changing the native crate versions. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
+`pgnvault@0.4.1` is available on [npm](https://www.npmjs.com/package/pgnvault/v/0.4.1) as the same checked native PgnVault 0.4.0 Rust PGN parser and writer compiled to WebAssembly. The published npm package remains unchanged and does not contain the Rust 0.4.1 performance update. This binding-only patch admits valid cross-realm unsigned-byte views (for example, iframe or test-environment input) without changing the native crate versions. No independent JavaScript parser, server request, or CDN is required. It returns native moves2, Board96 and shared logical game records, including nested variations, comments and numeric NAGs.
 
 ```sh
 npm install pgnvault@0.4.1
@@ -182,9 +185,9 @@ adversarial integrity/3VL evidence, and downstream migration guidance.
 Edition 2024. Tested on Linux (x86-64 & ARM64), macOS, and Windows.
 
 ```sh
-cargo add pgnvault@0.4.0
+cargo add pgnvault@0.4.1
 # Or include the native ChessDB driver, Game interchange, and PVIDX002 sidecar:
-cargo add pgnvault@0.4.0 --features driver
+cargo add pgnvault@0.4.1 --features driver
 ```
 
 ### Quick start: analyze and replay a PGN
