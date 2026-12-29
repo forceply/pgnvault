@@ -1147,7 +1147,7 @@ fn canonical_header(
         }
     };
 
-    let mut extra_tags = h.tags.clone();
+    let extra_tags = &h.tags;
     for (key, ent) in [
         ("White", &h.white),
         ("Black", &h.black),
@@ -1184,60 +1184,59 @@ fn canonical_header(
         return Err(Error::Invalid("invalid PGN date component".into()));
     }
     let start_board = start.board()?;
-    let mut all_tags: Vec<(String, String)> = Vec::with_capacity(12 + extra_tags.len());
+    let date = if h.date.year_opt().is_some() || h.date.month.is_some() || h.date.day.is_some() {
+        Some(format!(
+            "{}.{}.{}",
+            h.date
+                .year_opt()
+                .map_or_else(|| "????".into(), |y| format!("{y:04}")),
+            h.date
+                .month
+                .map_or_else(|| "??".into(), |m| format!("{m:02}")),
+            h.date
+                .day
+                .map_or_else(|| "??".into(), |d| format!("{d:02}")),
+        ))
+    } else {
+        None
+    };
+    let white_elo = rating_str(h.white_elo)?;
+    let black_elo = rating_str(h.black_elo)?;
+    // Preserve the complete preflight order: names are checked before any
+    // tag values, and all bytes remain local until the full header succeeds.
+    for k in extra_tags.keys() {
+        validate_canonical_tag_name(k).map_err(|e| Error::Invalid(e.to_string()))?;
+    }
+    let nl = config.line_ending.as_str().as_bytes();
+    let mut buf = Vec::with_capacity(1024);
+    let mut append = |k: &str, v: &str| {
+        push_canonical_tag_bytes(&mut buf, k, v, nl).map_err(|e| Error::Invalid(e.to_string()))
+    };
     for (k, v) in [
-        ("Event", h.event.name.clone()),
-        ("Site", h.site.name.clone()),
-        (
-            "Date",
-            if h.date.year_opt().is_some() || h.date.month.is_some() || h.date.day.is_some() {
-                Some(format!(
-                    "{}.{}.{}",
-                    h.date
-                        .year_opt()
-                        .map_or_else(|| "????".into(), |y| format!("{y:04}")),
-                    h.date
-                        .month
-                        .map_or_else(|| "??".into(), |m| format!("{m:02}")),
-                    h.date
-                        .day
-                        .map_or_else(|| "??".into(), |d| format!("{d:02}")),
-                ))
-            } else {
-                None
-            },
-        ),
-        ("Round", h.round.clone()),
-        ("White", h.white.name.clone()),
-        ("Black", h.black.name.clone()),
-        ("Result", Some(res_str.into())),
-        ("ECO", h.eco.clone()),
-        ("WhiteElo", rating_str(h.white_elo)?),
-        ("BlackElo", rating_str(h.black_elo)?),
+        ("Event", h.event.name.as_deref()),
+        ("Site", h.site.name.as_deref()),
+        ("Date", date.as_deref()),
+        ("Round", h.round.as_deref()),
+        ("White", h.white.name.as_deref()),
+        ("Black", h.black.name.as_deref()),
+        ("Result", Some(res_str)),
+        ("ECO", h.eco.as_deref()),
+        ("WhiteElo", white_elo.as_deref()),
+        ("BlackElo", black_elo.as_deref()),
     ] {
         if let Some(val) = v {
-            all_tags.push((k.into(), val));
+            append(k, val)?;
         }
     }
     if *start != Start::Standard {
-        all_tags.push(("SetUp".into(), "1".into()));
-        all_tags.push(("FEN".into(), start_board.to_fen()));
+        append("SetUp", "1")?;
+        append("FEN", &start_board.to_fen())?;
         if start_board.is_chess960() {
-            all_tags.push(("Variant".into(), "Chess960".into()));
+            append("Variant", "Chess960")?;
         }
     }
-    for (k, v) in std::mem::take(&mut extra_tags) {
-        validate_canonical_tag_name(&k).map_err(|e| Error::Invalid(e.to_string()))?;
-        all_tags.push((k, v));
-    }
-
-    let nl: &[u8] = match config.line_ending {
-        pgnvault_core::writer::LineEnding::Lf => b"\n",
-        pgnvault_core::writer::LineEnding::CrLf => b"\r\n",
-    };
-    let mut buf = Vec::with_capacity(1024);
-    for (k, v) in &all_tags {
-        push_canonical_tag_bytes(&mut buf, k, v, nl).map_err(|e| Error::Invalid(e.to_string()))?;
+    for (k, v) in extra_tags {
+        append(k, v)?;
     }
     buf.extend_from_slice(nl);
 
