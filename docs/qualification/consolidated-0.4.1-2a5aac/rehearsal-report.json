@@ -1,0 +1,77 @@
+{
+  "mode": "no_token_rehearsal",
+  "repo": "forceply/pgnvault",
+  "revision": "2a5aac46b2966266048da60877dfd1a178c0fc09",
+  "ref_name": "refs/tags/v0.4.1",
+  "version": "0.4.1",
+  "publish_order": [
+    "pgnvault-core",
+    "pgnvault-driver",
+    "pgnvault"
+  ],
+  "excluded_crates": [
+    "pgnvault-testkit"
+  ],
+  "packages_verified": [
+    "pgnvault",
+    "pgnvault-core",
+    "pgnvault-driver",
+    "pgnvault-testkit"
+  ],
+  "tarballs": [
+    {
+      "crate": "pgnvault-core",
+      "file": "/home/runner/work/pgnvault/pgnvault/target/package/pgnvault-core-0.4.1.crate",
+      "bytes": 118120,
+      "sha256": "eead62be2d818474542d0c86118c09c04bcac3e20fcd31df858c07d11d10998a",
+      "vcs_sha1": "2a5aac46b2966266048da60877dfd1a178c0fc09",
+      "expected_sha_match": null,
+      "entries": 26,
+      "has_chessdb_notice": false,
+      "prefix_ok": true
+    },
+    {
+      "crate": "pgnvault-driver",
+      "file": "/home/runner/work/pgnvault/pgnvault/target/package/pgnvault-driver-0.4.1.crate",
+      "bytes": 103323,
+      "sha256": "a1dca9230f1374e5a11c6c2b6c3bae649837697a39dd40e94a9ee9471ab037fe",
+      "vcs_sha1": "2a5aac46b2966266048da60877dfd1a178c0fc09",
+      "expected_sha_match": null,
+      "entries": 18,
+      "has_chessdb_notice": true,
+      "prefix_ok": true
+    },
+    {
+      "crate": "pgnvault",
+      "file": "/home/runner/work/pgnvault/pgnvault/target/package/pgnvault-0.4.1.crate",
+      "bytes": 15028,
+      "sha256": "0bed4ff62af3a0117c7fa5d99e603f692659e50c3696396fd46c043e7afb2dd1",
+      "vcs_sha1": "2a5aac46b2966266048da60877dfd1a178c0fc09",
+      "expected_sha_match": null,
+      "entries": 12,
+      "has_chessdb_notice": true,
+      "prefix_ok": true
+    }
+  ],
+  "plan": [
+    {
+      "crate": "pgnvault-core",
+      "version": "0.4.1",
+      "action": "publish_dry_run_only",
+      "sha256": "eead62be2d818474542d0c86118c09c04bcac3e20fcd31df858c07d11d10998a"
+    },
+    {
+      "crate": "pgnvault-driver",
+      "version": "0.4.1",
+      "action": "publish_dry_run_only",
+      "sha256": "a1dca9230f1374e5a11c6c2b6c3bae649837697a39dd40e94a9ee9471ab037fe"
+    },
+    {
+      "crate": "pgnvault",
+      "version": "0.4.1",
+      "action": "publish_dry_run_only",
+      "sha256": "0bed4ff62af3a0117c7fa5d99e603f692659e50c3696396fd46c043e7afb2dd1"
+    }
+  ],
+  "passed": true
+}
