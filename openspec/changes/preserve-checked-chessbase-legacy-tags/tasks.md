@@ -3,9 +3,9 @@
 - [ ] Approve reviewed byte-truth table, including bracket/figurine historical normalization and raw slash runs.
 
 ## 2. Shared implementation
-- [ ] Implement explicit checked legacy-fidelity policy in Core, preserving all existing policies and atomic record errors.
-- [ ] Verify exact valid byte parity and intentional malformed/lossy corrections, boundary and randomized cases.
-- [ ] Verify zero duplicate application/driver tag grammar; no physical driver dependency.
+- [x] Implement explicit checked legacy-fidelity policy in Core, preserving all existing policies and atomic record errors.
+- [x] Verify exact valid byte parity and intentional malformed/lossy corrections, boundary and randomized cases.
+- [x] Verify zero duplicate application/driver tag grammar; no physical driver dependency.
 
 ## 3. Integration and release
 - [ ] Qualify real CBVault assigned classic/2CBH fields, sequential/parallel/mapped/positioned parity and native benchmark budgets with actual shared implementation.

@@ -191,3 +191,60 @@ fn byte_api_control_errors_are_atomic_for_whole_game() {
     assert_eq!(stats.records, 2);
     assert_eq!(report.error_records, 0);
 }
+
+#[test]
+fn canonical_reparse_retains_decoded_style_and_legacy_api_boundaries() {
+    use pgnvault_core::{CanonicalWriter, CanonicalWriterConfig, PassthroughWriter};
+    for value in [
+        r"Staunton\Owen",
+        r"Terminal\",
+        r#"A\"B"#,
+        r"A\\B",
+        r"Match \[R1]",
+        "שחמט \u{e028}f3",
+        "[Event \"Fake\"] 1. d4 0-1",
+    ] {
+        let mut bytes = Vec::new();
+        ChessBaseTagWriter::new(&mut bytes)
+            .try_push_legacy_tag_checked("Event", value, b"\r\n")
+            .unwrap();
+        let bytes = complete(bytes);
+        let (part, report) = scan_partition(&bytes, &ParseOptions::default());
+        assert_eq!(report.error_records, 0);
+        assert_eq!(part.records.len(), 1);
+        assert_eq!(
+            PassthroughWriter::reconstruct_partition(&bytes, &part),
+            bytes
+        );
+        let canonical = CanonicalWriter::new(CanonicalWriterConfig::default())
+            .format_record_bytes(&bytes, 0, part.records[0].id, &ReplayConfig::default())
+            .unwrap();
+        assert_eq!(decoded(&canonical), Some(styled(value)));
+        let (a, ar) = replay_pgn(&bytes, &ReplayConfig::default());
+        let (b, br) = replay_pgn(&canonical, &ReplayConfig::default());
+        assert_eq!(ar.error_records, 0);
+        assert_eq!(br.error_records, 0);
+        assert_eq!(a[0].mainline, b[0].mainline);
+    }
+    let mut bytes = b"KEEP".to_vec();
+    let mut w = ChessBaseTagWriter::new(&mut bytes);
+    for h in [&b"bad"[..], b"[Bad Name \"", b"[Event\n \"", b"[Event\0 \""] {
+        assert!(w.try_push_legacy_escaped_tag(h, "ok").is_err());
+        assert_eq!(w.buffer(), b"KEEP");
+    }
+    for (name, nl) in [
+        ("Bad Name", &b"\n"[..]),
+        ("Event", b"\r"),
+        ("Event", b"\n\n"),
+    ] {
+        assert!(w.try_push_legacy_tag_checked(name, "ok", nl).is_err());
+        assert_eq!(w.buffer(), b"KEEP");
+    }
+    for player in [("Good", "bad\nname"), ("bad\0name", "A")] {
+        assert!(
+            w.try_push_legacy_player_tag(b"[White \"", Some(player))
+                .is_err()
+        );
+        assert_eq!(w.buffer(), b"KEEP");
+    }
+}
