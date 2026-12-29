@@ -32,6 +32,21 @@ PgnVault is the sole shared document-level PGN implementation across native Rust
 while remaining standalone with zero dependency on physical binary format drivers (`cbvault`,
 `scidvault`, `plybyte`).
 
+## A million real games, in seconds
+
+**PgnVault 0.4.1 (MIT)** vs **pgn-reader 0.30.0 + Shakmaty 0.31.0 (GPL-3.0-or-later)**, using the same checked legal and annotated event outputs. Public Lichess CC0, 1,000,000 games / 67,507,026 resolved plies; native Linux x86-64 and ARM64, five counterbalanced independent process pairs.
+
+| Matched native workflow | PgnVault · x64 / ARM64 | pgn-reader + Shakmaty · x64 / ARM64 | Paired speedup |
+| --- | ---: | ---: | ---: |
+| Legal SAN → moves2, warm file, one worker | **4.592 / 2.981 s** | 6.315 / 4.367 s | **1.38× / 1.47×** |
+| Legal replay, four symmetric workers | **1.976 / 0.750 s** | 3.079 / 1.107 s | **1.56× / 1.47×** |
+| Annotated legal event stream, one worker | **4.929 / 3.095 s** | 6.623 / 4.467 s | **1.35× / 1.44×** |
+| Ordered raw header extraction, one worker | 1.052 / 0.821 s | **0.722 / 0.623 s** | 0.70× / 0.75× |
+
+That is roughly **218,000–335,000 games/s** in single-worker checked legal replay, or **506,000–1.33 million games/s** with four workers on already sharded input. Both libraries resolve legal moves and produce exact ordered record proof outputs; raw header-only extraction remains faster with pgn-reader. The warm-file result includes record proof accumulation, not complete database import, fully materialized Game-tree creation or PGN rewriting. The four-worker comparison does not charge either arm partition construction; cold/resident, CPU/RSS, confidence intervals and the separate authored nested-variation corpus are in the [complete reproducible qualification](https://github.com/forceply/pgnvault/blob/ef8ebe8/docs/qualification/published-041-vs-current-pgn-reader-52572448450/RECEIPT.md).
+
+Use the resulting native Board96 positions and moves2 words directly with GigaChess, and the optional shared ChessDB model without an intermediate PGN/SAN translation. The MIT license and complete checked record/serialization contract remain independent from the comparator.
+
 PgnVault exposes **three distinct output contracts** in `pgnvault-core`:
 1. **Original-byte passthrough** (`PassthroughWriter`) — reconstructs untouched PGN source bytes verbatim (valid only when original PGN bytes exist).
 2. **Canonical Edwards 1994 serialization** (`CanonicalWriter` and `CanonicalMovetextEmitter`) — normalized STR ordering, canonical SAN, numeric `$N` NAGs (`u16` supported), analysis null moves (`--`), strict rejections, and line wrapping.
@@ -74,6 +89,16 @@ console.log(serialize(game));
 ```
 
 For Vite and packaged webviews, explicitly pass the local WASM asset URL. After one initialization, document operations are synchronous and offline. The browser package is bounded to interactive documents; native Rust streaming and database APIs remain the right choice for large collections. Qualified on Node 20/24 and packed Chromium/WebKit consumers with native tree and canonical byte parity. [JavaScript documentation](bindings/wasm/README.md) · [Browser qualification and npm receipt](docs/qualification/browser-wasm/README.md).
+
+### Measured Node.js import workflows
+
+The exact published PgnVault 0.4.2 WASM package, four Node 22/24 configurations on Linux x64/ARM64, five randomized independent-process pairs:
+
+- 1,000 actual games / 66,020 mainline plies converted to identical ordered headers, starting Board96 bytes and Move2 words: **101.81–128.15 ms** with PgnVault, **117.61–158.52 ms** with chessops 0.15.2 + GigaChess conversion (1.05–1.30×, all four confidence intervals above 1); 1.28–2.99× vs the other tested syntax-parser + GigaChess stacks.
+- For simple preframed mainline records, pure GigaChess 0.10.0 parsing + checked replay is faster (34.34–52.88 ms); choose it when the full PgnVault document contract is unnecessary.
+- End-position inspection of 200 games is near parity or slower versus chessops; plain checked read + write of 193 games is slower (0.68–0.80×). PgnVault has a larger cold startup cost in most compared stacks. Rich authored roundtrip fidelity is separately qualified, not a timed victory claim.
+
+These are exact common output projections, not a pure parser-only or browser speed ranking. [Four-configuration raw evidence, versions, cold/warm and rich parity](https://github.com/forceply/pgnvault/blob/ed9aa5402b031f7f7fd0422b54881623f3b71664/benchmarks/wasm-competitive-042/results/52573410421/RECEIPT.md).
 
 ## Performance: checked native PGN emission (`0.4.1` vs `0.4.0`)
 
