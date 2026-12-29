@@ -26,3 +26,23 @@ The valid interior slash case is a real stated CBVault historic formatting contr
 - Consumer migration (separate CBVault change after new registry release): actual assigned classic and 2CBH player/event/site/annotator/source/team names, zero/one/multi-ply games, direct export and mapped/positioned, 1/2/4-worker ordered exports; verify no partial game/forged second game and truthful failures. Existing author-provided native output gold is read locally only, no private data transfer.
 - Benchmark pure CBVault published Core 0.4 convergence vs checked-legacy integration vs CBVault 0.9.1 on pinned public 25k/rich100k/standard1M, compare exact output hashes of legitimately unchanged records, enumerate intentional corrections with expected hashes, and report actual paired CPU/RSS/latency. Do not trade a material native regression for unsupported performance claims.
 - Keep existing 0.4.1 release candidate SHA `da53c8c96bc90d39bca754d9810fcb736ae459f7` frozen. Qualify a separately authorized later version with exact archives and owners before any downstream pin.
+
+## Selected additive API and byte truth table
+
+To preserve source compatibility for external exhaustive matches on `CheckedTagPolicy`, the new policy is exposed through explicitly selected `ChessBaseTagWriter::try_push_legacy_escaped_tag`, `try_push_legacy_player_tag`, `try_push_legacy_tag_checked`, and `try_push_legacy_tag_bytes_checked`. The existing public enum, existing checked methods, and raw/ASCII methods keep their contracts. A private policy selector shares validation and writing machinery. Raw generated fields remain on their existing safe paths.
+
+All counts below describe literal input backslashes immediately before the following character; the surrounding quotes are not counted.
+
+| Input context | Old serialized slash count | New serialized slash count | Decoded intent |
+|---|---:|---:|---|
+| Single slash before ordinary text, including Unicode | 1 | 1 | Literal one slash |
+| Run of n >= 2 before ordinary text | n | 2n | Literal n slashes |
+| Run of n >= 1 at end of complete tag | n | 2n | Literal n slashes and valid closing quote |
+| Run of n >= 0 before a source quote | n+1 | 2n+1 | Literal n slashes and a quote |
+| Run of n >= 0 before a bracket | n+1 | 2n+1 | Literal n slashes plus intentional style slash before bracket |
+| Single surname-ending slash before generated comma | 1 | 1 | Literal one slash |
+| Multiple surname-ending slashes before generated comma | n | 2n | Literal n slashes |
+
+PUA figurines are first interpreted as their established K/Q/R/B/N/P styling; this is an intentional normalization, not canonical raw-source identity. The escaped value path checks ASCII control bytes using the existing ChessBase rule (tabs allowed), validates the head/name/line ending and UTF-8, and appends only after validation. A producer must propagate errors through its whole-record transaction. The existing `NativePgnWriter::write_atomic_to` helper provides that transaction for sink output; it cannot guarantee atomicity against an external sink I/O failure.
+
+The encoder preserves old bytes only when the shared scanner and unescaper would have returned the intended styled value. No parser is invoked in the writer, no temporary string is allocated; ordinary values use the existing direct-copy fast path. There is no proprietary input logic or dependency in Core.

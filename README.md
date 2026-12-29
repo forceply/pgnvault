@@ -288,3 +288,18 @@ MIT. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), a
 [CONTRIBUTING.md](CONTRIBUTING.md).
 Bug reports, reproducible compatibility cases, and benchmark improvements are welcome. Please use
 synthetic or redistributable PGN fixtures.
+
+### Checked legacy fidelity (development API)
+
+For historical ChessBase-style byte fidelity, the explicitly selected
+`ChessBaseTagWriter::try_push_legacy_escaped_tag` and
+`try_push_legacy_player_tag` methods (and the named/byte equivalents
+`try_push_legacy_tag_checked` and `try_push_legacy_tag_bytes_checked`)
+retain already-correct singleton interior backslashes while repairing terminal,
+consecutive, quote and bracket escape collisions. They preserve established
+bracket/figurine/player-initial styling, reject unsafe ASCII control bytes,
+and use the existing checked tag boundary validation. This differs from
+`CheckedTagPolicy::ChessBaseChecked`, which deliberately escapes all literal
+backslashes. Both are distinct from original PGN passthrough and strict
+canonical serialization. Callers should propagate errors through the whole
+record transaction. These additive methods do not change the public policy enum.
