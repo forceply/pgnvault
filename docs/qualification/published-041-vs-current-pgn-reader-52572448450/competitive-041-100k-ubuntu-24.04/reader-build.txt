@@ -1,0 +1,12 @@
+cmp-reader v0.0.0 (/home/runner/work/_temp/reader)
+├── pgn-reader v0.30.0
+│   ├── btoi v0.5.0
+│   │   └── num-traits v0.2.19
+│   │       [build-dependencies]
+│   │       └── autocfg v1.5.2
+│   ├── memchr v2.8.4
+│   └── shakmaty v0.31.0
+│       ├── arrayvec v0.7.9
+│       ├── bitflags v2.13.3
+│       └── btoi v0.5.0 (*)
+└── shakmaty v0.31.0 (*)

@@ -1,0 +1,33 @@
+{
+  "tier": "100k",
+  "game_count": 100000,
+  "source": "2013-01",
+  "archive_sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+  "files": {
+    "real-0.pgn": {
+      "sha256": "faedd63d0ab81187c32216e5095e1d9f448fdd4af98931d76db8c7e2b3ad16ea",
+      "bytes": 19039121
+    },
+    "real-1.pgn": {
+      "sha256": "d9e97aac24b31379bb30f9f9f4b4243327679e564a7c381254ee0e7e035279c5",
+      "bytes": 19153555
+    },
+    "real-2.pgn": {
+      "sha256": "83ea13c629d776185cbb00221c2c379642da59b355422236360965fc44876bef",
+      "bytes": 19139623
+    },
+    "real-3.pgn": {
+      "sha256": "eae22ff1c1a5c46cf7afc007b6d4fe0d03894f06a47ef8a313f75d4f0f5e7786",
+      "bytes": 19094943
+    },
+    "real.pgn": {
+      "sha256": "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a",
+      "bytes": 76427242
+    },
+    "rich.pgn": {
+      "sha256": "61543c0b40f9ac161ed1379a835ada6c7eb42d8a3349a03a26bf6fdf7ce29cc5",
+      "bytes": 8533340
+    }
+  },
+  "rich_games": 25000
+}

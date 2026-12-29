@@ -1,0 +1,203 @@
+[
+  {
+    "corpus": "real",
+    "mode": "headers",
+    "record_count": 100000,
+    "sha256": "b2f708fc41657c0cb195b2a2375e5cf9b835a0b15141c6e98c9ca7972d695786",
+    "identity": [
+      {
+        "games": 100000,
+        "moves": 0,
+        "tags": 1499653,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 16063134899456396807,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 25000,
+        "moves": 0,
+        "tags": 374896,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 1966881986770415654,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 0,
+        "tags": 374890,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 3295699490328135715,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 0,
+        "tags": 374927,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 421732538072913456,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 0,
+        "tags": 374940,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 16874181781534844275,
+        "errors": 0
+      }
+    ]
+  },
+  {
+    "corpus": "real",
+    "mode": "legal",
+    "record_count": 100000,
+    "sha256": "1100a8d70a15fd3e6e367e75efc427e0010243ee3ec7faac3d81e89dd8fd5c7f",
+    "identity": [
+      {
+        "games": 100000,
+        "moves": 6717385,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 11909179276707251598,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 25000,
+        "moves": 1658987,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 11736315193831146072,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1685465,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 6726423709737552449,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1689500,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 10776966505018131439,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1683433,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 1770451137733938405,
+        "errors": 0
+      }
+    ]
+  },
+  {
+    "corpus": "real",
+    "mode": "rich",
+    "record_count": 100000,
+    "sha256": "500a90280818d8d3dfd48173419a114c2d91507dc11fdc8986ef953ce1ca5d43",
+    "identity": [
+      {
+        "games": 100000,
+        "moves": 6717385,
+        "tags": 1499653,
+        "comments": 26648,
+        "nags": 6764,
+        "rav": 0,
+        "digest": 12370840770817525069,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 25000,
+        "moves": 1658987,
+        "tags": 374896,
+        "comments": 9395,
+        "nags": 2474,
+        "rav": 0,
+        "digest": 11695207300921329699,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1685465,
+        "tags": 374890,
+        "comments": 7071,
+        "nags": 1619,
+        "rav": 0,
+        "digest": 2593067457928886512,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1689500,
+        "tags": 374927,
+        "comments": 5422,
+        "nags": 1482,
+        "rav": 0,
+        "digest": 15348056328193965027,
+        "errors": 0
+      },
+      {
+        "games": 25000,
+        "moves": 1683433,
+        "tags": 374940,
+        "comments": 4760,
+        "nags": 1189,
+        "rav": 0,
+        "digest": 17404493579021694640,
+        "errors": 0
+      }
+    ]
+  },
+  {
+    "corpus": "rich",
+    "mode": "rich",
+    "record_count": 25000,
+    "sha256": "ef665c8dddc74382f373fc28af3f0b85d34dd8a44b51a96d2190261459d1b70e",
+    "identity": [
+      {
+        "games": 25000,
+        "moves": 450000,
+        "tags": 175000,
+        "comments": 100000,
+        "nags": 100000,
+        "rav": 50000,
+        "digest": 17052435784275603091,
+        "errors": 0
+      }
+    ]
+  }
+]

@@ -1,0 +1,6 @@
+competitive-041-100k-ubuntu-24.04
+real headers all record proofs 100000 sha b2f708fc41657c0cb195b2a2375e5cf9b835a0b15141c6e98c9ca7972d695786 identity {'games': 100000, 'moves': 0, 'tags': 1499653, 'comments': 0, 'nags': 0, 'rav': 0, 'digest': 16063134899456396807, 'errors': 0}
+real legal all record proofs 100000 sha 1100a8d70a15fd3e6e367e75efc427e0010243ee3ec7faac3d81e89dd8fd5c7f identity {'games': 100000, 'moves': 6717385, 'tags': 0, 'comments': 0, 'nags': 0, 'rav': 0, 'digest': 11909179276707251598, 'errors': 0}
+real rich all record proofs 100000 sha 500a90280818d8d3dfd48173419a114c2d91507dc11fdc8986ef953ce1ca5d43 identity {'games': 100000, 'moves': 6717385, 'tags': 1499653, 'comments': 26648, 'nags': 6764, 'rav': 0, 'digest': 12370840770817525069, 'errors': 0}
+rich rich all record proofs 25000 sha ef665c8dddc74382f373fc28af3f0b85d34dd8a44b51a96d2190261459d1b70e identity {'games': 25000, 'moves': 450000, 'tags': 175000, 'comments': 100000, 'nags': 100000, 'rav': 50000, 'digest': 17052435784275603091, 'errors': 0}
+raw trials: 114 full proof records: 325000 PASS

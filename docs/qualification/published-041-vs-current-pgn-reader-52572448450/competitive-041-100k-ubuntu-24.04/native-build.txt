@@ -1,0 +1,13 @@
+cmp-native v0.0.0 (/home/runner/work/_temp/native)
+├── gigachess v0.6.1
+│   └── arrayvec v0.7.9
+└── pgnvault-core v0.4.1
+    ├── flate2 v1.1.11
+    │   ├── crc32fast v1.5.6
+    │   │   └── cfg-if v1.0.5
+    │   └── miniz_oxide v0.9.1
+    │       ├── adler2 v2.0.1
+    │       └── simd-adler32 v0.3.10
+    ├── gigachess v0.6.1 (*)
+    └── ruzstd v0.9.1
+        └── twox-hash v2.1.5

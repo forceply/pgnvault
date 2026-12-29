@@ -1,0 +1,31 @@
+# PgnVault 0.4.1 vs current pgn-reader 0.30.0 + Shakmaty 0.31.0
+
+[Hosted qualification 52572448450](https://github.com/forceply/pgnvault/actions/runs/52572448450) all four jobs success: x64 1M 162667809270, x64 100k 162667809931, ARM64 1M 162667810006, ARM64 100k 162667810022. Exact research-only harness commit `15d2e042b157fe07d04bad8e939d9878d07a5406`, [method and source](../../../scripts/competitive-041/README.md). Two separately built independent client programs, actual public registry PgnVault-core0.4.1/GigaChess0.6.1 versus latest compatible pgn-reader0.30.0/Shakmaty0.31.0 (separate GPL comparator, public APIs only, no restricted implementation source read); exact separate Cargo lock and registry checksums included. No change to shipped native packages. Public Lichess 100k Jan2013 (76,427,242 B) and 1M Sep2014 (931,772,215 B), archive/source SHA verified, CC0. Additional25k authored rich synthetic same variation geometry with unique tag/comment text, explicitly not varied real games.
+
+## Main results: latest comparator, exact workload, same worker count
+
+Wall median times (milliseconds unless seconds shown) and paired geometric speedup (competitor/PgnVault, larger is better). Five counterbalanced pairs with paired log-ratio 95% CI; four-worker runs use the identical pre-sharded inputs, separate processes, no partition build cost. Resident **wall** includes loading; internal timer excludes file load. Cold row means explicitly cleared OS page cache on dedicated hosted runner, 2 pairs and indicative; no CI. Do not claim disk hardware cache control or compare warm versus cold as same contract.
+
+| Scenario | x64 PgnVault → comparator, paired speedup [CI] | ARM64 PgnVault → comparator, paired speedup [CI] |
+|---|---:|---:|
+| 1M ordered raw header extraction, warm file | 1.052 → 0.722 s, **0.701×** [0.652,0.753] | 0.821 → 0.623 s, **0.754×** [0.736,0.773] |
+| 1M ordered headers, resident wall | 1.368 → 1.114 s, 0.796× [0.744,0.851] | 1.018 → 0.860 s, 0.855× [0.822,0.889] |
+| 1M ordered headers, symmetric 4w | 0.440 → 0.336 s, 0.763× [0.761,0.765] | 0.251 → 0.206 s, 0.796× [0.601,1.052] |
+| 1M legal SAN→moves2, warm file | 4.592 → 6.315 s, **1.381×** [1.359,1.404] | 2.981 → 4.367 s, **1.466×** [1.449,1.483] |
+| 1M legal, resident wall | 5.171 → 6.727 s, 1.297× [1.287,1.308] | 3.335 → 4.568 s, 1.376× [1.359,1.393] |
+| 1M legal, symmetric 4w | 1.976 → 3.079 s, **1.561×** [1.551,1.570] | 0.750 → 1.107 s, **1.474×** [1.451,1.497] |
+| 1M legal, cold OS page cache | 4.809 → 6.542 s, 1.360× | 3.186 → 4.608 s, 1.446× |
+| 1M all annotated event and legal replay, warm file | 4.929 → 6.623 s, **1.348×** [1.336,1.361] | 3.095 → 4.467 s, **1.444×** [1.440,1.448] |
+| 1M all annotated event + legal, resident wall | 5.425 → 7.008 s, 1.293× [1.280,1.307] | 3.457 → 4.712 s, 1.365× [1.350,1.379] |
+| 1M all annotated event + legal, symmetric 4w | 2.159 → 3.291 s, **1.526×** [1.518,1.535] | 0.778 → 1.132 s, **1.457×** [1.439,1.475] |
+| 100k legal warm file | 424.252 → 607.806 ms, 1.433× [1.424,1.443] | 277.727 → 416.949 ms, 1.507× [1.491,1.523] |
+| 100k full annotated event warm file | 457.163 → 637.335 ms, 1.386× [1.369,1.403] | 285.148 → 424.893 ms, 1.492× [1.485,1.499] |
+| 25k authored nested-RAV annotated legal event warm file | 30.116 → 43.970 ms, 1.465× [1.444,1.485] | 19.472 → 29.180 ms, 1.499× [1.480,1.517] |
+
+1M single-file legal PgnVault ~217,778 games/s x64 and 335,405 ARM64, both exact 67,507,026 resolved plies. Four workers ~506,108 and 1,332,747 games/s on pre-sharded input. These throughput numbers include per-process record proof accumulation, not complete DB import. Peak RSS single legal file 49.2 vs48.7MiB x64, 48.7 vs48.3 ARM; four-worker sum of per-process peak upper bounds59.1 vs57.6MiB x64, 57.6 vs56.0 ARM; resident ~938MiB both. Proof records deliberately retained in both client processes, not a bounded streaming-memory headline. No lower memory claim. See raw receipt for exact CPU, internal times and all header/parallel losses, including noisy ARM100k header 4w.
+
+## Independent parity and limitations
+
+416 full paired observations independently reconciled from raw JSON. Across the two tiers and two architectures, 6,650,000 full-record proof **entries across three lanes** plus authored rich, not unique games, independently SHA-verified, every 48-byte per-record digest/counters decoded, exact whole/shard ordered identity recomputed. Proof files exactly matched between separately run clients in CI; one compressed proof stream retained per lane in hosted artifact, independent reader verified every record, exact cross-architecture hashes. 1M legal proof fc876b5153bebfe9c89822939f02db809a63001817896a76cbe4418892fd3353; headers 6ae2a9ba0cd6eecf45eb36d93d24799b0e20ef4b3b5f32227345d0744a09859a; all annotated event 2784fd99133c236c5f0a3cdd0b0a3e658b28ba80c8b773ca0b1df34f1da57173. 1M full rich stream: exact15,002,890 tags, 8,135,879 comments, 1,899,598 NAGs, 67,507,026 moves, zero RAV in this real corpus. Separate authored25k rich 450,000 total resolved plies, 50,000 RAVs, 100,000 comments and 100,000 NAGs, proof ef665c8dddc74382f373fc28af3f0b85d34dd8a44b51a96d2190261459d1b70e. No sampling. Present check/mate suffix checked on both sides. This is a matched visitor-event digest protocol, not fully materialized typed Game tree or canonical writer/export parity. PGN result header included; termination-marker callback excluded because APIs differ. Standard chess, stated corpus and short comments; no unsupported variants/malformed input or full writer superiority claim. Existing earlier qualification separately verifies full canonical export oracle reparses and older competitors; do not conflate.
+
+**Disposition:** PgnVault faster for matched checked legal replay and annotated legal event streams, including symmetric parallel vs latest comparator. Ordered raw header value extraction materially slower at 1M (x64/ARM), even though old structural count lane faster; pure record skipping historically also slower. The header visitor is a worthwhile *owning-library* focused performance research candidate, not a correctness regression, no downstream workaround. Avoid generic fastest-PGN-reader claims. No new runtime modification, release or dependency change performed.

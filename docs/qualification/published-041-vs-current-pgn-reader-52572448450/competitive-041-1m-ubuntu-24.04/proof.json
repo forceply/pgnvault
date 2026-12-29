@@ -1,0 +1,185 @@
+[
+  {
+    "corpus": "real",
+    "mode": "headers",
+    "record_count": 1000000,
+    "sha256": "6ae2a9ba0cd6eecf45eb36d93d24799b0e20ef4b3b5f32227345d0744a09859a",
+    "identity": [
+      {
+        "games": 1000000,
+        "moves": 0,
+        "tags": 15002890,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 8569930483134618222,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 250000,
+        "moves": 0,
+        "tags": 3750183,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 2597684957253192268,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 0,
+        "tags": 3750525,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 15388865837739251558,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 0,
+        "tags": 3751112,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 15221330724899520459,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 0,
+        "tags": 3751070,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 1141247351442328794,
+        "errors": 0
+      }
+    ]
+  },
+  {
+    "corpus": "real",
+    "mode": "legal",
+    "record_count": 1000000,
+    "sha256": "fc876b5153bebfe9c89822939f02db809a63001817896a76cbe4418892fd3353",
+    "identity": [
+      {
+        "games": 1000000,
+        "moves": 67507026,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 761143487700035352,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 250000,
+        "moves": 16927449,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 11520546166648643195,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16772178,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 15452506142007364948,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16870673,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 2126922899408862436,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16936726,
+        "tags": 0,
+        "comments": 0,
+        "nags": 0,
+        "rav": 0,
+        "digest": 17379138548648295562,
+        "errors": 0
+      }
+    ]
+  },
+  {
+    "corpus": "real",
+    "mode": "rich",
+    "record_count": 1000000,
+    "sha256": "2784fd99133c236c5f0a3cdd0b0a3e658b28ba80c8b773ca0b1df34f1da57173",
+    "identity": [
+      {
+        "games": 1000000,
+        "moves": 67507026,
+        "tags": 15002890,
+        "comments": 8135879,
+        "nags": 1899598,
+        "rav": 0,
+        "digest": 6292802702925950667,
+        "errors": 0
+      }
+    ],
+    "shards_exact": true,
+    "shard_identity": [
+      {
+        "games": 250000,
+        "moves": 16927449,
+        "tags": 3750183,
+        "comments": 2048228,
+        "nags": 480321,
+        "rav": 0,
+        "digest": 6554965842714911697,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16772178,
+        "tags": 3750525,
+        "comments": 2024361,
+        "nags": 472716,
+        "rav": 0,
+        "digest": 1655423114348251594,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16870673,
+        "tags": 3751112,
+        "comments": 2018804,
+        "nags": 471152,
+        "rav": 0,
+        "digest": 4534259869097771237,
+        "errors": 0
+      },
+      {
+        "games": 250000,
+        "moves": 16936726,
+        "tags": 3751070,
+        "comments": 2044486,
+        "nags": 475409,
+        "rav": 0,
+        "digest": 10223276313970627732,
+        "errors": 0
+      }
+    ]
+  }
+]
