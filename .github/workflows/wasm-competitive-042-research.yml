@@ -1,6 +1,9 @@
 name: WASM 0.4.2 competitive research
 on:
   workflow_dispatch:
+  push:
+    branches: [research/qualify-wasm-042-competitors]
+    paths: [benchmarks/wasm-competitive-042/**, .github/workflows/wasm-competitive-042-research.yml]
 permissions:
   contents: read
 jobs:
