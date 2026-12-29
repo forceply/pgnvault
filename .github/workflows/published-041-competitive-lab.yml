@@ -1,0 +1,58 @@
+name: Published PgnVault 0.4.1 competitive visitor workflows (research only)
+on:
+  push:
+    branches: [research/published-041-competitive-lab]
+    paths: ['scripts/competitive-041/**', '.github/workflows/published-041-competitive-lab.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        tier: [100k, 1m]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Prepare exact public corpus and record environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/bins" evidence
+          { uname -a; lscpu; rustc +1.97.1 -Vv; git rev-parse HEAD; } > evidence/environment.txt
+          python3 scripts/competitive-041/prepare.py "$RUNNER_TEMP/corpus" '${{ matrix.tier }}'
+          cp "$RUNNER_TEMP/corpus/corpus.json" evidence/
+      - name: Build independently authored CLI adapters from exact published packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arm in native reader; do
+            dir="$RUNNER_TEMP/$arm";mkdir -p "$dir/src"
+            cp "scripts/competitive-041/$arm.Cargo.toml" "$dir/Cargo.toml"
+            cp "scripts/competitive-041/$arm.Cargo.lock" "$dir/Cargo.lock"
+            cp "scripts/competitive-041/$arm.rs" "$dir/src/main.rs"
+            cp scripts/competitive-041/common.rs "$dir/src/"
+            (cd "$dir";cargo +1.97.1 build --locked --release;cargo +1.97.1 tree --locked) > "evidence/$arm-build.txt"
+            cp "$dir/Cargo.lock" "evidence/$arm-Cargo.lock"
+            cp "$dir/target/release/cmp-$arm" "$RUNNER_TEMP/bins/"
+          done
+          sha256sum "$RUNNER_TEMP/bins/"* > evidence/binaries.sha256
+      - name: Exact full record parity, paired workflows, separate cold OS cache
+        run: python3 scripts/competitive-041/paired.py "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/bins" evidence
+      - name: Hash every raw receipt
+        if: always()
+        run: find evidence -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: competitive-041-${{ matrix.tier }}-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error

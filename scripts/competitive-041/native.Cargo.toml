@@ -1,0 +1,8 @@
+[package]
+name="cmp-native"
+version="0.0.0"
+edition="2024"
+publish=false
+[dependencies]
+pgnvault-core="=0.4.1"
+gigachess={version="=0.6.1",default-features=false}
