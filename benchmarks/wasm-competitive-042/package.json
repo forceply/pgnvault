@@ -1,0 +1,24 @@
+{
+  "name": "pgnvault-js-competitive.mfpg",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@echecs/pgn": "5.0.0",
+    "@mliebelt/pgn-parser": "1.6.0",
+    "chess.js": "1.4.0",
+    "chessops": "0.15.2",
+    "cm-pgn": "5.0.1",
+    "gigachess": "0.10.0",
+    "pgn-parser": "2.2.1",
+    "pgnvault": "0.4.2"
+  },
+  "private": true
+}

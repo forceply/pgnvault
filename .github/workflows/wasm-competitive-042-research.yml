@@ -1,0 +1,30 @@
+name: WASM 0.4.2 competitive research
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: benchmarks/wasm-competitive-042
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 run-hosted.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasm-paired-${{ matrix.os }}-node${{ matrix.node }}
+          path: benchmarks/wasm-competitive-042/evidence/
+          if-no-files-found: error
