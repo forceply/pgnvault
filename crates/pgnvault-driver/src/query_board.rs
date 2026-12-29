@@ -1,11 +1,11 @@
 //! Private projection-only replay board. The exact pinned ChessDB-exec 0.5.0
-//! observer and exact probe read logical occupation, rights, legal EP,
+//! observer reads logical occupation, rights, legal EP,
 //! move labels, checkers and terminal move counts, never cached hash.
 //! No Board reference, snapshot, hash or conversion API is exposed.
 //! A future observer/dependency upgrade must re-audit this contract.
 use chessdb::OccurrenceRef;
 use chessdb::query::{MoveLabels, QueryError};
-use chessdb_exec::query::{ExactPositionProbeState, ExactProbeResult, ReplayState};
+use chessdb_exec::query::ReplayState;
 use gigachess::{Board, Move};
 
 #[derive(Clone, Copy)]
@@ -26,15 +26,6 @@ impl QueryBoard {
         state.observe_native(&self.0, labels, endpoint)
     }
     #[inline]
-    pub(crate) fn probe(&self, state: &mut ExactPositionProbeState<'_>) -> ExactProbeResult {
-        state.observe_board(&self.0)
-    }
-    #[inline]
-    pub(crate) fn advance_probe(&mut self, state: &mut ExactPositionProbeState<'_>, word: u16) {
-        state.advance_move(&self.0, word);
-        self.advance(word);
-    }
-    #[inline]
     pub(crate) fn advance(&mut self, word: u16) {
         // Admitted and validated words only; discarded Undo and stale hash
         // never leave this private wrapper.
@@ -46,7 +37,7 @@ impl QueryBoard {
 mod tests {
     use super::*;
     use chessdb::query::ExactPosition;
-    use chessdb_exec::query::ExactPositionProbe;
+    use chessdb_exec::query::{ExactPositionProbe, ExactProbeResult};
     use gigachess::{Variant, fen::parse_fen_with_variant, san::san_to_move};
 
     fn step(full: &mut Board, query: &mut QueryBoard, mv: Move) {
@@ -59,7 +50,7 @@ mod tests {
         let exact = ExactPosition::from_board(full);
         assert!(exact.holds(&query.0));
         let probe = ExactPositionProbe::new(&exact);
-        assert_eq!(query.probe(&mut probe.state()), ExactProbeResult::Match);
+        assert_eq!(probe.state().observe_board(&query.0), ExactProbeResult::Match);
         assert_eq!(full.zobrist(), full.zobrist_full());
     }
 
@@ -92,11 +83,7 @@ mod tests {
                 Variant::Chess960,
                 "O-O",
             ),
-            (
-                "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
-                Variant::Standard,
-                "a8=Q+",
-            ),
+            ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", Variant::Standard, "a8=Q+"),
         ] {
             let mut full = parse_fen_with_variant(fen, variant).unwrap();
             let mut query = QueryBoard::new(full);

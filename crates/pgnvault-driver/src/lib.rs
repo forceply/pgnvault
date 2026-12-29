@@ -1827,7 +1827,7 @@ impl<'a> PgnSession<'a> {
         probe: &ExactPositionProbe,
     ) -> Result<Option<(u32, Option<u16>)>, Error> {
         let words = &rec.mainline_words;
-        let mut board = QueryBoard::new(rec.start_board);
+        let mut board = rec.start_board;
         let mut start_ply = 0usize;
 
         if let Some((stride, anchors)) = self.board96_anchors.get(rec.id.0 as usize) {
@@ -1844,11 +1844,11 @@ impl<'a> PgnSession<'a> {
             if let Some(b96) = best_b96
                 && let Ok(anchored_board) = Board::from_board96(b96)
             {
-                let mut check_board = QueryBoard::new(rec.start_board);
+                let mut check_board = rec.start_board;
                 let mut check_state = probe.state();
                 let mut early_match = None;
                 for (ply, &word) in words[..best_ply].iter().enumerate() {
-                    match check_board.probe(&mut check_state) {
+                    match check_state.observe_board(&check_board) {
                         ExactProbeResult::Match => {
                             early_match = Some((ply as u32, Some(word)));
                             break;
@@ -1856,12 +1856,13 @@ impl<'a> PgnSession<'a> {
                         ExactProbeResult::Impossible => return Ok(None),
                         ExactProbeResult::Continue => {}
                     }
-                    check_board.advance_probe(&mut check_state, word);
+                    check_state.advance_move(&check_board, word);
+                    check_board.make_move_unchecked(Move::from_word(word));
                 }
                 if let Some(found) = early_match {
                     return Ok(Some(found));
                 }
-                board = QueryBoard::new(anchored_board);
+                board = anchored_board;
                 start_ply = best_ply;
             }
         }
@@ -1869,15 +1870,16 @@ impl<'a> PgnSession<'a> {
         let mut state = probe.state();
         for (ply, &word) in words[start_ply..].iter().enumerate() {
             let abs_ply = start_ply + ply;
-            match board.probe(&mut state) {
+            match state.observe_board(&board) {
                 ExactProbeResult::Match => return Ok(Some((abs_ply as u32, Some(word)))),
                 ExactProbeResult::Impossible => return Ok(None),
                 ExactProbeResult::Continue => {}
             }
-            board.advance_probe(&mut state, word);
+            state.advance_move(&board, word);
+            board.make_move_unchecked(Move::from_word(word));
         }
 
-        match board.probe(&mut state) {
+        match state.observe_board(&board) {
             ExactProbeResult::Match => Ok(Some((words.len() as u32, None))),
             ExactProbeResult::Impossible | ExactProbeResult::Continue => Ok(None),
         }
@@ -1906,7 +1908,8 @@ pub(crate) fn walk_mainline_words_for_replay(
             ply: idx as u32,
             next: Some(word),
         };
-        board.observe(state, labels, endpoint)
+        board
+            .observe(state, labels, endpoint)
             .map_err(Error::from)?;
         board.advance(word);
     }
@@ -1916,7 +1919,8 @@ pub(crate) fn walk_mainline_words_for_replay(
         ply: words.len() as u32,
         next: None,
     };
-    board.observe(state, labels, terminal)
+    board
+        .observe(state, labels, terminal)
         .map_err(Error::from)?;
     Ok(())
 }
@@ -1947,7 +1951,8 @@ pub(crate) fn walk_line_for_replay(
             ply: abs_ply,
             next: Some(node.word),
         };
-        board.observe(state, labels, endpoint)
+        board
+            .observe(state, labels, endpoint)
             .map_err(Error::from)?;
 
         if state.needs_variations() && !node.alternatives.is_empty() {
@@ -1990,7 +1995,8 @@ pub(crate) fn walk_line_for_replay(
         ply: terminal_ply,
         next: None,
     };
-    board.observe(state, labels, terminal_ep)
+    board
+        .observe(state, labels, terminal_ep)
         .map_err(Error::from)?;
 
     Ok(())

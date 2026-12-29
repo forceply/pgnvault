@@ -1915,8 +1915,7 @@ fn query_projection_does_not_change_public_board96_or_full_hash() {
         .map(|p| db.anchored_board96_after_ply(0, p).unwrap())
         .collect();
     let target = ExactPosition::from_board(&transposition_target_board());
-    let window = Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::AllVariations)
-        .unwrap();
+    let window = Window::new(1, 20, 1, MoveNumbering::Fen, VariationScope::AllVariations).unwrap();
     let q = Query::new(Expr::atom(RecordAtom::Exists(
         PositionSearch::new(Expr::atom(BoardAtom::Exact(target.clone())), window).unwrap(),
     )));
@@ -1927,8 +1926,12 @@ fn query_projection_does_not_change_public_board96_or_full_hash() {
         assert_eq!(rec.record.game.header.id, GameId(0));
         let stop = || true;
         assert!(
-            s.page(&q, &PageRequest::new(10).unwrap(), Cancellation(Some(&stop)))
-                .is_err()
+            s.page(
+                &q,
+                &PageRequest::new(10).unwrap(),
+                Cancellation(Some(&stop))
+            )
+            .is_err()
         );
         Ok(())
     })

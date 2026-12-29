@@ -4090,17 +4090,18 @@ impl<'a> DiskIndexedPgnSession<'a> {
         rec: &IndexedPgnRecord,
         probe: &ExactPositionProbe,
     ) -> Result<Option<(u32, Option<u16>)>, Error> {
-        let mut board = crate::QueryBoard::new(rec.start_board);
+        let mut board = rec.start_board;
         let mut state = probe.state();
         for (ply, &word) in rec.mainline_words.iter().enumerate() {
-            match board.probe(&mut state) {
+            match state.observe_board(&board) {
                 ExactProbeResult::Match => return Ok(Some((ply as u32, Some(word)))),
                 ExactProbeResult::Impossible => return Ok(None),
                 ExactProbeResult::Continue => {}
             }
-            board.advance_probe(&mut state, word);
+            state.advance_move(&board, word);
+            board.make_move_unchecked(Move::from_word(word));
         }
-        if board.probe(&mut state) == ExactProbeResult::Match {
+        if state.observe_board(&board) == ExactProbeResult::Match {
             Ok(Some((rec.mainline_words.len() as u32, None)))
         } else {
             Ok(None)

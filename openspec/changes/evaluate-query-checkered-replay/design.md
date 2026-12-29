@@ -10,3 +10,7 @@ The private QueryBoard field cannot be read by callers outside its module. Only 
 - Existing full driver conformance, disk tampering/error/cancellation, durability, exports, and public Board96 re-read after query guard.
 - Exact released 0.4.0 source vs candidate from same normalized compilation path, matching locked dependencies, same benchmark harness, six ABBA/BAAB interleaved blocks x64/ARM 100k/1M public immutable corpora. Separate admission, position count/page, ordinary opening aggregation+rows+count, prepare, prepared query and metadata guard. Validate returned outputs exactly and record CPU/RSS/wall time and raw paired controls. Do not count indistinguishable or tradeoff-heavy cases as performance wins; reject if any meaningful regression.
 - No publication/merge. Scope expansion requires independent review.
+
+## Bounded follow-up: position only
+
+The original broad prototype at 29245086f9c6093f07d09a9671d307ebddef2be0 passed exact output comparisons on all four host/corpus jobs (52488173027) but caused material x64 100k opening slowdown: ordinary 0.9138x [0.9028,0.9249] and prepare 0.9318x [0.9162,0.9477]. It is rejected. The follow-up restores both resident and disk first_mainline_occurrence functions verbatim from the released baseline; only position ReplayState traversal uses the wrapper. No probe method remains in production QueryBoard. Repeat the same whole workload with raw CPU/RSS and exact output. If a material regression remains, reject and stop.

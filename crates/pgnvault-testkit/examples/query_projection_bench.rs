@@ -23,7 +23,10 @@ fn report<T: Debug>(label: &str, elapsed: u128, value: &T) {
     for byte in bytes.bytes() {
         digest = (digest ^ u64::from(byte)).wrapping_mul(0x100000001b3);
     }
-    println!("{label}\t{elapsed}\t{digest:016x}\t{}\t{bytes}", bytes.len());
+    println!(
+        "{label}\t{elapsed}\t{digest:016x}\t{}\t{bytes}",
+        bytes.len()
+    );
 }
 
 fn target(sans: &[&str]) -> ExactPosition {
@@ -62,12 +65,20 @@ fn main() {
         report("position-count", t.elapsed().as_nanos(), &count);
         let t = Instant::now();
         let page = s.page(&q, &req, Cancellation::default())?;
-        report("position-page", t.elapsed().as_nanos(), &(page.ids, page.exact_total));
+        report(
+            "position-page",
+            t.elapsed().as_nanos(),
+            &(page.ids, page.exact_total),
+        );
         let t = Instant::now();
         let st = s.opening_statistics(&q_all, &target)?;
         let rows = s.opening_rows(&q_all, &target, &req)?;
         let count = s.opening_count(&q_all, &target)?;
-        report("opening-ordinary", t.elapsed().as_nanos(), &(st, rows.rows, count));
+        report(
+            "opening-ordinary",
+            t.elapsed().as_nanos(),
+            &(st, rows.rows, count),
+        );
         let t = Instant::now();
         let prep = s.prepare_opening(&q_all, &target, OpeningPreparationLimits::default())?;
         let prep_ns = t.elapsed().as_nanos();
@@ -80,7 +91,11 @@ fn main() {
         report("opening-prepared-query", query_ns, &(st, rows.rows, count));
         let t = Instant::now();
         let page = s.page(&q_meta, &req, Cancellation::default())?;
-        report("metadata-guard", t.elapsed().as_nanos(), &(page.ids, page.exact_total));
+        report(
+            "metadata-guard",
+            t.elapsed().as_nanos(),
+            &(page.ids, page.exact_total),
+        );
         Ok(())
     })
     .unwrap();

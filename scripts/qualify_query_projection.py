@@ -32,6 +32,7 @@ for block in range(6):
             candidate=os.environ["GITHUB_SHA"], corpus_sha=os.environ["BENCH_CORPUS_SHA256"],
             identity=identity, raw=rows), indent=2))
         print(arm, block, lanes, flush=True)
+        print("resources", arm, block, wall, user, system, rss, flush=True)
 def interval(vals):
     m=statistics.mean(vals)
     h=2.5705818356*statistics.stdev(vals)/math.sqrt(len(vals))
