@@ -4,8 +4,9 @@ use std::io::{self, Write};
 
 use gigachess::{Board, Variant};
 
-use crate::lex::{LexEvent, lex_record, lex_record_with_dialect};
-use crate::policy::{GameTermination, LexMode, NagPolicy, ParseMode, RecordId, VariantMode};
+use crate::lex::{LexEvent, lex_record_for_canonical};
+use crate::native_writer::canonical_comment_is_semicolon;
+use crate::policy::{GameTermination, NagPolicy, ParseMode, RecordId, VariantMode};
 use crate::publisher::PublisherDialect;
 use crate::replay::ReplayConfig;
 use crate::san::resolve_san_with_castling_notation;
@@ -193,24 +194,13 @@ impl CanonicalWriter {
         dialect: Option<&PublisherDialect>,
         out: &mut W,
     ) -> io::Result<()> {
-        let lexed = if let Some(dialect) = dialect {
-            lex_record_with_dialect(
-                record_bytes,
-                base_offset,
-                Some(record_id),
-                LexMode::Normalized,
-                &replay_config.parse_options,
-                dialect,
-            )
-        } else {
-            lex_record(
-                record_bytes,
-                base_offset,
-                Some(record_id),
-                LexMode::Normalized,
-                &replay_config.parse_options,
-            )
-        }
+        let lexed = lex_record_for_canonical(
+            record_bytes,
+            base_offset,
+            Some(record_id),
+            &replay_config.parse_options,
+            dialect,
+        )
         .map_err(|_| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -293,22 +283,33 @@ impl CanonicalWriter {
 
         // Build movetext tokens before writing to `out` so failures never emit partial records
         let mut tokens: Vec<String> = Vec::new();
-        let mut stack: Vec<(Board, Board, bool)> = vec![(start_board, start_board, true)];
+        // Each branch tracks whether an explicit move indicator precedes an
+        // attachment. Emit the canonical indicator before its first comment,
+        // rather than accidentally moving that comment onto the prior move.
+        let mut stack = vec![(start_board, start_board, true, false, false)];
         let mut result_marker: Option<GameTermination> = None;
 
         for ev in &lexed.events {
             match ev {
-                LexEvent::Tag { .. } | LexEvent::MoveNumber { .. } => {}
+                LexEvent::Tag { .. } => {}
+                LexEvent::MoveNumber { .. } => {
+                    stack.last_mut().unwrap().3 = true;
+                }
                 LexEvent::San { text, .. } => {
-                    let (board, pre, need_black_num) = stack.last_mut().unwrap();
+                    let (board, pre, need_black_num, pending_indicator, emitted_indicator) =
+                        stack.last_mut().unwrap();
                     let turn = board.turn();
                     let fullmove = board.fullmove_number();
-                    if turn == gigachess::Color::White {
-                        tokens.push(format!("{fullmove}."));
-                    } else if *need_black_num {
-                        tokens.push(format!("{fullmove}..."));
+                    if !*emitted_indicator {
+                        if turn == gigachess::Color::White {
+                            tokens.push(format!("{fullmove}."));
+                        } else if *need_black_num {
+                            tokens.push(format!("{fullmove}..."));
+                        }
                     }
                     *need_black_num = false;
+                    *pending_indicator = false;
+                    *emitted_indicator = false;
 
                     match resolve_san_with_castling_notation(
                         board,
@@ -354,27 +355,37 @@ impl CanonicalWriter {
                     tokens.push(format!("${code}"));
                 }
                 LexEvent::Comment { text, .. } => {
-                    if text.contains('}') {
-                        return Err(io::Error::new(
-                            io::ErrorKind::InvalidData,
-                            "comment contains unrepresentable `}` delimiter",
-                        ));
+                    let semicolon = canonical_comment_is_semicolon(text)
+                        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+                    let (board, _, need_black, pending, emitted) = stack.last_mut().unwrap();
+                    if *pending && !*emitted {
+                        let fullmove = board.fullmove_number();
+                        if board.turn() == gigachess::Color::White {
+                            tokens.push(format!("{fullmove}."));
+                        } else {
+                            tokens.push(format!("{fullmove}..."));
+                        }
+                        *emitted = true;
                     }
-                    tokens.push(format!("{{{text}}}"));
-                    if let Some((_, _, need_black)) = stack.last_mut() {
+                    tokens.push(if semicolon {
+                        format!(";{text}")
+                    } else {
+                        format!("{{{text}}}")
+                    });
+                    if !*pending {
                         *need_black = true;
                     }
                 }
                 LexEvent::RavStart { .. } => {
                     let fork = stack.last().unwrap().1;
-                    stack.push((fork, fork, true));
+                    stack.push((fork, fork, true, false, false));
                     tokens.push("(".into());
                 }
                 LexEvent::RavEnd { .. } => {
                     if stack.len() > 1 {
                         stack.pop();
                     }
-                    if let Some((_, _, need_black)) = stack.last_mut() {
+                    if let Some((_, _, need_black, _, _)) = stack.last_mut() {
                         *need_black = true;
                     }
                     tokens.push(")".into());
@@ -412,8 +423,16 @@ impl CanonicalWriter {
                 out.write_all(tok.as_bytes())?;
                 col += 1 + tok.len();
             }
+            // Only lexed semicolon comments begin with this delimiter; their
+            // body must never consume the following move, RAV close or result.
+            if tok.starts_with(';') {
+                out.write_all(nl.as_bytes())?;
+                col = 0;
+            }
         }
-        out.write_all(nl.as_bytes())?;
+        if col != 0 || tokens.is_empty() {
+            out.write_all(nl.as_bytes())?;
+        }
         Ok(())
     }
 

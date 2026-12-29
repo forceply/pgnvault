@@ -782,3 +782,313 @@ fn default_strict_specialized_replay_matches_policy_path() {
         }
     }
 }
+
+#[test]
+fn semicolon_closing_braces_preserve_full_attachment_tree_and_framing() {
+    use pgnvault_core::writer::{CanonicalWriter, LineEnding};
+    use pgnvault_driver::{write_pgn_header, write_pgn_movetext};
+    let input = concat!(
+        "[Event \"Annotations\"]\n[Result \"*\"]\n\n",
+        "; root } { [%eval 0.2] \n1. ; white before }\n",
+        "e4 $14 ; white after } including ( ) 1-0\n",
+        "( ; variation initial }\n1. ; alt before }\n",
+        "d4 d5 (1... ; nested before }\nNf6 ; nested after }\n)",
+        " ; alternative final }\n) 1... ; black before }\n",
+        "e5 ; last }\n*\n"
+    );
+    let cancel = Cancel::default();
+    let cfg = PgnInterchangeConfig::strict_canonical_interchange();
+    let expected = parse_plybyte_strict(input).unwrap().remove(0);
+    assert_eq!(expected.line.initial_comments, [" root } { [%eval 0.2] "]);
+    assert_eq!(
+        expected.line.moves[0].annotation.before,
+        [" white before }"]
+    );
+    assert_eq!(
+        expected.line.moves[0].annotation.after,
+        [" white after } including ( ) 1-0"]
+    );
+    assert_eq!(
+        expected.line.moves[1].annotation.before,
+        [" black before }"]
+    );
+    let alt = &expected.line.moves[0].alternatives[0];
+    assert_eq!(alt.initial_comments, [" variation initial }"]);
+    assert_eq!(alt.moves[0].annotation.before, [" alt before }"]);
+    assert_eq!(alt.moves[1].annotation.after, [" alternative final }"]);
+    assert_eq!(
+        alt.moves[1].alternatives[0].moves[0].annotation.after,
+        [" nested after }"]
+    );
+    for line_ending in [LineEnding::Lf, LineEnding::CrLf] {
+        for max_line_width in [1, 20, 80, 1024] {
+            let w = CanonicalWriterConfig {
+                line_ending,
+                max_line_width,
+                ..Default::default()
+            };
+            let mut out = Vec::new();
+            write_pgn_game(
+                &expected,
+                &mut out,
+                &w,
+                NullMovePolicy::AllowAnalysis,
+                &cancel,
+            )
+            .unwrap();
+            let output = std::str::from_utf8(&out).unwrap();
+            assert!(
+                output.contains(&format!("; last }}{}*", line_ending.as_str())),
+                "{output}"
+            );
+            assert_eq!(
+                parse_plybyte_strict(output).unwrap(),
+                vec![expected.clone()]
+            );
+            for chunk in 1..=17 {
+                let mut records = Vec::new();
+                read_pgn_games(
+                    ChunkedReader {
+                        data: &out,
+                        pos: 0,
+                        chunk,
+                    },
+                    &cfg,
+                    &cancel,
+                    |g| {
+                        records.push(g);
+                        Ok(())
+                    },
+                )
+                .unwrap();
+                assert_eq!(
+                    records,
+                    vec![expected.clone()],
+                    "chunk={chunk}, width={max_line_width}"
+                );
+            }
+            let source = CanonicalWriter::new(w)
+                .format_record_bytes(
+                    input.as_bytes(),
+                    0,
+                    pgnvault_core::RecordId(0),
+                    &ReplayConfig::interchange(),
+                )
+                .unwrap();
+            assert_eq!(
+                parse_plybyte_strict(std::str::from_utf8(&source).unwrap()).unwrap(),
+                vec![expected.clone()]
+            );
+            let mut header = Vec::new();
+            write_pgn_header(&expected.header, &expected.start, &mut header, &w, &cancel).unwrap();
+            assert!(out.starts_with(&header));
+            let mut body = Vec::new();
+            write_pgn_movetext(
+                &expected,
+                &mut body,
+                &w,
+                NullMovePolicy::AllowAnalysis,
+                false,
+                &cancel,
+            )
+            .unwrap();
+            assert!(body.ends_with(line_ending.as_str().as_bytes()));
+            header.extend(body);
+            header.extend(b"*");
+            assert_eq!(
+                parse_plybyte_strict(std::str::from_utf8(&header).unwrap()).unwrap(),
+                vec![expected.clone()]
+            );
+        }
+    }
+}
+
+#[test]
+fn header_only_checked_roundtrip_and_failure_atomicity() {
+    use pgnvault_core::CastlingNotation;
+    use pgnvault_core::writer::LineEnding;
+    use pgnvault_driver::{write_pgn_header, write_pgn_movetext};
+    let fen = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1";
+    let body = "1.Ra8+ ;literal 0-0 {comment}\n1-0";
+    let input = format!(
+        "[SetUp \"1\"]\n[FEN \"{fen}\"]\n[White \"Åsa\\\\\\\"\"]\n[Custom \"path\\\\name\"]\n[Result \"1-0\"]\n\n{body}"
+    );
+    let cancel = Cancel::default();
+    let game = parse_plybyte_strict(&input).unwrap().remove(0);
+    let bare = pgnvault_driver::read_movetext_game_with_dialect_and_castling_notation(
+        body.as_bytes(),
+        &game.start.board().unwrap(),
+        &PgnInterchangeConfig::strict_canonical_interchange(),
+        &pgnvault_core::PublisherDialect::default(),
+        CastlingNotation::Strict,
+        &cancel,
+    )
+    .unwrap();
+    assert_eq!(bare.line, game.line);
+    for line_ending in [LineEnding::Lf, LineEnding::CrLf] {
+        let w = CanonicalWriterConfig {
+            line_ending,
+            ..Default::default()
+        };
+        let mut header = Vec::new();
+        write_pgn_header(&game.header, &game.start, &mut header, &w, &cancel).unwrap();
+        assert!(header.ends_with(format!("{0}{0}", line_ending.as_str()).as_bytes()));
+        assert!(!header.windows(3).any(|w| w == b"Ra8"));
+        let mut full = Vec::new();
+        write_pgn_game(&game, &mut full, &w, NullMovePolicy::AllowAnalysis, &cancel).unwrap();
+        assert!(full.starts_with(&header));
+        assert_eq!(
+            parse_plybyte_strict(std::str::from_utf8(&full).unwrap()).unwrap(),
+            vec![game.clone()]
+        );
+        header.extend_from_slice(body.as_bytes());
+        assert_eq!(
+            parse_plybyte_strict(std::str::from_utf8(&header).unwrap()).unwrap(),
+            vec![game.clone()]
+        );
+    }
+    let w = CanonicalWriterConfig::default();
+    let mut not_body = game.clone();
+    not_body.header.mainline_plies = 999;
+    assert!(write_pgn_header(&not_body.header, &not_body.start, Vec::new(), &w, &cancel).is_ok());
+    assert!(
+        write_pgn_game(
+            &not_body,
+            Vec::new(),
+            &w,
+            NullMovePolicy::AllowAnalysis,
+            &cancel
+        )
+        .is_err()
+    );
+    for bad in ["multi }\nline", "closing }\r", "nul }\0", "ordinary\0nul"] {
+        let mut invalid = game.clone();
+        invalid.line.initial_comments.push(bad.into());
+        let mut out = b"unchanged".to_vec();
+        assert!(
+            write_pgn_game(
+                &invalid,
+                &mut out,
+                &w,
+                NullMovePolicy::AllowAnalysis,
+                &cancel
+            )
+            .is_err()
+        );
+        assert_eq!(out, b"unchanged");
+        assert!(
+            write_pgn_movetext(
+                &invalid,
+                &mut out,
+                &w,
+                NullMovePolicy::AllowAnalysis,
+                true,
+                &cancel
+            )
+            .is_err()
+        );
+        assert_eq!(out, b"unchanged");
+    }
+    let mut invalid_headers = vec![];
+    let mut h = game.header.clone();
+    h.white.id = Some(chessdb::record::EntityId(9));
+    invalid_headers.push(h);
+    for start in [
+        Start::Fen {
+            fen: "invalid FEN".into(),
+            chess960: false,
+        },
+        Start::Board96(vec![0; 95]),
+    ] {
+        let mut out = b"unchanged".to_vec();
+        assert!(write_pgn_header(&game.header, &start, &mut out, &w, &cancel).is_err());
+        assert_eq!(out, b"unchanged");
+    }
+
+    let mut h = game.header.clone();
+    h.tags.insert("Bad Tag".into(), "value".into());
+    invalid_headers.push(h);
+    let mut h = game.header.clone();
+    h.tags.insert("Result".into(), "*".into());
+    invalid_headers.push(h);
+    let mut h = game.header.clone();
+    h.tags.insert("Custom".into(), "break\nline".into());
+    invalid_headers.push(h);
+    let mut h = game.header.clone();
+    h.result = Fact::Value(Score::BothLost);
+    invalid_headers.push(h);
+    let mut h = game.header.clone();
+    h.white_elo = Fact::Value(0);
+    invalid_headers.push(h);
+    let mut h = game.header.clone();
+    h.date.month = Some(13);
+    invalid_headers.push(h);
+    for h in invalid_headers {
+        let mut out = b"unchanged".to_vec();
+        assert!(write_pgn_header(&h, &game.start, &mut out, &w, &cancel).is_err());
+        assert_eq!(out, b"unchanged");
+        let mut invalid = game.clone();
+        invalid.header = h;
+        assert!(
+            write_pgn_game(
+                &invalid,
+                &mut out,
+                &w,
+                NullMovePolicy::AllowAnalysis,
+                &cancel
+            )
+            .is_err()
+        );
+        assert_eq!(out, b"unchanged");
+    }
+    let stopped = Cancel::default();
+    stopped.cancel();
+    let mut out = b"unchanged".to_vec();
+    assert!(matches!(
+        write_pgn_header(&game.header, &game.start, &mut out, &w, &stopped),
+        Err(Error::Cancelled)
+    ));
+    assert_eq!(out, b"unchanged");
+}
+
+#[test]
+fn durable_single_line_braced_semicolon_comments_remain_exact() {
+    let dir = std::env::temp_dir().join(format!("pgnvault-semicolon-dur-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let pgn_path = dir.join("base.pgn");
+    std::fs::write(&pgn_path, "[Result \"*\"]\n\n1. e4 *\n").unwrap();
+    let ingest = DriverIngestConfig {
+        replay: ReplayConfig::interchange(),
+        ..Default::default()
+    };
+    let db = PgnDatabase::open_path(&pgn_path, ingest.clone()).unwrap();
+    let cancel = Cancel::default();
+    let mut game = parse_plybyte_strict("[Event \"Semicolon\"]\n[Result \"*\"]\n\n; root }\n1. ; before }\ne4 ; after }\n(1. d4 ; alt }\n) e5 *").unwrap().remove(0);
+    game.header.result = Fact::Value(Score::Unfinished);
+    let snap = db.snapshot();
+    let receipt = db
+        .commit_batch(snap, vec![Mutation::Insert(game.clone())], &cancel)
+        .unwrap();
+    let reopened = PgnDatabase::open_path(&pgn_path, ingest).unwrap();
+    assert_eq!(reopened.snapshot(), receipt.snapshot);
+    let loaded = reopened
+        .read(&cancel, |s| {
+            let mut scratch = ();
+            s.read_record(chessdb::GameId(1), &mut scratch)
+        })
+        .unwrap();
+    assert_eq!(loaded.record.game.line, game.line);
+    let mut malformed = game;
+    malformed
+        .line
+        .initial_comments
+        .push("unrepresentable }\nsecond line".into());
+    assert!(
+        reopened
+            .commit_batch(receipt.snapshot, vec![Mutation::Insert(malformed)], &cancel)
+            .is_err()
+    );
+    assert_eq!(reopened.snapshot(), receipt.snapshot);
+    let _ = std::fs::remove_dir_all(&dir);
+}

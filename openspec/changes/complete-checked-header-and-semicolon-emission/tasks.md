@@ -1,0 +1,4 @@
+- [x] Share checked complete/header-only canonical tag emission; independently validate custom header names and invalid fields.
+- [x] Share lossless logical delimiter selection across canonical source, Game/movetext and durable writer; preserve existing public brace validator and exact attachments.
+- [ ] Strict cross-platform CI, independent parser/roundtrip and paired performance guard.
+- [ ] Owner approval, package rehearsal and publication; separate dependency convergence and downstream repin after registry verification.

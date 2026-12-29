@@ -5,8 +5,8 @@
 //! variations, initial and post-move comments, NAGs, and termination marker) using
 //! `gigachess =0.6.0` canonical SAN and `CanonicalWriterConfig` formatting.
 //!
-//! Unrepresentable content (illegal moves, invalid FEN, NUL/CR/LF in tags, `}` or NUL
-//! in brace comments, NAG > 255, ambiguous before-move comment placement, or non-PGN
+//! Unrepresentable content (illegal moves, invalid FEN, NUL/CR/LF in tags, multiline `}` or NUL
+//! in comments, NAG > 255, ambiguous before-move comment placement, or non-PGN
 //! `RecordAttributes`) is rejected explicitly with a typed `Error`; nothing is silently
 //! dropped or degraded.
 
@@ -87,21 +87,8 @@ pub(crate) fn escape_pgn_tag_value(val: &str) -> Result<String, Error> {
     Ok(out)
 }
 
-fn validate_comment_text(text: &str) -> Result<String, Error> {
-    if text.bytes().any(|b| b == 0) {
-        return Err(Error::Invalid("PGN comment contains NUL byte".into()));
-    }
-    if text.contains('}') {
-        return Err(Error::Invalid(
-            "PGN brace comment contains unrepresentable `}` delimiter".into(),
-        ));
-    }
-    if text.contains("\r\n") {
-        return Err(Error::Invalid(
-            "PGN brace comment contains CRLF which normalizes to LF on reopen; normalize to LF before committing".into(),
-        ));
-    }
-    Ok(text.to_owned())
+fn validate_comment_text(text: &str) -> Result<(), Error> {
+    pgnvault_core::validate_canonical_pgn_comment(text).map_err(|e| Error::Invalid(e.to_string()))
 }
 
 fn validate_attributes_representable(game: &Game, attrs: &RecordAttributes) -> Result<(), Error> {
@@ -175,14 +162,14 @@ fn validate_line_recursive(
         return Err(Error::ResourceLimit);
     }
     for c in &line.initial_comments {
-        let _ = validate_comment_text(c)?;
+        validate_comment_text(c)?;
         if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
             return Err(Error::ResourceLimit);
         }
     }
     for (idx, node) in line.moves.iter().enumerate() {
         for c in &node.annotation.before {
-            let _ = validate_comment_text(c)?;
+            validate_comment_text(c)?;
             if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
                 return Err(Error::ResourceLimit);
             }
@@ -192,7 +179,7 @@ fn validate_line_recursive(
             return Err(Error::ResourceLimit);
         }
         for c in &node.annotation.after {
-            let _ = validate_comment_text(c)?;
+            validate_comment_text(c)?;
             if c.len() > budget.max_comment_bytes || c.len() > budget.max_working_memory_bytes {
                 return Err(Error::ResourceLimit);
             }

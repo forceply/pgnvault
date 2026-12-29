@@ -137,7 +137,7 @@ pub fn lex_record(
     mode: LexMode,
     options: &ParseOptions,
 ) -> Result<LexedRecord, Vec<Diagnostic>> {
-    lex_record_impl::<false>(record_bytes, base_offset, record_id, mode, options, None)
+    lex_record_impl::<false, false>(record_bytes, base_offset, record_id, mode, options, None)
 }
 
 /// Lex using an explicit publisher annotation policy, without changing original spans.
@@ -149,7 +149,7 @@ pub fn lex_record_with_dialect(
     options: &ParseOptions,
     dialect: &PublisherDialect,
 ) -> Result<LexedRecord, Vec<Diagnostic>> {
-    lex_record_impl::<true>(
+    lex_record_impl::<true, false>(
         record_bytes,
         base_offset,
         record_id,
@@ -158,7 +158,37 @@ pub fn lex_record_with_dialect(
         Some(dialect),
     )
 }
-fn lex_record_impl<const DIALECT: bool>(
+// Canonical source export needs move indicators to preserve before-move
+// attachment. Keep this internal mode separate from public Normalized/Raw
+// event contracts. Indicator spelling is not needed by canonical formatting.
+pub(crate) fn lex_record_for_canonical(
+    record_bytes: &[u8],
+    base_offset: u64,
+    record_id: Option<RecordId>,
+    options: &ParseOptions,
+    dialect: Option<&PublisherDialect>,
+) -> Result<LexedRecord, Vec<Diagnostic>> {
+    if dialect.is_some() {
+        lex_record_impl::<true, true>(
+            record_bytes,
+            base_offset,
+            record_id,
+            LexMode::Normalized,
+            options,
+            dialect,
+        )
+    } else {
+        lex_record_impl::<false, true>(
+            record_bytes,
+            base_offset,
+            record_id,
+            LexMode::Normalized,
+            options,
+            None,
+        )
+    }
+}
+fn lex_record_impl<const DIALECT: bool, const KEEP_INDICATORS: bool>(
     record_bytes: &[u8],
     base_offset: u64,
     record_id: Option<RecordId>,
@@ -176,6 +206,7 @@ fn lex_record_impl<const DIALECT: bool>(
     let mut rav_depth = 0usize;
     let mut move_count = 0usize;
     let mut publisher_bytes = 0usize;
+    let mut pending_canonical_indicator = None;
 
     while pos < total {
         if let Some(ref cancel) = options.cancel
@@ -487,6 +518,12 @@ fn lex_record_impl<const DIALECT: bool>(
                 LexMode::Raw => decoded,
                 LexMode::Normalized => normalize_crlf(&decoded),
             };
+            if KEEP_INDICATORS && let Some(span) = pending_canonical_indicator.take() {
+                events.push(LexEvent::MoveNumber {
+                    text: String::new(),
+                    span,
+                });
+            }
             events.push(LexEvent::Comment {
                 style: CommentStyle::Brace,
                 text,
@@ -563,6 +600,12 @@ fn lex_record_impl<const DIALECT: bool>(
             };
             had_error |= c_err;
 
+            if KEEP_INDICATORS && let Some(span) = pending_canonical_indicator.take() {
+                events.push(LexEvent::MoveNumber {
+                    text: String::new(),
+                    span,
+                });
+            }
             events.push(LexEvent::Comment {
                 style: CommentStyle::Semicolon,
                 text,
@@ -587,6 +630,9 @@ fn lex_record_impl<const DIALECT: bool>(
                 });
                 return Err(diagnostics);
             }
+            if KEEP_INDICATORS {
+                pending_canonical_indicator = None;
+            }
             events.push(LexEvent::RavStart {
                 span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64 + 1),
             });
@@ -609,6 +655,9 @@ fn lex_record_impl<const DIALECT: bool>(
             } else {
                 rav_depth -= 1;
             }
+            if KEEP_INDICATORS {
+                pending_canonical_indicator = None;
+            }
             events.push(LexEvent::RavEnd {
                 span: ByteSpan::new(base_offset + pos as u64, base_offset + pos as u64 + 1),
             });
@@ -630,6 +679,11 @@ fn lex_record_impl<const DIALECT: bool>(
                     text,
                     span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
                 });
+            } else if KEEP_INDICATORS {
+                pending_canonical_indicator = Some(ByteSpan::new(
+                    base_offset + start as u64,
+                    base_offset + pos as u64,
+                ));
             }
             continue;
         }
@@ -751,6 +805,11 @@ fn lex_record_impl<const DIALECT: bool>(
                     text: tok,
                     span: ByteSpan::new(base_offset + start as u64, base_offset + pos as u64),
                 });
+            } else if KEEP_INDICATORS {
+                pending_canonical_indicator = Some(ByteSpan::new(
+                    base_offset + start as u64,
+                    base_offset + pos as u64,
+                ));
             }
             continue;
         }
@@ -798,6 +857,15 @@ fn lex_record_impl<const DIALECT: bool>(
                 });
                 return Err(diagnostics);
             }
+            if KEEP_INDICATORS
+                && matches!(mark, PublisherAnnotation::Raw)
+                && let Some(span) = pending_canonical_indicator.take()
+            {
+                events.push(LexEvent::MoveNumber {
+                    text: String::new(),
+                    span,
+                });
+            }
             events.push(match mark {
                 PublisherAnnotation::Nag(code) => LexEvent::Nag {
                     code,
@@ -811,6 +879,9 @@ fn lex_record_impl<const DIALECT: bool>(
                 },
             });
             continue;
+        }
+        if KEEP_INDICATORS {
+            pending_canonical_indicator = None;
         }
         move_count += 1;
         if move_count > options.budget.max_moves_per_record {

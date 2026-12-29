@@ -485,6 +485,10 @@ fn special_tags_chess960_figurines_and_malformed_canonical_rejections() {
         pgnvault_core::validate_canonical_comment("has } brace"),
         Err(NativeEmissionError::InvalidCanonical(_))
     ));
+    assert!(pgnvault_core::validate_canonical_pgn_comment("has } brace").is_ok());
+    assert!(pgnvault_core::validate_canonical_pgn_comment("has }\nnewline").is_err());
+    assert!(pgnvault_core::validate_canonical_pgn_comment("has }\r").is_err());
+    assert!(pgnvault_core::validate_canonical_pgn_comment("has }\0nul").is_err());
     assert!(matches!(
         pgnvault_core::validate_canonical_comment("has\r\ncrlf"),
         Err(NativeEmissionError::InvalidCanonical(_))

@@ -1,0 +1,3 @@
+# Checked header-only emission and lossless canonical semicolon comments
+
+A legal PGN semicolon comment may contain a literal closing brace, but the 0.4.0 shared Game, core source canonical and durable writers reject it. Consumers also need to reconstruct checked canonical tags while retaining independently validated original movetext bytes, without synthesizing a dummy game. Own both contracts in PgnVault per ForcePly ADR-001. Preserve existing valid canonical bytes except actual attachment correction, explicit loss rejection for impossible multiline bodies, and no dependency or physical-format changes.

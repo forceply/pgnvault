@@ -2573,7 +2573,7 @@ pub use interchange::{
     read_pgn_games_bytes_with_castling_notation, read_pgn_games_bytes_with_dialect,
     read_pgn_games_bytes_with_dialect_and_castling_notation, read_pgn_games_with_castling_notation,
     read_pgn_games_with_dialect, read_pgn_games_with_dialect_and_castling_notation, write_pgn_game,
-    write_pgn_movetext,
+    write_pgn_header, write_pgn_movetext,
 };
 
 pub use disk_index::{

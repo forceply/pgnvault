@@ -15,7 +15,9 @@ use chessdb::metadata::{Fact, PartialDate, Score};
 use chessdb::record::{Annotation, Cancel, Entity, Error, Game, Header, Line, Node, Start};
 use gigachess::{Board, Color, Move, Variant};
 use pgnvault_core::lex::CommentStyle;
-use pgnvault_core::native_writer::{CanonicalMovetextEmitter, push_canonical_tag_bytes};
+use pgnvault_core::native_writer::{
+    CanonicalMovetextEmitter, push_canonical_tag_bytes, validate_canonical_tag_name,
+};
 use pgnvault_core::policy::{
     CancelToken, CastlingNotation, DiagnosticKind, DuplicateTagPolicy, GameTermination,
     MoveIndicatorPolicy, NagPolicy, NullMovePolicy, ParseMode, RecordId, RecordStatus,
@@ -946,9 +948,7 @@ fn emit_line(
         return Err(Error::Invalid("PGN variation depth exceeds limit".into()));
     }
     for c in &line.initial_comments {
-        if c.contains('}') {
-            return Err(Error::Unsupported("PGN comment contains closing brace"));
-        }
+        cancel.check()?;
         em.push_comment(c)
             .map_err(|e| Error::Invalid(e.to_string()))?;
     }
@@ -964,9 +964,7 @@ fn emit_line(
         }
         need_black = false;
         for c in &node.annotation.before {
-            if c.contains('}') {
-                return Err(Error::Unsupported("PGN comment contains closing brace"));
-            }
+            cancel.check()?;
             em.push_comment(c)
                 .map_err(|e| Error::Invalid(e.to_string()))?;
         }
@@ -993,9 +991,7 @@ fn emit_line(
             em.push_nag(nag);
         }
         for c in &node.annotation.after {
-            if c.contains('}') {
-                return Err(Error::Unsupported("PGN comment contains closing brace"));
-            }
+            cancel.check()?;
             em.push_comment(c)
                 .map_err(|e| Error::Invalid(e.to_string()))?;
             need_black = true;
@@ -1023,7 +1019,8 @@ fn emit_line(
 
 /// Write just the canonical movetext of a shared game. Uses the same checked
 /// native emitter as complete document export. When `include_result` is false,
-/// no result marker or trailing whitespace is emitted.
+/// no result marker is emitted; a final semicolon comment still ends with a mandatory
+/// configured line ending, so appended tokens cannot become part of that comment.
 pub fn write_pgn_movetext<W: Write>(
     game: &Game,
     mut out: W,
@@ -1079,7 +1076,7 @@ pub fn write_pgn_movetext<W: Write>(
 /// Writes an additional configured line ending after the termination line, so successive
 /// calls form a PGN collection with a blank line between records.
 /// Rejects unrepresentable values (entity IDs, reserved tag collisions, `0`/`Undecodable` ratings,
-/// `BothLost`, comments containing `}`, illegal moves, empty variations) explicitly.
+/// `BothLost`, unrepresentable multiline closing-brace comments, illegal moves, empty variations) explicitly.
 pub fn write_pgn_game<W: Write>(
     game: &Game,
     mut out: W,
@@ -1092,6 +1089,52 @@ pub fn write_pgn_game<W: Write>(
     if h.mainline_plies as usize != game.line.moves.len() {
         return Err(Error::Invalid("header ply count mismatch".into()));
     }
+    let (mut buf, start_board, res_str) = canonical_header(h, &game.start, config)?;
+    let nl = config.line_ending.as_str().as_bytes();
+    let mut em = CanonicalMovetextEmitter::new(&mut buf, *config);
+    emit_line(
+        &game.line,
+        start_board,
+        &mut em,
+        config.nag_policy,
+        null_move_policy,
+        cancel,
+        0,
+    )?;
+    em.finish(res_str);
+    // A complete PGN game ends with a blank separator line. Readers such
+    // as python-chess use blank lines to delimit games in a stream. Keep
+    // this document-level contract here, not in downstream format drivers.
+    buf.extend_from_slice(nl);
+
+    cancel.check()?;
+    out.write_all(&buf).map_err(|e| Error::Io(e.to_string()))
+}
+
+/// Write only a checked canonical PGN header and its blank separator, with no
+/// synthetic moves, termination token or body. The header and start use the
+/// same validation and representation as `write_pgn_game`. `mainline_plies`
+/// cannot be checked without a body; callers must independently validate any
+/// original movetext, including its start and result, before appending it.
+/// Validation (and preflight cancellation) completes before writing to the sink.
+pub fn write_pgn_header<W: Write>(
+    header: &Header,
+    start: &Start,
+    mut out: W,
+    config: &CanonicalWriterConfig,
+    cancel: &Cancel,
+) -> Result<(), Error> {
+    cancel.check()?;
+    let (buf, _, _) = canonical_header(header, start, config)?;
+    cancel.check()?;
+    out.write_all(&buf).map_err(|e| Error::Io(e.to_string()))
+}
+
+fn canonical_header(
+    h: &Header,
+    start: &Start,
+    config: &CanonicalWriterConfig,
+) -> Result<(Vec<u8>, Board, &'static str), Error> {
     let res_str = match h.result {
         Fact::Value(Score::WhiteWin) => "1-0",
         Fact::Value(Score::BlackWin) => "0-1",
@@ -1134,7 +1177,13 @@ pub fn write_pgn_game<W: Write>(
         }
     }
 
-    let start_board = game.start.board()?;
+    if h.date.year > 9999
+        || h.date.month.is_some_and(|m| !(1..=12).contains(&m))
+        || h.date.day.is_some_and(|d| !(1..=31).contains(&d))
+    {
+        return Err(Error::Invalid("invalid PGN date component".into()));
+    }
+    let start_board = start.board()?;
     let mut all_tags: Vec<(String, String)> = Vec::with_capacity(12 + extra_tags.len());
     for (k, v) in [
         ("Event", h.event.name.clone()),
@@ -1170,7 +1219,7 @@ pub fn write_pgn_game<W: Write>(
             all_tags.push((k.into(), val));
         }
     }
-    if game.start != Start::Standard {
+    if *start != Start::Standard {
         all_tags.push(("SetUp".into(), "1".into()));
         all_tags.push(("FEN".into(), start_board.to_fen()));
         if start_board.is_chess960() {
@@ -1178,6 +1227,7 @@ pub fn write_pgn_game<W: Write>(
         }
     }
     for (k, v) in std::mem::take(&mut extra_tags) {
+        validate_canonical_tag_name(&k).map_err(|e| Error::Invalid(e.to_string()))?;
         all_tags.push((k, v));
     }
 
@@ -1191,21 +1241,5 @@ pub fn write_pgn_game<W: Write>(
     }
     buf.extend_from_slice(nl);
 
-    let mut em = CanonicalMovetextEmitter::new(&mut buf, *config);
-    emit_line(
-        &game.line,
-        start_board,
-        &mut em,
-        config.nag_policy,
-        null_move_policy,
-        cancel,
-        0,
-    )?;
-    em.finish(res_str);
-    // A complete PGN game ends with a blank separator line. Readers such
-    // as python-chess use blank lines to delimit games in a stream. Keep
-    // this document-level contract here, not in downstream format drivers.
-    buf.extend_from_slice(nl);
-
-    out.write_all(&buf).map_err(|e| Error::Io(e.to_string()))
+    Ok((buf, start_board, res_str))
 }

@@ -1,0 +1,87 @@
+name: Paired canonical header/comment writer guard
+on:
+  push:
+    branches: [feat/checked-header-and-semicolon-emission]
+    paths: ['crates/pgnvault-core/**', 'crates/pgnvault-driver/**', 'crates/pgnvault-testkit/examples/header_comment_writer_guard.rs', '.github/workflows/header-comment-writer-guard.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      BASE: 9e63e018fe5be55bae7132c815b9a9462a278155
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Verify admitted public Lichess January 2013 source and exact prefix
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/base" "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/source.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $RUNNER_TEMP/source.zst" | sha256sum -c -
+          python3 - "$RUNNER_TEMP/source.zst" "$RUNNER_TEMP/source.pgn" <<'PY'
+          import hashlib,subprocess,sys
+          p=subprocess.Popen(['zstd','-dc',sys.argv[1]],stdout=subprocess.PIPE); buf=[]; n=0; h=hashlib.sha256()
+          with open(sys.argv[2],'wb') as f:
+              for line in p.stdout:
+                  if line.startswith(b'[Event ') and buf:
+                      n+=1; raw=b''.join(buf)
+                      if n<=100000: h.update(raw)
+                      if n<=10000: f.write(raw)
+                      buf=[]
+                  if not buf and not line.strip(): continue
+                  buf.append(line)
+              if buf:
+                  n+=1
+                  if n<=100000: h.update(b''.join(buf))
+          assert p.wait()==0 and n==121332 and h.hexdigest()=='ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a'
+          PY
+          sha256sum "$RUNNER_TEMP/source.pgn" > evidence/source.sha256
+      - name: Compile both exact arms with identical harness and dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE"
+          git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
+          cmp Cargo.lock "$RUNNER_TEMP/base/Cargo.lock"
+          cp crates/pgnvault-testkit/examples/header_comment_writer_guard.rs "$RUNNER_TEMP/base/crates/pgnvault-testkit/examples/"
+          cargo +1.97.1 build --release --locked -p pgnvault-testkit --example header_comment_writer_guard
+          cp target/release/examples/header_comment_writer_guard "$RUNNER_TEMP/bin/candidate"
+          cd "$RUNNER_TEMP/base"
+          cargo +1.97.1 build --release --locked -p pgnvault-testkit --example header_comment_writer_guard
+          cp target/release/examples/header_comment_writer_guard "$RUNNER_TEMP/bin/baseline"
+      - name: Run four counterbalanced paired process blocks, reconcile exact outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          { uname -a; lscpu; rustc +1.97.1 -Vv; git rev-parse HEAD; } > evidence/environment.txt
+          for block in 1 2 3 4; do
+            arms='baseline candidate'; if ((block % 2 == 0)); then arms='candidate baseline'; fi
+            for arm in $arms; do
+              p="$RUNNER_TEMP/$block-$arm"
+              /usr/bin/time -v -o "evidence/$block-$arm.resources" "$RUNNER_TEMP/bin/$arm" "$RUNNER_TEMP/source.pgn" "$p" 4 > "evidence/$block-$arm.csv"
+              for f in "$p-"*.pgn; do h=$(sha256sum "$f" | cut -d' ' -f1); printf '%s %s\n' "$h" "${f#$p-}"; done > "evidence/$block-$arm.sha256"
+              rm "$p-"*.pgn
+            done
+            diff "evidence/$block-baseline.sha256" "evidence/$block-candidate.sha256"
+          done
+          python3 scripts/audit-header-comment-writer.py evidence | tee evidence/summary.json
+          sha256sum evidence/*.csv evidence/*.sha256 evidence/summary.json > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: writer-guard-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error

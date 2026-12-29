@@ -514,21 +514,24 @@ fn step1_rejects_unrepresentable_records_explicitly_without_silent_drops() {
         Err(Error::Invalid(_))
     ));
 
-    // 2. Comment containing `}` delimiter
+    // 2. Multiline comment containing `}` cannot use either delimiter losslessly
     let mut bad_comment = base_valid();
-    bad_comment.line.initial_comments.push("bad } brace".into());
+    bad_comment
+        .line
+        .initial_comments
+        .push("bad } brace\nsecond line".into());
     assert!(matches!(
         db.commit_batch(snap, vec![Mutation::Insert(bad_comment)], &cancel),
         Err(Error::Invalid(_))
     ));
 
-    // 3. Before-move comment containing illegal `}` delimiter is rejected
+    // 3. Multiline before-move comment containing `}` is unrepresentable
     let e4 = legal_move(&Board::startpos(), "e2", "e4", None);
     let mut bad_before = base_valid();
     bad_before.line.moves.push(Node {
         word: e4.word(),
         annotation: Annotation {
-            before: vec!["bad } before-move".into()],
+            before: vec!["bad } before-move\nsecond line".into()],
             after: vec![],
             nags: vec![],
         },

@@ -41,7 +41,7 @@ pub use native_writer::{
     CanonicalMovetextEmitter, CheckedTagPolicy, ChessBaseTagWriter, FusedChessBaseSink,
     NativeEmissionBudget, NativeEmissionError, NativeOutputProfile, NativePgnWriter,
     TreeChessBaseSink, escape_chessbase_tag_into, push_canonical_tag_bytes,
-    validate_canonical_comment, validate_canonical_tag_name,
+    validate_canonical_comment, validate_canonical_pgn_comment, validate_canonical_tag_name,
 };
 pub use parallel::{
     ParallelConfig, ParallelExecutionPath, ParallelMode, find_speculative_game_splits,

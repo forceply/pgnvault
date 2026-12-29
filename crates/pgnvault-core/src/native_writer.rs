@@ -1469,6 +1469,34 @@ pub fn validate_canonical_comment(text: &str) -> Result<(), NativeEmissionError>
     Ok(())
 }
 
+/// Choose a lossless PGN comment delimiter. Ordinary comments retain brace
+/// spelling; a single-line comment containing `}` instead requires semicolon
+/// spelling and a mandatory line ending. Splitting multiline comments would
+/// change their attachment count and text, so reject them rather than silently
+/// rewriting. CR/LF are excluded in semicolon bodies (including trailing CR,
+/// which the reader would otherwise discard as part of CRLF).
+pub(crate) fn canonical_comment_is_semicolon(text: &str) -> Result<bool, NativeEmissionError> {
+    if text.contains('}') {
+        if text.bytes().any(|b| matches!(b, 0 | b'\r' | b'\n')) {
+            return Err(NativeEmissionError::InvalidCanonical(
+                "PGN comment with closing brace requires a single-line NUL-free semicolon body"
+                    .into(),
+            ));
+        }
+        Ok(true)
+    } else {
+        validate_canonical_comment(text)?;
+        Ok(false)
+    }
+}
+
+/// Validate a logical PGN comment, accepting losslessly representable brace or
+/// semicolon spelling. The older `validate_canonical_comment` remains the
+/// brace-only validator for callers explicitly requesting that delimiter.
+pub fn validate_canonical_pgn_comment(text: &str) -> Result<(), NativeEmissionError> {
+    canonical_comment_is_semicolon(text).map(|_| ())
+}
+
 /// Streaming line-wrapping canonical PGN movetext writer directly over `&mut Vec<u8>`.
 ///
 /// Eliminates the `Vec<String>` token array previously allocated per game in
@@ -1583,10 +1611,26 @@ impl<'a> CanonicalMovetextEmitter<'a> {
         self.push_token_bytes(&slice[..1 + dlen]);
     }
 
-    /// Push a validated brace comment `{text}` with exact Edwards 1994 wrapping.
+    /// Push a validated logical comment. Prefer brace spelling for ordinary
+    /// content; use a semicolon plus a mandatory configured line ending when
+    /// a closing brace cannot be represented losslessly in braces.
     #[inline]
     pub fn push_comment(&mut self, text: &str) -> Result<(), NativeEmissionError> {
-        validate_canonical_comment(text)?;
+        if canonical_comment_is_semicolon(text)? {
+            let tok_len = text.len() + 1;
+            if self.col != 0 {
+                if self.col + 1 + tok_len > self.max_width {
+                    self.out.extend_from_slice(self.nl);
+                } else {
+                    self.out.push(b' ');
+                }
+            }
+            self.out.push(b';');
+            self.out.extend_from_slice(text.as_bytes());
+            self.out.extend_from_slice(self.nl);
+            self.col = 0;
+            return Ok(());
+        }
         let tok_len = text.len() + 2;
         if self.col == 0 {
             self.out.push(b'{');
