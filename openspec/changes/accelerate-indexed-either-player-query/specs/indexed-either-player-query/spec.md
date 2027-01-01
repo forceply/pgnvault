@@ -2,7 +2,7 @@
 
 ### Requirement: Conservative exact either-player rejection
 
-The native disk-indexed PgnVault driver SHALL reuse existing authoritative folded White/Black STR index hashes to reject provably nonmatching records only in a positive conjunct containing the exact supported either-colour player expression. It SHALL retain the existing full ChessDB evaluator for possible matches, hash collisions, uncertain records, unsupported expression forms, errors and cancellation. The original source and on-disk index format SHALL remain unchanged. The initial candidate SHALL be internal test-only opt-in; it SHALL NOT alter public query types, runtime defaults or the existing integrity contract.
+The native disk-indexed PgnVault driver SHALL reuse existing authoritative folded White/Black STR index hashes to reject provably nonmatching records only in a positive conjunct containing the exact supported either-colour player expression. It SHALL retain the existing full ChessDB evaluator for possible matches, hash collisions, uncertain records, unsupported expression forms, errors and cancellation. The original source and on-disk index format SHALL remain unchanged.
 
 #### Scenario: Sparse exact either-player query
 - **WHEN** a valid nonmissing exact folded name is queried on either player colour and a record's exact stored White and Black fingerprints both differ
@@ -18,6 +18,10 @@ The native disk-indexed PgnVault driver SHALL reuse existing authoritative folde
 #### Scenario: Expression shape or needle is unsupported
 - **WHEN** the disjunction occurs under negation/unrelated OR, the branches have different names or modes, the needle is missing or invalid, or earlier evaluation errors cannot be preserved
 - **THEN** the driver SHALL preserve the original exact query path.
+
+### Requirement: Integrity-preserving opt-in experiment
+
+The initial candidate SHALL be internal test-only opt-in, preserving baseline-required raw span reads, checksums, error order and cancellation. It SHALL NOT alter public query types, runtime defaults or the existing integrity contract. A full original path SHALL remain whenever construction/error parity is not established.
 
 #### Scenario: Corruption in a would-be rejected record
 - **WHEN** a record would be rejected by the new OR necessary condition but its raw PGN span or slice integrity would fail on the baseline path, including a mutation outside the runtime sampled source window
