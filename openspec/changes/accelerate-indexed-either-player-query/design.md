@@ -75,7 +75,7 @@ In `crates/pgnvault-driver/src/disk_index.rs`:
   a player predicate filter.
 
 Hypothesis: a conservative positive exact player OR rejection will avoid
-loading many nonmatching records for sparse exact players. It may provide
+constructing/parsing/replaying many nonmatching records for sparse exact players, while retaining the same raw slice integrity checks and I/O initially. It may provide
 small or no gains for dense players or non-exact files; measure rather than
 claim guaranteed improvement.
 
@@ -87,13 +87,20 @@ Require a valid nonmissing exact needle and the *same folded text* (not merely
 same fingerprint); disable the shortcut for empty/unknown sentinels and
 unsupported or ambiguous shapes. Collect such conjuncts by traversing only
 positive `All` nodes, never beneath `Not` or an unrelated `Any`. Retain
-existing conjunct compilation and all eligibility checks. Before record load,
-and only for authoritative exact disk entries, reject when **both** stored
-name hashes differ from the needle hash. A hash equality is merely possible
+existing conjunct compilation and all eligibility checks. Only for authoritative exact disk entries, classify an impossible membership when **both** stored
+name hashes differ from the needle hash. Do not reject before the original required raw slice checks. A hash equality is merely possible
 membership; still load and evaluate the original ChessDB expression, preserving
 three-valued semantics and hash collisions. Missing stored hashes cannot match
 a validated nonmissing needle; uncertain records always use the original
 fallback.
+
+## Mandatory raw-slice integrity and opt-in scope
+
+In the pinned driver, `load_indexed_record_from_entry` validates the PGN byte span and newly reads and checks the per-record `pgn_slice_hash` before constructing a playable record. The source SHA-256 is verified at open; `verify_pinned_integrity` verifies stamps and runtime content seals. A full per-query source hash applies only up to 512 KiB, with sampled/coarse/stamp checks for larger files. Consequently, a new OR early-out may not skip baseline raw-slice bounds/checksum verification, which could change detection of corruption in an unsampled, would-be rejected record.
+
+The first candidate is an internal test-only opt-in A/B experiment (no public query option, feature or production default change). For proven nonmatches, retain the equivalent baseline raw byte read, span and per-record checksum verification, at the same point in evaluation and with the same error class/order. A bounded reusable scratch buffer is permitted within the existing record-byte budget. Only skip construction, parse or replay where index evidence and identical dialect/duplicate/error policies establish that no earlier construction/error observation can be lost. Otherwise use the unchanged full path. If safe nonmatch elimination cannot be established, keep the original evaluator even at the expense of speed.
+
+True no-read rejection is a deferred experiment only, requiring separate proof of existing immutable-source/integrity contract and exact adversarial error and cancellation parity; never relax verification policy. See [experiment-plan.md](experiment-plan.md) for A/B/C lanes and source mutation cases.
 
 Use existing bounded local compilation/scratch (small number of query
 predicates, no per-record allocation, no unbounded postings build). Preserve
@@ -105,10 +112,7 @@ admitting the optimization; no ignoring unparseable data for speed.
 Do not alter index version, format, entry hashes or PGN source. Reopen
 existing v0.4.1 indexes as well as fresh indexes in tests.
 
-An experimental load counter, only during qualification, must establish
-the causal reduction in calls to `load_indexed_record_from_entry`; compare
-candidate counts, p50/p95, CPU and allocations rather than assume this is
-the only cost. If scan/IO dominates after the minimal fix, retain evidence
+Experimental counters, only during qualification, must distinguish raw bytes/read/checksum checks from record construction/parse/replay calls. Candidate raw checks must match identical baseline work in the initial experiment, including early page termination and exact errors; reduction in construction/replay is the causal hypothesis. Compare candidate counts, p50/p95, CPU and allocations rather than assume this is the only cost. If scan/IO dominates after the minimal fix, retain evidence
 and consider a separately proposed postings index only after a measured
 need. Do not expand this change into arbitrary Boolean planner optimization.
 
@@ -125,7 +129,7 @@ need. Do not expand this change into arbitrary Boolean planner optimization.
    names, duplicate FirstWins/LastWins/ErrorOnDuplicate, whitespace, unknown
    sentinels, empty/invalid needles, hash collision (forced test seam),
    missing/uncertain fields, malformed SAN/FEN, cancellation and snapshot
-   mutation. Nested `All` recognition, swapped branches, differing
+   mutation (same-size changes to would-be rejected records outside sampled windows; malformed spans, raw checksum and exact error-order parity under small-full and large sampled/coarse seals). Nested `All` recognition, swapped branches, differing
    names/modes, unrelated `Any`, negative expression, earlier error and
    unsupported atoms. Candidate/baseline exact result AND error parity;
    no partial successful result.
@@ -140,7 +144,7 @@ need. Do not expand this change into arbitrary Boolean planner optimization.
 4. Qualify on predeclared 9 paired runs per primary workflow, one warmup
    each, alternating ABBA/BAAB order with fresh session, warmed same
    filesystem cache; disclose all raw measurements and p50/p95, CPU,
-   load-counter and RSS, exact source/output proof. Separate preparation
+   raw-byte/checksum and construction/replay counters, RSS, exact source/output proof. Separate preparation
    times and cold/open measurements (no selective exclusion, GC forcing or
    timing different work). Use repeat A/A control if variance crosses
    threshold. Aim for >=2x median improvement in sparse player count and
